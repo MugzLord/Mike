@@ -122,8 +122,13 @@ async def delulumeter(interaction: discord.Interaction):
 # ☕ Mug-Off trigger command
 @bot.tree.command(name="mugoff", description="Start a Mug-Off game and rinse your friends")
 async def mugoff(interaction: discord.Interaction):
-    clap = random.choice(clapbacks)
-    await interaction.response.send_message(f"☕ Mug-Off Started!\n\n{clap}")
+    try:
+        clap = random.choice(clapbacks)
+        await interaction.response.send_message(f"☕ Mug-Off Started!\n\n{clap}")
+    except Exception as e:
+        print(f"❌ Error in /mugoff command: {e}")
+        await interaction.response.send_message("Something went wrong in the Mug-Off. Blame the bot dev.", ephemeral=True)
+
 
 
 bot.run(TOKEN)
