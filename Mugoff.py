@@ -125,4 +125,5 @@ async def mugoff(interaction: discord.Interaction):
     clap = random.choice(clapbacks)
     await interaction.response.send_message(f"☕ Mug-Off Started!\n\n{clap}")
 
+
 bot.run(TOKEN)
