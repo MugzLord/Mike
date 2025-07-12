@@ -1,4 +1,4 @@
-import discord
+im ogin to import discord
 from discord import app_commands
 from discord.ext import commands
 import random
@@ -299,37 +299,43 @@ async def helpmate(interaction: discord.Interaction):
     
 @bot.tree.command(name="halloffame", description="Show top braggers with the most coins")
 async def halloffame(interaction: discord.Interaction):
-    if not user_credits:
-        await interaction.response.send_message(
-            "No one's bragged yet. The leaderboard is dryer than your feed.",
-            ephemeral=True
-        )
-        return
+    print("⏳ /halloffame called.")
+    try:
+        if not user_credits:
+            await interaction.response.send_message(
+                "No one's bragged yet. The leaderboard is dryer than your feed.",
+                ephemeral=True
+            )
+            return
 
-    top = sorted(user_credits.items(), key=lambda x: x[1], reverse=True)[:10]
+        top = sorted(user_credits.items(), key=lambda x: x[1], reverse=True)[:10]
 
-    leaderboard_text = ""
-    for i, (uid, coins) in enumerate(top, start=1):
-        name = f"<@{uid}>"  # fallback
-        if interaction.guild:
-            member = interaction.guild.get_member(uid)
-            if member:
-                name = member.display_name
-        else:
+        leaderboard_text = ""
+        for i, (uid, coins) in enumerate(top, start=1):
             try:
-                user = await bot.fetch_user(uid)
-                name = user.name
+                member = interaction.guild.get_member(uid)
+                if member:
+                    name = member.display_name
+                else:
+                    user = await bot.fetch_user(uid)
+                    name = user.name if user else f"<@{uid}>"
             except Exception as e:
-                print(f"Failed to fetch user {uid}: {e}")
+                name = f"<@{uid}>"
+                print(f"⚠️ Failed to fetch user {uid}: {e}")
 
-        medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
-        leaderboard_text += f"{medal} {name} — {coins} 💸\n"
+            medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
+            leaderboard_text += f"{medal} {name} — {coins} 💸\n"
 
-    await interaction.response.send_message(embed=discord.Embed(
-        title="🏆 Delulu Hall of Fame",
-        description=leaderboard_text,
-        color=discord.Color.gold()
-    ))
+        await interaction.response.send_message(embed=discord.Embed(
+            title="🏆 Delulu Hall of Fame",
+            description=leaderboard_text,
+            color=discord.Color.gold()
+        ))
+        print("✅ Hall of fame sent.")
+
+    except Exception as e:
+        print(f"❌ Error in /halloffame: {e}")
+        await interaction.response.send_message("Something went wrong. Blame the coder.", ephemeral=True)
 
 
 
