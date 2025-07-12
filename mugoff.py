@@ -109,9 +109,8 @@ def save_credits():
 async def on_ready():
     print(f"✅ Logged in as {bot.user}!")
     try:
-        await bot.tree.sync(guild=TEST_GUILD)  # Sync to test guild
-        await bot.tree.sync()  # Sync globally
-        print("✅ Slash commands synced (test guild + global).")
+        await bot.tree.sync()  # Force global command registration
+        print("✅ Slash commands synced globally.")
     except Exception as e:
         print(f"❌ Error syncing commands: {e}")
 
