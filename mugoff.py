@@ -126,7 +126,6 @@ async def mugoff(interaction: discord.Interaction):
     except Exception as e:
         print(f"❌ Error in /mugoff command: {e}")
         await interaction.response.send_message("Something went wrong in the Mug-Off. Blame the bot dev.", ephemeral=True)
-
-
+# trigger redeploy
 
 bot.run(TOKEN)
