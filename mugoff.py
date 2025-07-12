@@ -50,6 +50,22 @@ one_liners = [
     "The only thing cheaper than your look is your storyline…",
     "The only thing drier than your feed is your personality…",
     "The only thing worse than your lag is your banter — and that’s saying something…"
+    "They’ll feature a glitched torso before they feature your fit. Stay bitter, bestie.",
+    "Pose on point, caption fire, still lost to someone floating mid-air in a potato dress.",
+    "Discover said ‘use the hashtag!’ and then ghosted like your ex.",
+    "Featured? Nah. You just boosted someone else’s reach with your effort.",
+    "You gave effort. They gave glitch-core. Guess who got picked?",
+    "Sometimes it’s not what you post… it’s who they pretend to notice.",
+    "You attended the party, posted the hashtag, sacrificed your dignity — and still got ignored. Classic.",
+    "Your post was perfect. Their feed said, ‘Try again when your legs clip through the sofa.’",
+    "VU pickers really said ‘we love diversity’ then featured the same clone 3 days in a row.",
+    "You went full aesthetic, they picked a pixelated elbow. Love that for you.",
+    "Let’s be real: You’re not getting featured unless your outfit’s 98% lag and 2% effort.",
+    "Nothing’s darker than being told ‘you might get featured’… and then watching a headless noob make the cut.",
+    "You stayed the whole party, used the hashtag, smiled through the lag, and got skipped like a tutorial.",
+    "Why do they feature the glitchiest posts? Because chaos gets clicks, not quality.",
+    "It’s not bias. It’s just your look didn’t scream ‘algorithm fodder’ hard enough.",
+
 ]
 
 clapbacks = [
@@ -138,7 +154,7 @@ async def mugoff(interaction: discord.Interaction):
 
     await interaction.channel.send(embed=discord.Embed(
         title="💰 Mug-Off Prize Pool 💰",
-        description=(f"**Number of participants:** {num_players}\n**Chapter:** The Vanity\n**Prize:** {total_prize} VU Creds 💸\n**Coin Per Brag:** {per_brag}  Coins ⚔️"),
+        description=(f"**Number of participants:** {num_players}\n**Chapter:** The Vanity\n**Prize:** {total_prize} Credits 💸\n**Coin Per Brag:** {per_brag}  Coins ⚔️"),
         color=discord.Color.gold()
     ))
     await interaction.channel.send("Players locked in. Let’s mug ‘em off!")
