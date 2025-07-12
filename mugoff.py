@@ -296,13 +296,16 @@ async def helpmate(interaction: discord.Interaction):
 @bot.tree.command(name="halloffame", description="Show top braggers with the most coins")
 async def halloffame(interaction: discord.Interaction):
     if not user_credits:
-        await interaction.response.send_message("No one's bragged yet. The leaderboard is dryer than your feed.", ephemeral=True)
+        await interaction.response.send_message(
+            "No one's bragged yet. The leaderboard is dryer than your feed.",
+            ephemeral=True
+        )
         return
 
     # Sort users by coin total (descending)
     top = sorted(user_credits.items(), key=lambda x: x[1], reverse=True)[:10]
 
-        # Build leaderboard text
+    # Build leaderboard text
     leaderboard_text = ""
     for i, (uid, coins) in enumerate(top, start=1):
         member = interaction.guild.get_member(uid)
@@ -318,6 +321,11 @@ async def halloffame(interaction: discord.Interaction):
         medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
         leaderboard_text += f"{medal} {name} — {coins} 💸\n"
 
+    await interaction.response.send_message(embed=discord.Embed(
+        title="🏆 Delulu Hall of Fame",
+        description=leaderboard_text,
+        color=discord.Color.gold()
+    ))
 
 # 🏆 Win check
 @bot.tree.command(name="delulumeter", description="Check your total wins and flex")
@@ -330,7 +338,7 @@ async def delulumeter(interaction: discord.Interaction):
             title="🧠 Delulu Meter: Maxing Out the Madness",
             description=(
                 f"**Your Total Mug-Off Wins:** {wins}\n"
-                f"**Total Coins Earned:** {user_credits.get(user_id, 0)} 💸\n\n"
+                f"**Total Bragging Coins Earned:** {user_credits.get(user_id, 0)} 💸\n\n"
                 "No filters. No facts. Just full-blown delusion.\n\n"
                 "💰 Swap your bragging rights for VU Creds (min. 1k)\n"
                 "🎩 Courtesy of the overdressed menace: MikeyMoon."
