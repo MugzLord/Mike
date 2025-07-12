@@ -326,9 +326,17 @@ async def halloffame(interaction: discord.Interaction):
             medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
             leaderboard_text += f"{medal} {name} — {coins} 💸\n"
 
+        banter_tail = (
+            "\n**— Bragging done right. —**\n\n"
+            "_They stayed in the room all night, begged for likes, and still didn’t make the board._\n"
+            "_Posted 17 times, used 9 hashtags, sold their soul for a feature — and still lost to someone headless._\n"
+            "_Your credits may be low, but your delusion? Limitless._\n"
+            "_Some say it’s rigged. Others just weren’t built for greatness._"
+        )
+
         await interaction.response.send_message(embed=discord.Embed(
             title="🏆 Delulu Hall of Fame",
-            description=leaderboard_text,
+            description=leaderboard_text + banter_tail,
             color=discord.Color.gold()
         ))
         print("✅ Hall of fame sent.")
@@ -336,7 +344,6 @@ async def halloffame(interaction: discord.Interaction):
     except Exception as e:
         print(f"❌ Error in /halloffame: {e}")
         await interaction.response.send_message("Something went wrong. Blame the coder.", ephemeral=True)
-
 
 
 # 🏆 Win check
