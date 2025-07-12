@@ -153,10 +153,14 @@ async def mugoff(interaction: discord.Interaction):
     per_brag = 25
 
     await interaction.channel.send(embed=discord.Embed(
-        title="💰 Mug-Off Prize Pool 💰",
-        description=(f"**Number of participants:** {num_players}\n**Chapter:** The Vanity\n**Prize:** {total_prize} Credits 💸\n**Coin Per Brag:** {per_brag}  Coins ⚔️"),
-        color=discord.Color.gold()
-    ))
+    title="💰 Mug-Off Prize Pool 💰",
+    description=(f"**Number of participants:** {num_players}\n"
+                 f"**Chapter:** The Vanity\n"
+                 f"**Winner’s Prize:** {total_prize} Credits 💸\n"
+                 f"**Brag Coins:** +25 per elimination ⚔️"),
+    color=discord.Color.gold()
+))
+
     await interaction.channel.send("Players locked in. Let’s mug ‘em off!")
 
     await run_mugoff(interaction.channel, guild_id)
@@ -164,7 +168,9 @@ async def mugoff(interaction: discord.Interaction):
 async def run_mugoff(channel, guild_id):
     round_num = 1
     delay = 10  # Start with 5 seconds
+    brag_count = {}  # Tracks eliminations per user
 
+    
     while len(sessions[guild_id]["players"]) > 1:
         await asyncio.sleep(delay)
         delay += 10
@@ -180,22 +186,30 @@ async def run_mugoff(channel, guild_id):
             sessions[guild_id]["ranks"].insert(0, victim)
             lines.append(f"💥 {line}")
 
-        elif roll <= 4 and len(sessions[guild_id]["players"]) > 3:
+                elif roll <= 4 and len(sessions[guild_id]["players"]) > 3:
             killer = random.choice(sessions[guild_id]["players"])
             victims = random.sample([p for p in sessions[guild_id]["players"] if p != killer], 2)
-            line = random.choice(two_kills).replace("[killer]", f"**{killer[1]}**").replace("[victim1]", f"~~{victims[0][1]}~~").replace("[victim2]", f"~~{victims[1][1]}~~")
+            line = random.choice(two_kills).replace("[killer]", f"**{killer[1]}**") \
+                                          .replace("[victim1]", f"~~{victims[0][1]}~~") \
+                                          .replace("[victim2]", f"~~{victims[1][1]}~~")
             for v in victims:
                 sessions[guild_id]["players"].remove(v)
                 sessions[guild_id]["ranks"].insert(0, v)
+
+            brag_count[killer[0]] = brag_count.get(killer[0], 0) + 2  # <-- ADD THIS
             lines.append(f"🔪 {line}")
 
-        elif roll <= 6 and len(sessions[guild_id]["players"]) > 2:
+
+                elif roll <= 6 and len(sessions[guild_id]["players"]) > 2:
             killer = random.choice(sessions[guild_id]["players"])
             victim = random.choice([p for p in sessions[guild_id]["players"] if p != killer])
             line = random.choice(one_kills).replace("[killer]", f"**{killer[1]}**").replace("[victim]", f"~~{victim[1]}~~")
             sessions[guild_id]["players"].remove(victim)
             sessions[guild_id]["ranks"].insert(0, victim)
+
+            brag_count[killer[0]] = brag_count.get(killer[0], 0) + 1  # <-- ADD THIS
             lines.append(f"⚔️ {line}")
+
 
         else:
             victim = random.choice(sessions[guild_id]["players"])
@@ -237,6 +251,12 @@ async def run_mugoff(channel, guild_id):
     member = discord.utils.get(channel.guild.members, display_name=champ[1])
     champ_mention = member.mention if member else champ[1]
 
+    # Reward brag coins to all killers
+    for uid, brags in brag_count.items():
+        brag_coins = brags * 25
+        user_credits[uid] = user_credits.get(uid, 0) + brag_coins
+
+
     await channel.send(embed=discord.Embed(
         title="💪 __WINNER!__",
         description=f"{champ_mention} 🎉\n\n**Reward:** {total_prize} 💸",
@@ -263,6 +283,30 @@ async def helpmate(interaction: discord.Interaction):
         "`/helpmate` - Show this command guide.\n"
     )
     await interaction.response.send_message(embed=discord.Embed(title="📚 Command Menu", description=help_text, color=discord.Color.red()), ephemeral=True)
+    
+@bot.tree.command(name="leaderboard", description="Show top braggers with the most coins")
+async def leaderboard(interaction: discord.Interaction):
+    if not user_credits:
+        await interaction.response.send_message("No one's bragged yet. The leaderboard is dryer than your feed.", ephemeral=True)
+        return
+
+    # Sort users by coin total (descending)
+    top = sorted(user_credits.items(), key=lambda x: x[1], reverse=True)[:10]
+
+    # Build leaderboard text
+    leaderboard_text = ""
+    for i, (uid, coins) in enumerate(top, start=1):
+        member = interaction.guild.get_member(uid)
+        name = member.display_name if member else f"<@{uid}>"
+        medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
+        leaderboard_text += f"{medal} {name} — {coins} 💸\n"
+
+    await interaction.response.send_message(embed=discord.Embed(
+        title="🏆 Mug-Off Braggerboard",
+        description=leaderboard_text,
+        color=discord.Color.gold()
+    ))
+
 
 # 🏆 Win check
 @bot.tree.command(name="delulumeter", description="Check your total wins and flex")
