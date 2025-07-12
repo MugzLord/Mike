@@ -328,10 +328,8 @@ async def halloffame(interaction: discord.Interaction):
 
         banter_tail = (
             "\n**— Bragging done right. —**\n\n"
-            "_They stayed in the room all night, begged for likes, and still didn’t make the board._\n"
-            "_Posted 17 times, used 9 hashtags, sold their soul for a feature — and still lost to someone headless._\n"
             "_Your credits may be low, but your delusion? Limitless._\n"
-            "_Some say it’s rigged. Others just weren’t built for greatness._"
+            
         )
 
         await interaction.response.send_message(embed=discord.Embed(
