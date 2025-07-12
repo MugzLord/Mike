@@ -49,7 +49,7 @@ one_liners = [
     "The only thing louder than your pose spam is your silence when called out…",
     "The only thing cheaper than your look is your storyline…",
     "The only thing drier than your feed is your personality…",
-    "The only thing worse than your lag is your banter — and that’s saying something…"
+    "The only thing worse than your lag is your banter and that’s saying something…",
     "They’ll feature a glitched torso before they feature your fit. Stay bitter, bestie.",
     "Pose on point, caption fire, still lost to someone floating mid-air in a potato dress.",
     "Discover said ‘use the hashtag!’ and then ghosted like your ex.",
@@ -186,7 +186,7 @@ async def run_mugoff(channel, guild_id):
             sessions[guild_id]["ranks"].insert(0, victim)
             lines.append(f"💥 {line}")
 
-                elif roll <= 4 and len(sessions[guild_id]["players"]) > 3:
+        elif roll <= 4 and len(sessions[guild_id]["players"]) > 3:
             killer = random.choice(sessions[guild_id]["players"])
             victims = random.sample([p for p in sessions[guild_id]["players"] if p != killer], 2)
             line = random.choice(two_kills).replace("[killer]", f"**{killer[1]}**") \
@@ -200,7 +200,7 @@ async def run_mugoff(channel, guild_id):
             lines.append(f"🔪 {line}")
 
 
-                elif roll <= 6 and len(sessions[guild_id]["players"]) > 2:
+        elif roll <= 6 and len(sessions[guild_id]["players"]) > 2:
             killer = random.choice(sessions[guild_id]["players"])
             victim = random.choice([p for p in sessions[guild_id]["players"] if p != killer])
             line = random.choice(one_kills).replace("[killer]", f"**{killer[1]}**").replace("[victim]", f"~~{victim[1]}~~")
@@ -293,19 +293,21 @@ async def leaderboard(interaction: discord.Interaction):
     # Sort users by coin total (descending)
     top = sorted(user_credits.items(), key=lambda x: x[1], reverse=True)[:10]
 
-    # Build leaderboard text
+        # Build leaderboard text
     leaderboard_text = ""
     for i, (uid, coins) in enumerate(top, start=1):
         member = interaction.guild.get_member(uid)
-        name = member.display_name if member else f"<@{uid}>"
+        if member:
+            name = member.display_name
+        else:
+            try:
+                user = await bot.fetch_user(uid)
+                name = user.name
+            except:
+                name = f"<@{uid}>"
+
         medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
         leaderboard_text += f"{medal} {name} — {coins} 💸\n"
-
-    await interaction.response.send_message(embed=discord.Embed(
-        title="🏆 Mug-Off Braggerboard",
-        description=leaderboard_text,
-        color=discord.Color.gold()
-    ))
 
 
 # 🏆 Win check
