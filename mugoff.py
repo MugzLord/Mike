@@ -225,20 +225,21 @@ async def run_mugoff(channel, guild_id):
         ))
         round_num += 1
 
-    # ⚡ REVIVAL chance (happens only once per game)
-if "revived" not in sessions[guild_id] and random.random() < 0.15 and len(sessions[guild_id]["ranks"]) > 0:
-    await asyncio.sleep(10)  # <- ✅ Properly indented now
+        # ⚡ REVIVAL chance (happens only once per game)
+    if "revived" not in sessions[guild_id] and random.random() < 0.15 and len(sessions[guild_id]["ranks"]) > 0:
+        await asyncio.sleep(10)
 
-    revived = random.choice(sessions[guild_id]["ranks"])
-    sessions[guild_id]["ranks"].remove(revived)
-    sessions[guild_id]["players"].append(revived)
-    sessions[guild_id]["revived"] = revived
+        revived = random.choice(sessions[guild_id]["ranks"])
+        sessions[guild_id]["ranks"].remove(revived)
+        sessions[guild_id]["players"].append(revived)
+        sessions[guild_id]["revived"] = revived
 
-    await channel.send(embed=discord.Embed(
-        title="⚡ BACK FROM THE DEAD ⚡",
-        description=f"Looks like **{revived[1]}** wasn’t ready to log off just yet...\nThey’ve been revived and thrown back in!",
-        color=discord.Color.magenta()
-    ))
+        await channel.send(embed=discord.Embed(
+            title="⚡ BACK FROM THE DEAD ⚡",
+            description=f"Looks like **{revived[1]}** wasn’t ready to log off just yet...\nThey’ve been revived and thrown back in!",
+            color=discord.Color.magenta()
+        ))
+
 
 
     # 🏆 WINNER declaration
