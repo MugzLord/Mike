@@ -363,4 +363,7 @@ async def delulumeter(interaction: discord.Interaction):
 
 
     
-bot.run(TOKEN)
+try:
+    bot.run(TOKEN)
+except Exception as e:
+    print(f"❌ BOT CRASHED: {e}")
