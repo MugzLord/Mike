@@ -305,20 +305,21 @@ async def halloffame(interaction: discord.Interaction):
         )
         return
 
-    # Sort top 10 users by total coins
     top = sorted(user_credits.items(), key=lambda x: x[1], reverse=True)[:10]
 
     leaderboard_text = ""
     for i, (uid, coins) in enumerate(top, start=1):
-        member = interaction.guild.get_member(uid)
-        if member:
-            name = member.display_name
+        name = f"<@{uid}>"  # fallback
+        if interaction.guild:
+            member = interaction.guild.get_member(uid)
+            if member:
+                name = member.display_name
         else:
             try:
                 user = await bot.fetch_user(uid)
                 name = user.name
-            except:
-                name = f"<@{uid}>"
+            except Exception as e:
+                print(f"Failed to fetch user {uid}: {e}")
 
         medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
         leaderboard_text += f"{medal} {name} — {coins} 💸\n"
@@ -328,6 +329,7 @@ async def halloffame(interaction: discord.Interaction):
         description=leaderboard_text,
         color=discord.Color.gold()
     ))
+
 
 
 # 🏆 Win check
