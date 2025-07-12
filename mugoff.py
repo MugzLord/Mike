@@ -8,9 +8,6 @@ import os
 
 # Load token and optional test guild from environment
 TOKEN = os.getenv("DISCORD_TOKEN")
-synced = await bot.tree.sync()
-print(f"✅ Synced {len(synced)} global command(s).")
-
 
 WIN_FILE = "wins.json"
 
