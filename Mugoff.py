@@ -118,6 +118,7 @@ async def delulumeter(interaction: discord.Interaction):
         color=discord.Color.blurple()
     )
     await interaction.response.send_message(embed=embed, ephemeral=True)
+    
 @bot.tree.command(name="mugoff", description="Start a Mug-Off game and rinse your friends")
 async def mugoff(interaction: discord.Interaction):
     await interaction.response.send_message("Let the Mug-Off begin! ☕ Someone's ego is getting rinsed.")
