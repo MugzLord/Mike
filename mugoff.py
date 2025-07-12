@@ -8,7 +8,9 @@ import os
 
 # Load token and optional test guild from environment
 TOKEN = os.getenv("DISCORD_TOKEN")
-GUILD_ID = int(os.getenv("DISCORD_GUILD_ID", 0))  # Optional test server
+synced = await bot.tree.sync()
+print(f"✅ Synced {len(synced)} global command(s).")
+
 
 WIN_FILE = "wins.json"
 
@@ -86,12 +88,8 @@ async def on_ready():
     print(f"✅ Logged in as {bot.user}!")
 
     try:
-        if GUILD_ID:
-            synced = await bot.tree.sync(guild=discord.Object(id=GUILD_ID))
-            print(f"✅ Synced {len(synced)} command(s) to TEST GUILD.")
-        else:
-            synced = await bot.tree.sync()
-            print(f"✅ Synced {len(synced)} global command(s).")
+        synced = await bot.tree.sync()
+        print(f"✅ Synced {len(synced)} global command(s).")
     except Exception as e:
         print(f"❌ Error syncing commands: {e}")
 
