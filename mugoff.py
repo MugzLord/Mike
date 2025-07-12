@@ -348,12 +348,14 @@ async def delulumeter(interaction: discord.Interaction):
                 f"**Total Bragging Coins Earned:** {user_credits.get(user_id, 0)} 💸\n\n"
                 "No filters. No facts. Just full-blown delusion.\n\n"
                 "💰 Swap your bragging rights for VU Creds (min. 1k)\n"
-                "🎩 Courtesy of the overdressed menace: MikeyMoon."
+                "🎩 Courtesy of the overdressed menace: MikeyMoon.\n\n"
+                "🔧 *This is a Beta Bot. Expect chaos, bugs, and unnecessary drama.*"
             ),
             color=discord.Color.blurple()
         ),
         ephemeral=True
     )
+
 
     
 bot.run(TOKEN)
