@@ -225,18 +225,21 @@ async def run_mugoff(channel, guild_id):
         ))
         round_num += 1
 
-    # ⚡ REVIVAL chance
+    # ⚡ REVIVAL chance (happens only once per game)
     if "revived" not in sessions[guild_id] and random.random() < 0.15 and len(sessions[guild_id]["ranks"]) > 0:
-        revived = random.choice(sessions[guild_id]["ranks"])
-        sessions[guild_id]["ranks"].remove(revived)
-        sessions[guild_id]["players"].append(revived)
-        sessions[guild_id]["revived"] = revived
+    await asyncio.sleep(10)  # <- 10 second dramatic pause before revival
 
-        await channel.send(embed=discord.Embed(
-            title="⚡ BACK FROM THE DEAD ⚡",
-            description=f"Looks like **{revived[1]}** wasn’t ready to log off just yet...\nThey’ve been revived and thrown back in!",
-            color=discord.Color.magenta()
-        ))
+    revived = random.choice(sessions[guild_id]["ranks"])
+    sessions[guild_id]["ranks"].remove(revived)
+    sessions[guild_id]["players"].append(revived)
+    sessions[guild_id]["revived"] = revived
+
+    await channel.send(embed=discord.Embed(
+        title="⚡ BACK FROM THE DEAD ⚡",
+        description=f"Looks like **{revived[1]}** wasn’t ready to log off just yet...\nThey’ve been revived and thrown back in!",
+        color=discord.Color.magenta()
+    ))
+
         return await run_mugoff(channel, guild_id)
 
     # 🏆 WINNER declaration
@@ -302,10 +305,9 @@ async def halloffame(interaction: discord.Interaction):
         )
         return
 
-    # Sort users by coin total (descending)
+    # Sort top 10 users by total coins
     top = sorted(user_credits.items(), key=lambda x: x[1], reverse=True)[:10]
 
-    # Build leaderboard text
     leaderboard_text = ""
     for i, (uid, coins) in enumerate(top, start=1):
         member = interaction.guild.get_member(uid)
@@ -326,6 +328,7 @@ async def halloffame(interaction: discord.Interaction):
         description=leaderboard_text,
         color=discord.Color.gold()
     ))
+
 
 # 🏆 Win check
 @bot.tree.command(name="delulumeter", description="Check your total wins and flex")
