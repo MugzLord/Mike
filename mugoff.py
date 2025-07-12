@@ -260,9 +260,5 @@ async def delulumeter(interaction: discord.Interaction):
         ),
         ephemeral=True
     )
-# 🧨 Mug-Off game
-@bot.tree.command(name="mugoff", description="Start a Mug-Off game")
-async def mugoff(interaction: discord.Interaction):
-    await interaction.response.send_message("Mug-Off command is under maintenance.")
     
 bot.run(TOKEN)
