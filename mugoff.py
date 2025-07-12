@@ -253,20 +253,21 @@ async def helpmate(interaction: discord.Interaction):
 async def delulumeter(interaction: discord.Interaction):
     user_id = interaction.user.id
     wins = user_credits.get(user_id, 0)
-await interaction.response.send_message(
-    embed=discord.Embed(
-        title="🧠 Delulu Meter: Maxing Out the Madness",
-        description=(
-            f"**Your Total Mug-Off Wins:** {wins}\n"
-            f"**Total Coins Earned:** {user_credits.get(user_id, 0)} 💸\n\n"
-            "No filters. No facts. Just full-blown delusion.\n\n"
-            "💰 Swap your bragging rights for VU Creds (min. 1k)\n"
-            "🎩 Courtesy of the overdressed menace: MikeyMoon."
+    
+    await interaction.response.send_message(
+        embed=discord.Embed(
+            title="🧠 Delulu Meter: Maxing Out the Madness",
+            description=(
+                f"**Your Total Mug-Off Wins:** {wins}\n"
+                f"**Total Coins Earned:** {user_credits.get(user_id, 0)} 💸\n\n"
+                "No filters. No facts. Just full-blown delusion.\n\n"
+                "💰 Swap your bragging rights for VU Creds (min. 1k)\n"
+                "🎩 Courtesy of the overdressed menace: MikeyMoon."
+            ),
+            color=discord.Color.blurple()
         ),
-        color=discord.Color.blurple()
-    ),
-    ephemeral=True
-)
+        ephemeral=True
+    )
 
     
 bot.run(TOKEN)
