@@ -146,7 +146,7 @@ async def mugoff(interaction: discord.Interaction):
 
 async def run_mugoff(channel, guild_id):
         round_num = 1
-    delay = 5  # Start with 5 seconds
+        delay = 5  # Start with 5 seconds
 
     while len(sessions[guild_id]["players"]) > 1:
         await asyncio.sleep(delay)
