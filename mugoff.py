@@ -93,10 +93,11 @@ def save_credits():
 async def on_ready():
     print(f"✅ Logged in as {bot.user}!")
     try:
-        await bot.tree.sync()
-        print("🔁 Global slash commands synced.")
+        synced = await bot.tree.sync(guild=TEST_GUILD)
+        print(f"🔁 Synced {len(synced)} commands to test guild.")
     except Exception as e:
-        print(f"Error syncing commands: {e}")
+        print(f"❌ Error syncing commands: {e}")
+
 
 @bot.tree.command(name="mugoff", description="Start a Mug-Off")
 async def mugoff(interaction: discord.Interaction):
