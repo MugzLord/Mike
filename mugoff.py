@@ -138,7 +138,7 @@ async def mugoff(interaction: discord.Interaction):
 
     await interaction.channel.send(embed=discord.Embed(
         title="💰 Mug-Off Prize Pool 💰",
-        description=(f"**Number of participants:** {num_players}\n**Chapter:** The Vanity\n**Prize:** {total_prize} VU Creds 💸\n**Creds Per Brag:** {per_brag} VU Creds ⚔️"),
+        description=(f"**Number of participants:** {num_players}\n**Chapter:** The Vanity\n**Prize:** {total_prize} VU Creds 💸\n**Coin Per Brag:** {per_brag}  Coins ⚔️"),
         color=discord.Color.gold()
     ))
     await interaction.channel.send("Players locked in. Let’s mug ‘em off!")
@@ -147,7 +147,7 @@ async def mugoff(interaction: discord.Interaction):
 
 async def run_mugoff(channel, guild_id):
     round_num = 1
-    delay = 5  # Start with 5 seconds
+    delay = 10  # Start with 5 seconds
 
     while len(sessions[guild_id]["players"]) > 1:
         await asyncio.sleep(delay)
@@ -214,7 +214,7 @@ async def run_mugoff(channel, guild_id):
     sessions[guild_id]["ranks"].append(champ)
 
     num_players = len(sessions[guild_id]["ranks"])
-    total_prize = num_players * 5
+    total_prize = num_players * 25
     user_credits[champ[0]] = user_credits.get(champ[0], 0) + total_prize
     save_credits()
 
@@ -253,13 +253,20 @@ async def helpmate(interaction: discord.Interaction):
 async def delulumeter(interaction: discord.Interaction):
     user_id = interaction.user.id
     wins = user_credits.get(user_id, 0)
-    await interaction.response.send_message(
-        embed=discord.Embed(
-            title="🧠 Delulu Meter: Maxing Out the Madness",
-            description=f"**Your Total Wins:** {wins}\n\nNo filters. No facts. Just full-blown delusion.\n\n💰 Swap your bragging rights for VU Creds (min. 1k)\n🎩 Courtesy of the overdressed menace: MikeyMoon.",
-            color=discord.Color.blurple()
+await interaction.response.send_message(
+    embed=discord.Embed(
+        title="🧠 Delulu Meter: Maxing Out the Madness",
+        description=(
+            f"**Your Total Mug-Off Wins:** {wins}\n"
+            f"**Total Coins Earned:** {user_credits.get(user_id, 0)} 💸\n\n"
+            "No filters. No facts. Just full-blown delusion.\n\n"
+            "💰 Swap your bragging rights for VU Creds (min. 1k)\n"
+            "🎩 Courtesy of the overdressed menace: MikeyMoon."
         ),
-        ephemeral=True
-    )
+        color=discord.Color.blurple()
+    ),
+    ephemeral=True
+)
+
     
 bot.run(TOKEN)
