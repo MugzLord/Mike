@@ -118,11 +118,15 @@ async def delulumeter(interaction: discord.Interaction):
 @bot.tree.command(name="mugoff", description="Start a Mug-Off game and rinse your friends")
 async def mugoff(interaction: discord.Interaction):
     try:
+        if not clapbacks or len(clapbacks) < 1:
+            await interaction.response.send_message("No clapbacks loaded. The roast is missing!", ephemeral=True)
+            return
+
         clap = random.choice(clapbacks)
         await interaction.response.send_message(f"☕ Mug-Off Started!\n\n{clap}")
     except Exception as e:
         print(f"❌ Error in /mugoff command: {e}")
         await interaction.response.send_message("Something went wrong in the Mug-Off. Blame the bot dev.", ephemeral=True)
-# trigger redeploy
+
 
 bot.run(TOKEN)
