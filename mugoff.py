@@ -145,17 +145,12 @@ async def mugoff(interaction: discord.Interaction):
     await run_mugoff(interaction.channel, guild_id)
 
 async def run_mugoff(channel, guild_id):
-        round_num = 1
-        delay = 5  # Start with 5 seconds
+    round_num = 1
+    delay = 5  # Start with 5 seconds
 
     while len(sessions[guild_id]["players"]) > 1:
         await asyncio.sleep(delay)
-        delay += 10  # Add 10 seconds for the next round
-
-
-    while len(sessions[guild_id]["players"]) > 1:
-        if round_num > 1:
-            await asyncio.sleep(10)
+        delay += 10
 
         roll = random.randint(1, 10)
         clapback_line = random.choice(clapbacks)
@@ -227,7 +222,7 @@ async def run_mugoff(channel, guild_id):
 
     await channel.send(embed=discord.Embed(
         title="💪 __WINNER!__",
-        description=f"{champ_mention} 🎉\n\n**Reward:** {total_prize} 💸
+        description=f"{champ_mention} 🎉\n\n**Reward:** {total_prize} 💸",
         color=discord.Color.green()
     ))
 
@@ -258,13 +253,12 @@ async def delulumeter(interaction: discord.Interaction):
     user_id = interaction.user.id
     wins = user_credits.get(user_id, 0)
     await interaction.response.send_message(
-    embed=discord.Embed(
-        title="🧠 Delulu Meter: Maxing Out the Madness",
-        description=f"The more unhinged your Mug-Off, the higher you climb. No filters. No facts. Just full-blown delusion.\n\n💰 Swap your bragging rights for VU Creds (min. 1k) — sponsored by the overdressed menace, MikeyMoon.\n\n**Your Total Wins:** {wins}",
-        color=discord.Color.blurple()
-    ),
-    ephemeral=True
-)
-
+        embed=discord.Embed(
+            title="🧠 Delulu Meter: Maxing Out the Madness",
+            description=f"**Your Total Wins:** {wins}\n\nNo filters. No facts. Just full-blown delusion.\n\n💰 Swap your bragging rights for VU Creds (min. 1k)\n🎩 Courtesy of the overdressed menace: MikeyMoon.",
+            color=discord.Color.blurple()
+        ),
+        ephemeral=True
+    )
 
 bot.run(TOKEN)
