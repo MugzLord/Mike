@@ -6,12 +6,13 @@ import asyncio
 import json
 import os
 
-# Load token and guild ID from Railway environment variables
+# Load token and optional test guild from environment
 TOKEN = os.getenv("DISCORD_TOKEN")
-GUILD_ID = int(os.getenv("DISCORD_GUILD_ID", 0))  # Optional, fallback to global sync if not set
+GUILD_ID = int(os.getenv("DISCORD_GUILD_ID", 0))  # Optional test server
 
 WIN_FILE = "wins.json"
 
+# Load win tracking file
 if os.path.exists(WIN_FILE):
     with open(WIN_FILE, "r") as f:
         user_credits = json.load(f)
@@ -25,10 +26,7 @@ intents.members = True
 
 bot = commands.Bot(command_prefix="!", intents=intents)
 
-sessions = {}
-JOIN_DURATION = 60
-ELIMINATION_INTERVAL = 5
-
+# Load banter lines
 with open("banter.json") as f:
     banter = json.load(f)
 
@@ -97,6 +95,7 @@ async def on_ready():
     except Exception as e:
         print(f"❌ Error syncing commands: {e}")
 
+# 📚 Help command
 @bot.tree.command(name="helpmate", description="Show all available commands")
 async def helpmate(interaction: discord.Interaction):
     help_text = (
@@ -108,6 +107,7 @@ async def helpmate(interaction: discord.Interaction):
     embed = discord.Embed(title="📚 Command Menu", description=help_text, color=discord.Color.red())
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
+# 📊 Wins checker
 @bot.tree.command(name="delulumeter", description="Check your total wins and flex")
 async def delulumeter(interaction: discord.Interaction):
     user_id = interaction.user.id
@@ -118,9 +118,11 @@ async def delulumeter(interaction: discord.Interaction):
         color=discord.Color.blurple()
     )
     await interaction.response.send_message(embed=embed, ephemeral=True)
-    
+
+# ☕ Mug-Off trigger command
 @bot.tree.command(name="mugoff", description="Start a Mug-Off game and rinse your friends")
 async def mugoff(interaction: discord.Interaction):
-    await interaction.response.send_message("Let the Mug-Off begin! ☕ Someone's ego is getting rinsed.")
+    clap = random.choice(clapbacks)
+    await interaction.response.send_message(f"☕ Mug-Off Started!\n\n{clap}")
 
 bot.run(TOKEN)
