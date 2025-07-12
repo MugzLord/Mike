@@ -226,8 +226,8 @@ async def run_mugoff(channel, guild_id):
         round_num += 1
 
     # ⚡ REVIVAL chance (happens only once per game)
-    if "revived" not in sessions[guild_id] and random.random() < 0.15 and len(sessions[guild_id]["ranks"]) > 0:
-    await asyncio.sleep(10)  # <- 10 second dramatic pause before revival
+if "revived" not in sessions[guild_id] and random.random() < 0.15 and len(sessions[guild_id]["ranks"]) > 0:
+    await asyncio.sleep(10)  # <- ✅ Properly indented now
 
     revived = random.choice(sessions[guild_id]["ranks"])
     sessions[guild_id]["ranks"].remove(revived)
@@ -240,7 +240,6 @@ async def run_mugoff(channel, guild_id):
         color=discord.Color.magenta()
     ))
 
-        return await run_mugoff(channel, guild_id)
 
     # 🏆 WINNER declaration
     champ = sessions[guild_id]["players"][0]
