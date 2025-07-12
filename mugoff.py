@@ -280,12 +280,21 @@ async def helpmate(interaction: discord.Interaction):
         "🧠 **Mug-Off Commands Guide**\n\n"
         "`/mugoff` - Start a Mug-Off game and rinse your friends.\n"
         "`/delulumeter` - Check your total wins and flex.\n"
+        "`/halloffame` - See who's drowning in brag coins.\n"
         "`/helpmate` - Show this command guide.\n"
     )
-    await interaction.response.send_message(embed=discord.Embed(title="📚 Command Menu", description=help_text, color=discord.Color.red()), ephemeral=True)
+    await interaction.response.send_message(
+        embed=discord.Embed(
+            title="📚 Command Menu",
+            description=help_text,
+            color=discord.Color.red()
+        ),
+        ephemeral=True
+    )
+
     
-@bot.tree.command(name="leaderboard", description="Show top braggers with the most coins")
-async def leaderboard(interaction: discord.Interaction):
+@bot.tree.command(name="halloffame", description="Show top braggers with the most coins")
+async def halloffame(interaction: discord.Interaction):
     if not user_credits:
         await interaction.response.send_message("No one's bragged yet. The leaderboard is dryer than your feed.", ephemeral=True)
         return
