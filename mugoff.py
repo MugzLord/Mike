@@ -235,7 +235,7 @@ async def collect_reactions(interaction, join_message, guild_id):
 
     sessions[guild_id]["original_players"] = sessions[guild_id]["players"].copy()
 
-       await asyncio.sleep(10)  # 10-second cooldown before game start
+    await asyncio.sleep(10)  # 10-second cooldown before game start
   
     num_players = len(sessions[guild_id]["players"])
     total_prize = num_players * 10
