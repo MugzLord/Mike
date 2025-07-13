@@ -202,7 +202,8 @@ async def mugoff(interaction: discord.Interaction):
 
     bot.loop.create_task(collect_reactions())
 
-      await asyncio.sleep(60)
+    await asyncio.sleep(60)
+
 
     if len(sessions[guild_id]["players"]) <= 1:
         await interaction.channel.send(embed=discord.Embed(
