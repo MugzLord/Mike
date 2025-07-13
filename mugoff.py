@@ -171,7 +171,7 @@ async def mugoff(interaction: discord.Interaction):
         await interaction.response.send_message("A Mug-Off is already running! Wait your turn, mug.", ephemeral=True)
         return
 
-      sessions[guild_id] = {
+    sessions[guild_id] = {
         "players": [],
         "ranks": [],
         "running": True,
@@ -183,7 +183,6 @@ async def mugoff(interaction: discord.Interaction):
         "revived_once": False,
         "original_players": []
     }
-
     await interaction.response.send_message("💀 **MUG-OFF IS LIVE!** 💀\nReact with ⚔️ to join — you’ve got 60 seconds.")
     join_message = await interaction.original_response()
     await join_message.add_reaction("⚔️")
