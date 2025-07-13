@@ -211,17 +211,18 @@ async def collect_reactions(interaction, join_message, guild_id):
         except asyncio.TimeoutError:
             pass
 
-        if not warned_30 and remaining <= 30:
-            warned_30 = True
-            await interaction.channel.send(
-                f"⏳ 30 seconds left...\n> *{random.choice(one_liners)}*"
-            )
+    if not warned_30 and remaining <= 30 and len(sessions[guild_id]["players"]) >= 2:
+        warned_30 = True
+        await interaction.channel.send(
+            f"⏳ 30 seconds left...\n> *{random.choice(one_liners)}*"
+        )
 
-        if not warned_15 and remaining <= 15:
-            warned_15 = True
-            await interaction.channel.send(
-                f"⚠️ 15 seconds remaining...\n> *{random.choice(one_liners)}*"
-            )
+    if not warned_15 and remaining <= 15 and len(sessions[guild_id]["players"]) >= 2:
+        warned_15 = True
+        await interaction.channel.send(
+            f"⚠️ 15 seconds remaining...\n> *{random.choice(one_liners)}*"
+        )
+
 
     if len(sessions[guild_id]["players"]) <= 1:
         await interaction.channel.send(embed=discord.Embed(
