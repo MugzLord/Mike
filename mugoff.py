@@ -183,7 +183,7 @@ async def mugoff(interaction: discord.Interaction):
         "revived_once": False,
         "original_players": []
     }
-    await interaction.response.send_message("💀 **MUG-OFF IS LIVE!** 💀\nReact with ⚔️ to join — you’ve got 60 seconds.")
+    await interaction.response.send_message("💀 **MUG-OFF IS LIVE!** 💀\nReact with ⚔️ to join - you’ve got 60 seconds.")
     join_message = await interaction.original_response()
     await join_message.add_reaction("⚔️")
     await collect_reactions(interaction, join_message, guild_id)
@@ -235,8 +235,7 @@ async def collect_reactions(interaction, join_message, guild_id):
 
     sessions[guild_id]["original_players"] = sessions[guild_id]["players"].copy()
 
-    await interaction.channel.send("Players locked in. Let’s mug ‘em off!")
-    await asyncio.sleep(10)  # 10-second cooldown before game start
+       await asyncio.sleep(10)  # 10-second cooldown before game start
   
     num_players = len(sessions[guild_id]["players"])
     total_prize = num_players * 10
