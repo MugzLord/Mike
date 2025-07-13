@@ -101,6 +101,56 @@ clapbacks = [
     "Alright, last rinse — who’s it gonna be?"
 ]
 
+revive_banter = [
+    "Came back like a wishlist request from 2009.",
+    "Wasn't done flexing yet, now they’re back.",
+    "Resurrected harder than a bugged outfit.",
+    "Plot twist: you thought they were gone? Glitch says nope.",
+    "Back like a party crasher with nothing to lose.",
+    "Revived like someone just bought fake followers and felt unstoppable.",
+    "Like a zombie alt account after a permaban, unhinged and unbothered.",
+    "They left the room, but the lag kept them spiritually present.",
+    "Brought back like your ex’s outfit from the dead catalog.",
+    "Offline? Nah. Just farming pity likes on old posts.",
+    "Returned stronger than a noob flexing with borrowed credits.",
+    "Back like an unskippable intro ad, you didn’t ask, but here they are.",
+    "Ghosted the squad, now reborn with a new username and same drama.",
+    "More alive than someone fake-crashing their game to dodge hosting.",
+    "Back from the digital abyss, and still wearing last year’s badge.",
+    "Revived just to check if their selfie made the WOC feed… it didn’t.",
+    "Got kicked, lagged, crashed, still came back with no mic and full sass.",
+    "They vanished mid flex. Now they’re here with a new fit and unresolved trauma.",
+    "Respawned like someone who just rage deleted their account… then re-logged in.",
+    "Like that one friend who leaves the chat, then reacts to every message anyway."
+]
+revived_roles = {}
+
+ROLE_CONFIGS = [
+    "ghost_flexer",       # +5 brag coins per elimination
+    "delulu_shield",      # immune for 2 rounds
+    "double_trouble",     # chance to take another victim with them
+    "petty_avenger",      # revenge logic
+    "spectral_camouflage" # 50% dodge solo kill
+]
+
+def assign_random_role(player):
+    return random.choice(ROLE_CONFIGS)
+
+def spooky_name(player, revived_players):
+    return f"👻 {player[1]}" if player in revived_players else player[1]
+
+def save_credits():
+    with open(WIN_FILE, "w") as f:
+        json.dump(user_credits, f)
+
+def get_server_credits(guild_id):
+    if "servers" not in user_credits:
+        user_credits["servers"] = {}
+    return user_credits["servers"].setdefault(str(guild_id), {})
+
+def get_global_credits():
+    return user_credits.setdefault("global", {})
+
 def save_credits():
     with open(WIN_FILE, "w") as f:
         json.dump(user_credits, f)
@@ -114,8 +164,6 @@ async def on_ready():
     except Exception as e:
         print(f"❌ Error syncing commands: {e}")
 
-
-
 @bot.tree.command(name="mugoff", description="Start a Mug-Off")
 async def mugoff(interaction: discord.Interaction):
     guild_id = interaction.guild_id
@@ -123,7 +171,19 @@ async def mugoff(interaction: discord.Interaction):
         await interaction.response.send_message("A Mug-Off is already running! Wait your turn, mug.", ephemeral=True)
         return
 
-    sessions[guild_id] = {"players": [], "ranks": [], "running": True}
+      sessions[guild_id] = {
+        "players": [],
+        "ranks": [],
+        "running": True,
+        "revived_roles": {},
+        "revived_players": [],
+        "immunity_rounds": {},
+        "revenge_targets": {},
+        "revival_enabled": random.random() < 0.15,
+        "revived_once": False,
+        "original_players": []
+    }
+
     await interaction.response.send_message("💀 **MUG-OFF IS LIVE!** 💀\nReact with ⚔️ to join — you’ve got 60 seconds.")
     join_message = await interaction.original_response()
     await join_message.add_reaction("⚔️")
@@ -143,11 +203,22 @@ async def mugoff(interaction: discord.Interaction):
 
     bot.loop.create_task(collect_reactions())
 
-    await asyncio.sleep(30)
-    await interaction.channel.send(embed=discord.Embed(title="Mug-Off starting in 30 seconds...", description=random.choice(one_liners), color=discord.Color.blue()))
-    await asyncio.sleep(15)
-    await interaction.channel.send(embed=discord.Embed(title="Mug-Off starting in 15 seconds...", description=random.choice(one_liners), color=discord.Color.blue()))
-    await asyncio.sleep(15)
+      await asyncio.sleep(60)
+
+    if len(sessions[guild_id]["players"]) <= 1:
+        await interaction.channel.send(embed=discord.Embed(
+            title="🪞 Not Enough Mugs to Rinse",
+            description="You can’t have a mug-off with just one poser. Grab a few more delulus first.",
+            color=discord.Color.greyple()
+        ))
+        sessions[guild_id]["running"] = False
+        return
+
+    sessions[guild_id]["original_players"] = sessions[guild_id]["players"].copy()
+
+    await interaction.channel.send("Players locked in. Let’s mug ‘em off!")
+    await asyncio.sleep(10)  # 10-second cooldown before game start
+    await run_mugoff(interaction.channel, guild_id)
 
     num_players = len(sessions[guild_id]["players"])
     total_prize = num_players * 10
@@ -295,53 +366,58 @@ async def helpmate(interaction: discord.Interaction):
         ),
         ephemeral=True
     )
-
     
-@bot.tree.command(name="halloffame", description="Show top braggers with the most coins")
+@bot.tree.command(name="halloffame", description="Show top braggers in this server")
 async def halloffame(interaction: discord.Interaction):
-    print("⏳ /halloffame called.")
-    try:
-        if not user_credits:
-            await interaction.response.send_message(
-                "No one's bragged yet. The leaderboard is dryer than your feed.",
-                ephemeral=True
-            )
-            return
+    guild_id = str(interaction.guild_id)
+    scores = user_credits.get("servers", {}).get(guild_id, {})
 
-        top = sorted(user_credits.items(), key=lambda x: x[1], reverse=True)[:10]
+    if not scores:
+        await interaction.response.send_message("No braggers in this server yet. Still a dry feed.", ephemeral=True)
+        return
 
-        leaderboard_text = ""
-        for i, (uid, coins) in enumerate(top, start=1):
-            try:
-                member = interaction.guild.get_member(uid)
-                if member:
-                    name = member.display_name
-                else:
-                    user = await bot.fetch_user(uid)
-                    name = user.name if user else f"<@{uid}>"
-            except Exception as e:
-                name = f"<@{uid}>"
-                print(f"⚠️ Failed to fetch user {uid}: {e}")
+    top = sorted(scores.items(), key=lambda x: x[1], reverse=True)[:10]
 
-            medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
-            leaderboard_text += f"{medal} {name} — {coins} 💸\n"
+    leaderboard_text = ""
+    for i, (uid, coins) in enumerate(top, start=1):
+        try:
+            member = interaction.guild.get_member(int(uid))
+            name = member.display_name if member else f"<@{uid}>"
+        except:
+            name = f"<@{uid}>"
+        medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
+        leaderboard_text += f"{medal} {name} — {coins} 💸\n"
 
-        banter_tail = (
-            "\n**— Bragging done right. —**\n\n"
-            "_Your credits may be low, but your delusion? Limitless._\n"
-            
-        )
+    await interaction.response.send_message(embed=discord.Embed(
+        title="🧠 Delulu Legends",
+        description=leaderboard_text,
+        color=discord.Color.gold()
+    ))
 
-        await interaction.response.send_message(embed=discord.Embed(
-            title="🏆 Delulu Hall of Fame",
-            description=leaderboard_text + banter_tail,
-            color=discord.Color.gold()
-        ))
-        print("✅ Hall of fame sent.")
+@bot.tree.command(name="globalhalloffame", description="Show global top braggers")
+async def globalhalloffame(interaction: discord.Interaction):
+    scores = user_credits.get("global", {})
+    if not scores:
+        await interaction.response.send_message("No one's bragged globally yet. The world is still sane.", ephemeral=True)
+        return
 
-    except Exception as e:
-        print(f"❌ Error in /halloffame: {e}")
-        await interaction.response.send_message("Something went wrong. Blame the coder.", ephemeral=True)
+    top = sorted(scores.items(), key=lambda x: x[1], reverse=True)[:10]
+
+    leaderboard_text = ""
+    for i, (uid, coins) in enumerate(top, start=1):
+        try:
+            user = await bot.fetch_user(int(uid))
+            name = user.name
+        except:
+            name = f"<@{uid}>"
+        medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
+        leaderboard_text += f"{medal} {name} — {coins} 💸\n"
+
+    await interaction.response.send_message(embed=discord.Embed(
+        title="📆 Global Hall of Fame",
+        description=leaderboard_text,
+        color=discord.Color.blurple()
+    ))
 
 
 # 🏆 Win check
