@@ -182,6 +182,7 @@ async def mugoff(interaction: discord.Interaction):
         "revival_enabled": random.random() < 0.15,
         "revived_once": False,
         "original_players": []
+        "used_revenge": set()  # 🆕 added
     }
     await interaction.response.send_message("💀 **MUG-OFF IS LIVE!** 💀\nReact with ⚔️ to join - you’ve got 60 seconds.")
     join_message = await interaction.original_response()
@@ -273,10 +274,25 @@ async def run_mugoff(channel, guild_id):
 
         if roll == 1 and len(sessions[guild_id]["players"]) > 2:
             victim = random.choice(sessions[guild_id]["players"])
+            role = sessions[guild_id]["revived_roles"].get(victim[0])
+
+            # Spectral Camouflage — 50% dodge chance
+            if role == "spectral_camouflage" and random.random() < 0.5:
+                await channel.send(f"🫥 {victim[1]} ghosted the mug-off with **Spectral Camouflage**!")
+                continue
+
             line = random.choice(self_kills).replace("[player]", f"~~{victim[1]}~~")
             sessions[guild_id]["players"].remove(victim)
             sessions[guild_id]["ranks"].insert(0, victim)
             lines.append(f"💥 {line}")
+
+            # Double Trouble — take another victim
+            if role == "double_trouble" and len(sessions[guild_id]["players"]) > 1:
+                target = random.choice(sessions[guild_id]["players"])
+                sessions[guild_id]["players"].remove(target)
+                sessions[guild_id]["ranks"].insert(0, target)
+                lines.append(f"💣 {victim[1]} went down swinging and took out {target[1]}!")
+
 
         elif roll <= 4 and len(sessions[guild_id]["players"]) > 3:
             killer = random.choice(sessions[guild_id]["players"])
@@ -295,12 +311,51 @@ async def run_mugoff(channel, guild_id):
         elif roll <= 6 and len(sessions[guild_id]["players"]) > 2:
             killer = random.choice(sessions[guild_id]["players"])
             victim = random.choice([p for p in sessions[guild_id]["players"] if p != killer])
+            role = sessions[guild_id]["revived_roles"].get(victim[0])
+
+            # Delulu Shield — immunity for 2 rounds
+            if role == "delulu_shield":
+                remaining = sessions[guild_id]["immunity_rounds"].get(victim[0], 2)
+                if remaining > 0:
+                    sessions[guild_id]["immunity_rounds"][victim[0]] = remaining - 1
+                    await channel.send(f"🛡️ {victim[1]} dodged the mug with **Delulu Shield**!")
+                    continue
+
+            # Spectral Camouflage — 50% dodge chance
+            if role == "spectral_camouflage" and random.random() < 0.5:
+                await channel.send(f"🫥 {victim[1]} ghosted the mug-off with **Spectral Camouflage**!")
+                continue
+
             line = random.choice(one_kills).replace("[killer]", f"**{killer[1]}**").replace("[victim]", f"~~{victim[1]}~~")
             sessions[guild_id]["players"].remove(victim)
             sessions[guild_id]["ranks"].insert(0, victim)
 
-            brag_count[killer[0]] = brag_count.get(killer[0], 0) + 1  # <-- ADD THIS
+            brag_count[killer[0]] = brag_count.get(killer[0], 0) + 1
             lines.append(f"⚔️ {line}")
+
+            # Save revenge target
+            sessions[guild_id]["revenge_targets"][victim[0]] = killer
+
+if role == "petty_avenger" and revived[0] not in sessions[guild_id]["used_revenge"]:
+    target = sessions[guild_id]["revenge_targets"].get(revived[0])
+    if target:
+        target_player = next((p for p in sessions[guild_id]["players"] if p[0] == target[0]), None)
+        if target_player:
+            sessions[guild_id]["players"].remove(target_player)
+            sessions[guild_id]["ranks"].insert(0, target_player)
+            sessions[guild_id]["used_revenge"].add(revived[0])  # ✅ mark as used
+            await channel.send(
+                f"🗡️ **{revived[1]}** came back swinging with **Petty Avenger** and mugged off **{target_player[1]}** for revenge!"
+            )
+
+
+            # Double Trouble — take another victim
+            if role == "double_trouble" and len(sessions[guild_id]["players"]) > 1:
+                target = random.choice([p for p in sessions[guild_id]["players"] if p != victim])
+                sessions[guild_id]["players"].remove(target)
+                sessions[guild_id]["ranks"].insert(0, target)
+                lines.append(f"💣 {victim[1]} went down swinging and took out {target[1]}!")
+
 
 
         else:
@@ -332,7 +387,12 @@ async def run_mugoff(channel, guild_id):
         sessions[guild_id]["revived_players"].append(revived)
 
         # ✅ Use random IMVU-inspired revival banter
-        banter_line = random.choice(revive_banter).replace("[player]", f"**{revived[1]}**")
+        banter_line = random.choice(revive_banter)
+        if "[player]" in banter_line:
+            banter_line = banter_line.replace("[player]", f"**{revived[1]}**")
+        else:
+            banter_line = f"**{revived[1]}** - {banter_line}"
+
 
         await channel.send(embed=discord.Embed(
             title="⚡ BACK FROM THE DEAD ⚡",
