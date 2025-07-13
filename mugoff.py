@@ -191,6 +191,8 @@ async def mugoff(interaction: discord.Interaction):
 
 async def collect_reactions(interaction, join_message, guild_id):
     end_time = discord.utils.utcnow().timestamp() + JOIN_DURATION
+    warned_30 = False  # 🛠️ added
+    warned_15 = False  # 🛠️ added
 
     def check(reaction, user):
         return (
