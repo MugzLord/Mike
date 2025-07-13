@@ -313,7 +313,7 @@ async def run_mugoff(channel, guild_id):
         ))
         round_num += 1
 
-        # ⚡ REVIVAL chance (happens only once per game)
+    # ⚡ REVIVAL chance (only once per game)
     if "revived" not in sessions[guild_id] and random.random() < 0.15 and len(sessions[guild_id]["ranks"]) > 0:
         await asyncio.sleep(10)
 
@@ -322,11 +322,24 @@ async def run_mugoff(channel, guild_id):
         sessions[guild_id]["players"].append(revived)
         sessions[guild_id]["revived"] = revived
 
+        # ✅ Assign a random role to the revived player
+        role = assign_random_role(revived)
+        sessions[guild_id]["revived_roles"][revived[0]] = role
+        sessions[guild_id]["revived_players"].append(revived)
+
+        # ✅ Use random IMVU-inspired revival banter
+        banter_line = random.choice(revive_banter).replace("[player]", f"**{revived[1]}**")
+
         await channel.send(embed=discord.Embed(
             title="⚡ BACK FROM THE DEAD ⚡",
-            description=f"Looks like **{revived[1]}** wasn’t ready to log off just yet...\nThey’ve been revived and thrown back in!",
+            description=f"{banter_line}\n\n🧩 They've returned with a special role: `{role.replace('_', ' ').title()}`",
             color=discord.Color.magenta()
         ))
+
+        # 🔁 Continue the game after revival
+        await run_mugoff(channel, guild_id)
+        return
+
 
 
 
