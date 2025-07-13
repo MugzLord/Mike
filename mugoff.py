@@ -209,6 +209,7 @@ while discord.utils.utcnow().timestamp() < end_time:
     except asyncio.TimeoutError:
         pass
 
+
     if not warned_30 and 15 < remaining <= 30 and len(sessions[guild_id]["players"]) >= 2:
         warned_30 = True
         await interaction.channel.send(
