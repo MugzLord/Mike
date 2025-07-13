@@ -403,8 +403,6 @@ async def run_mugoff(channel, guild_id):
         return
 
 
-
-
     # 🏆 WINNER declaration
     champ = sessions[guild_id]["players"][0]
     sessions[guild_id]["ranks"].append(champ)
