@@ -190,15 +190,31 @@ async def mugoff(interaction: discord.Interaction):
     def check(reaction, user):
         return reaction.message.id == join_message.id and str(reaction.emoji) == "⚔️" and not user.bot
 
-    async def collect_reactions():
-        end_time = discord.utils.utcnow().timestamp() + JOIN_DURATION
-        while discord.utils.utcnow().timestamp() < end_time:
-            try:
-                reaction, user = await bot.wait_for("reaction_add", timeout=JOIN_DURATION, check=check)
-                if not any(uid == user.id for uid, _ in sessions[guild_id]["players"]):
-                    sessions[guild_id]["players"].append((user.id, user.display_name))
-            except asyncio.TimeoutError:
-                break
+async def collect_reactions():
+    end_time = discord.utils.utcnow().timestamp() + JOIN_DURATION
+    warned_30 = False
+    warned_15 = False
+
+    while discord.utils.utcnow().timestamp() < end_time:
+        now = discord.utils.utcnow().timestamp()
+
+        try:
+            reaction, user = await bot.wait_for("reaction_add", timeout=2, check=check)
+            if not any(uid == user.id for uid, _ in sessions[guild_id]["players"]):
+                sessions[guild_id]["players"].append((user.id, user.display_name))
+        except asyncio.TimeoutError:
+            pass
+
+        remaining = int(end_time - now)
+
+        if not warned_30 and remaining <= 30:
+            warned_30 = True
+            await interaction.channel.send(f"⏳ 30 seconds left...\n{random.choice(one_liners)}")
+
+        if not warned_15 and remaining <= 15:
+            warned_15 = True
+            await interaction.channel.send(f"⚠️ 15 seconds remaining...\n{random.choice(one_liners)}")
+
 
     bot.loop.create_task(collect_reactions())
 
