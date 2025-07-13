@@ -213,15 +213,19 @@ async def collect_reactions(interaction, join_message, guild_id):
 
         if not warned_30 and 15 < remaining <= 30 and len(sessions[guild_id]["players"]) >= 2:
             warned_30 = True
-            await interaction.channel.send(
-                f"⏳ 30 seconds left...\n**{random.choice(one_liners)}**"
-            )
+            await interaction.channel.send(embed=discord.Embed(
+                title="⏳ 30 Seconds Left!",
+                description=f"**{random.choice(one_liners)}**",
+                color=discord.Color.orange()
+        ))
 
         if not warned_15 and remaining <= 15 and len(sessions[guild_id]["players"]) >= 2:
             warned_15 = True
-            await interaction.channel.send(
-                f"⚠️ 15 seconds remaining...\n**{random.choice(one_liners)}**"
-            )
+            await interaction.channel.send(embed=discord.Embed(
+                title="⚠️ 15 Seconds Remaining!",
+                description=f"**{random.choice(one_liners)}**",
+                color=discord.Color.red()
+        ))
 
 
     if len(sessions[guild_id]["players"]) <= 1:
