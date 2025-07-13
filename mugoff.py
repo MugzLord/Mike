@@ -181,7 +181,7 @@ async def mugoff(interaction: discord.Interaction):
         "revenge_targets": {},
         "revival_enabled": random.random() < 0.15,
         "revived_once": False,
-        "original_players": []
+        "original_players": [],
         "used_revenge": set()  # 🆕 added
     }
     await interaction.response.send_message("💀 **MUG-OFF IS LIVE!** 💀\nReact with ⚔️ to join - you’ve got 60 seconds.")
