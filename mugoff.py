@@ -197,6 +197,7 @@ async def collect_reactions():
 
     while discord.utils.utcnow().timestamp() < end_time:
         now = discord.utils.utcnow().timestamp()
+        remaining = int(end_time - now)
 
         try:
             reaction, user = await bot.wait_for("reaction_add", timeout=2, check=check)
@@ -205,21 +206,20 @@ async def collect_reactions():
         except asyncio.TimeoutError:
             pass
 
-        remaining = int(end_time - now)
-
         if not warned_30 and remaining <= 30:
             warned_30 = True
-            await interaction.channel.send(f"⏳ 30 seconds left...\n{random.choice(one_liners)}")
+            await interaction.channel.send(f"⏳ 30 seconds left...\n> *{random.choice(one_liners)}*")
 
         if not warned_15 and remaining <= 15:
             warned_15 = True
-            await interaction.channel.send(f"⚠️ 15 seconds remaining...\n{random.choice(one_liners)}")
+            await interaction.channel.send(f"⚠️ 15 seconds remaining...\n> *{random.choice(one_liners)}*")
 
+# ⛔ REMOVE THIS:
+# bot.loop.create_task(collect_reactions())
+# await asyncio.sleep(60)
 
-    bot.loop.create_task(collect_reactions())
-
-    await asyncio.sleep(60)
-
+# ✅ INSTEAD USE THIS:
+await collect_reactions()
 
     if len(sessions[guild_id]["players"]) <= 1:
         await interaction.channel.send(embed=discord.Embed(
@@ -234,8 +234,7 @@ async def collect_reactions():
 
     await interaction.channel.send("Players locked in. Let’s mug ‘em off!")
     await asyncio.sleep(10)  # 10-second cooldown before game start
-    await run_mugoff(interaction.channel, guild_id)
-
+  
     num_players = len(sessions[guild_id]["players"])
     total_prize = num_players * 10
     per_brag = 25
@@ -250,7 +249,6 @@ async def collect_reactions():
 ))
 
     await interaction.channel.send("Players locked in. Let’s mug ‘em off!")
-
     await run_mugoff(interaction.channel, guild_id)
 
 async def run_mugoff(channel, guild_id):
@@ -457,9 +455,7 @@ async def delulumeter(interaction: discord.Interaction):
         ),
         ephemeral=True
     )
-
-
-    
+  
 try:
     bot.run(TOKEN)
 except Exception as e:
