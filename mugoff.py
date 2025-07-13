@@ -258,15 +258,30 @@ async def collect_reactions(interaction, join_message, guild_id):
     await interaction.channel.send("Players locked in. Let’s mug ‘em off!")
     await run_mugoff(interaction.channel, guild_id)
 
+
 async def run_mugoff(channel, guild_id):
     round_num = 1
     delay = 10  # Start with 5 seconds
     brag_count = {}  # Tracks eliminations per user
 
+    # Shuffle pools once
+    clapback_pool = clapbacks.copy(); random.shuffle(clapback_pool)
+    one_liner_pool = one_liners.copy(); random.shuffle(one_liner_pool)
+    revive_pool = revive_banter.copy(); random.shuffle(revive_pool)
+
+    solo_pool = solo_kills.copy(); random.shuffle(solo_pool)
+    onekill_pool = one_kills.copy(); random.shuffle(onekill_pool)
+    twokill_pool = two_kills.copy(); random.shuffle(twokill_pool)
+    selfkill_pool = self_kills.copy(); random.shuffle(selfkill_pool)
+
     while len(sessions[guild_id]["players"]) > 1:
         await asyncio.sleep(delay)
         delay += 10
 
+        if not clapback_pool:
+            clapback_pool = clapbacks.copy(); random.shuffle(clapback_pool)
+        clapback_line = clapback_pool.pop()
+        
         roll = random.randint(1, 10)
         clapback_line = random.choice(clapbacks)
         lines = []
