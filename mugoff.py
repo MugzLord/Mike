@@ -429,12 +429,14 @@ async def globalhalloffame(interaction: discord.Interaction):
         medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
         leaderboard_text += f"{medal} {name} — {coins} 💸\n"
 
-    await interaction.response.send_message(embed=discord.Embed(
+    await interaction.response.send_message(
+    embed=discord.Embed(
         title="📆 Global Hall of Fame",
         description=leaderboard_text,
         color=discord.Color.blurple()
-    ))
-
+    ),
+    ephemeral=False
+)
 
 # 🏆 Win check
 @bot.tree.command(name="delulumeter", description="Check your total wins and flex")
