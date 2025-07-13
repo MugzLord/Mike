@@ -186,9 +186,8 @@ async def mugoff(interaction: discord.Interaction):
     await interaction.response.send_message("💀 **MUG-OFF IS LIVE!** 💀\nReact with ⚔️ to join — you’ve got 60 seconds.")
     join_message = await interaction.original_response()
     await join_message.add_reaction("⚔️")
+    await collect_reactions(interaction, join_message, guild_id)
 
-    def check(reaction, user):
-        return reaction.message.id == join_message.id and str(reaction.emoji) == "⚔️" and not user.bot
 
 async def collect_reactions(interaction, join_message, guild_id):
     end_time = discord.utils.utcnow().timestamp() + JOIN_DURATION
