@@ -346,7 +346,8 @@ async def run_mugoff(channel, guild_id):
                         await channel.send(
                             f"🗡️ **{revived[1]}** came back swinging with **Petty Avenger** and mugged off **{target_player[1]}** for revenge!"
                         )
-
+        continue  # 🔁 Go to next round without resetting round_num
+        
                 # Redundant double-trouble block? But keeping for consistency
                 if role == "double_trouble" and len(sessions[guild_id]["players"]) > 1:
                     target = random.choice([p for p in sessions[guild_id]["players"] if p != victim])
