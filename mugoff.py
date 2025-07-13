@@ -224,13 +224,6 @@ async def collect_reactions(interaction, join_message, guild_id):
                 f"⚠️ 15 seconds remaining...\n> *{random.choice(one_liners)}*"
             )
 
-# ⛔ REMOVE THIS:
-# bot.loop.create_task(collect_reactions())
-# await asyncio.sleep(60)
-
-# ✅ INSTEAD USE THIS:
-await collect_reactions()
-
     if len(sessions[guild_id]["players"]) <= 1:
         await interaction.channel.send(embed=discord.Embed(
             title="🪞 Not Enough Mugs to Rinse",
