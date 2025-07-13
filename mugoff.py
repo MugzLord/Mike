@@ -190,14 +190,20 @@ async def mugoff(interaction: discord.Interaction):
     def check(reaction, user):
         return reaction.message.id == join_message.id and str(reaction.emoji) == "⚔️" and not user.bot
 
-async def collect_reactions():
+async def collect_reactions(interaction, join_message, guild_id):
     end_time = discord.utils.utcnow().timestamp() + JOIN_DURATION
     warned_30 = False
     warned_15 = False
 
+    def check(reaction, user):
+        return (
+            reaction.message.id == join_message.id and
+            str(reaction.emoji) == "⚔️" and
+            not user.bot
+        )
+
     while discord.utils.utcnow().timestamp() < end_time:
-        now = discord.utils.utcnow().timestamp()
-        remaining = int(end_time - now)
+        remaining = int(end_time - discord.utils.utcnow().timestamp())
 
         try:
             reaction, user = await bot.wait_for("reaction_add", timeout=2, check=check)
@@ -208,11 +214,15 @@ async def collect_reactions():
 
         if not warned_30 and remaining <= 30:
             warned_30 = True
-            await interaction.channel.send(f"⏳ 30 seconds left...\n> *{random.choice(one_liners)}*")
+            await interaction.channel.send(
+                f"⏳ 30 seconds left...\n> *{random.choice(one_liners)}*"
+            )
 
         if not warned_15 and remaining <= 15:
             warned_15 = True
-            await interaction.channel.send(f"⚠️ 15 seconds remaining...\n> *{random.choice(one_liners)}*")
+            await interaction.channel.send(
+                f"⚠️ 15 seconds remaining...\n> *{random.choice(one_liners)}*"
+            )
 
 # ⛔ REMOVE THIS:
 # bot.loop.create_task(collect_reactions())
