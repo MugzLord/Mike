@@ -199,28 +199,27 @@ async def collect_reactions(interaction, join_message, guild_id):
             not user.bot
         )
 
-    while discord.utils.utcnow().timestamp() < end_time:
-        remaining = int(end_time - discord.utils.utcnow().timestamp())
+while discord.utils.utcnow().timestamp() < end_time:
+    remaining = int(end_time - discord.utils.utcnow().timestamp())
 
-        try:
-            reaction, user = await bot.wait_for("reaction_add", timeout=2, check=check)
-            if not any(uid == user.id for uid, _ in sessions[guild_id]["players"]):
-                sessions[guild_id]["players"].append((user.id, user.display_name))
-        except asyncio.TimeoutError:
-            pass
+    try:
+        reaction, user = await bot.wait_for("reaction_add", timeout=2, check=check)
+        if not any(uid == user.id for uid, _ in sessions[guild_id]["players"]):
+            sessions[guild_id]["players"].append((user.id, user.display_name))
+    except asyncio.TimeoutError:
+        pass
 
-   if not warned_30 and 15 < remaining <= 30 and len(sessions[guild_id]["players"]) >= 2:
+    if not warned_30 and 15 < remaining <= 30 and len(sessions[guild_id]["players"]) >= 2:
         warned_30 = True
         await interaction.channel.send(
-            f"⏳ 30 seconds left...\n> *{random.choice(one_liners)}*"
+            f"⏳ 30 seconds left...\n**{random.choice(one_liners)}**"
         )
 
     if not warned_15 and remaining <= 15 and len(sessions[guild_id]["players"]) >= 2:
         warned_15 = True
         await interaction.channel.send(
-            f"⚠️ 15 seconds remaining...\n> *{random.choice(one_liners)}*"
+            f"⚠️ 15 seconds remaining...\n**{random.choice(one_liners)}**"
         )
-
 
 
     if len(sessions[guild_id]["players"]) <= 1:
