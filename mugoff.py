@@ -263,7 +263,6 @@ async def run_mugoff(channel, guild_id):
     delay = 10  # Start with 5 seconds
     brag_count = {}  # Tracks eliminations per user
 
-    
     while len(sessions[guild_id]["players"]) > 1:
         await asyncio.sleep(delay)
         delay += 10
@@ -293,7 +292,6 @@ async def run_mugoff(channel, guild_id):
                 sessions[guild_id]["ranks"].insert(0, target)
                 lines.append(f"💣 {victim[1]} went down swinging and took out {target[1]}!")
 
-
         elif roll <= 4 and len(sessions[guild_id]["players"]) > 3:
             killer = random.choice(sessions[guild_id]["players"])
             victims = random.sample([p for p in sessions[guild_id]["players"] if p != killer], 2)
@@ -304,9 +302,8 @@ async def run_mugoff(channel, guild_id):
                 sessions[guild_id]["players"].remove(v)
                 sessions[guild_id]["ranks"].insert(0, v)
 
-            brag_count[killer[0]] = brag_count.get(killer[0], 0) + 2  # <-- ADD THIS
+            brag_count[killer[0]] = brag_count.get(killer[0], 0) + 2
             lines.append(f"🔪 {line}")
-
 
         elif roll <= 6 and len(sessions[guild_id]["players"]) > 2:
             killer = random.choice(sessions[guild_id]["players"])
@@ -333,37 +330,37 @@ async def run_mugoff(channel, guild_id):
             brag_count[killer[0]] = brag_count.get(killer[0], 0) + 1
             lines.append(f"⚔️ {line}")
 
-            # Save revenge target
             sessions[guild_id]["revenge_targets"][victim[0]] = killer
 
-if role == "petty_avenger" and revived[0] not in sessions[guild_id]["used_revenge"]:
-    target = sessions[guild_id]["revenge_targets"].get(revived[0])
-    if target:
-        target_player = next((p for p in sessions[guild_id]["players"] if p[0] == target[0]), None)
-        if target_player:
-            sessions[guild_id]["players"].remove(target_player)
-            sessions[guild_id]["ranks"].insert(0, target_player)
-            sessions[guild_id]["used_revenge"].add(revived[0])  # ✅ mark as used
-            await channel.send(
-                f"🗡️ **{revived[1]}** came back swinging with **Petty Avenger** and mugged off **{target_player[1]}** for revenge!"
-            )
+        # 👉 FIXED INDENTATION STARTS HERE
+        if "revived" in locals():
+            role = sessions[guild_id]["revived_roles"].get(revived[0])
+            if role == "petty_avenger" and revived[0] not in sessions[guild_id]["used_revenge"]:
+                target = sessions[guild_id]["revenge_targets"].get(revived[0])
+                if target:
+                    target_player = next((p for p in sessions[guild_id]["players"] if p[0] == target[0]), None)
+                    if target_player:
+                        sessions[guild_id]["players"].remove(target_player)
+                        sessions[guild_id]["ranks"].insert(0, target_player)
+                        sessions[guild_id]["used_revenge"].add(revived[0])
+                        await channel.send(
+                            f"🗡️ **{revived[1]}** came back swinging with **Petty Avenger** and mugged off **{target_player[1]}** for revenge!"
+                        )
 
-
-            # Double Trouble — take another victim
-            if role == "double_trouble" and len(sessions[guild_id]["players"]) > 1:
-                target = random.choice([p for p in sessions[guild_id]["players"] if p != victim])
-                sessions[guild_id]["players"].remove(target)
-                sessions[guild_id]["ranks"].insert(0, target)
-                lines.append(f"💣 {victim[1]} went down swinging and took out {target[1]}!")
-
-
+                # Redundant double-trouble block? But keeping for consistency
+                if role == "double_trouble" and len(sessions[guild_id]["players"]) > 1:
+                    target = random.choice([p for p in sessions[guild_id]["players"] if p != victim])
+                    sessions[guild_id]["players"].remove(target)
+                    sessions[guild_id]["ranks"].insert(0, target)
+                    lines.append(f"💣 {victim[1]} went down swinging and took out {target[1]}!")
 
         else:
-            victim = random.choice(sessions[guild_id]["players"])
-            line = random.choice(solo_kills).replace("[player]", f"~~{victim[1]}~~")
-            sessions[guild_id]["players"].remove(victim)
-            sessions[guild_id]["ranks"].insert(0, victim)
-            lines.append(f"☠️ {line}")
+            if len(sessions[guild_id]["players"]) > 1:
+                victim = random.choice(sessions[guild_id]["players"])
+                line = random.choice(solo_kills).replace("[player]", f"~~{victim[1]}~~")
+                sessions[guild_id]["players"].remove(victim)
+                sessions[guild_id]["ranks"].insert(0, victim)
+                lines.append(f"☠️ {line}")
 
         await channel.send(embed=discord.Embed(
             title=f"__**Clapback {round_num}**__",
