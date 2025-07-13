@@ -56,7 +56,7 @@ one_liners = [
     "Featured? Nah. You just boosted someone else’s reach with your effort.",
     "You gave effort. They gave glitch-core. Guess who got picked?",
     "Sometimes it’s not what you post… it’s who they pretend to notice.",
-    "You attended the party, posted the hashtag, sacrificed your dignity — and still got ignored. Classic.",
+    "You attended the party, posted the hashtag, sacrificed your dignity- and still got ignored. Classic.",
     "Your post was perfect. Their feed said, ‘Try again when your legs clip through the sofa.’",
     "VU pickers really said ‘we love diversity’ then featured the same clone 3 days in a row.",
     "You went full aesthetic, they picked a pixelated elbow. Love that for you.",
