@@ -277,7 +277,6 @@ async def run_mugoff(channel, guild_id):
     brag_count = {}  # Tracks eliminations per user
 
     # Shuffle pools once
-    clapback_pool = clapbacks.copy(); random.shuffle(clapback_pool)
     one_liner_pool = one_liners.copy(); random.shuffle(one_liner_pool)
     revive_pool = revive_banter.copy(); random.shuffle(revive_pool)
 
@@ -291,17 +290,7 @@ async def run_mugoff(channel, guild_id):
         delay += 10
 
         # 👇 Get the dynamic clapback line
-        if use_combined_clapback:
-            if not combined_banter_pool:
-                combined_banter_pool = solo_kills + one_kills + two_kills + self_kills
-                random.shuffle(combined_banter_pool)
-            clapback_line = combined_banter_pool.pop()
-        else:
-            if not clapback_pool:
-                clapback_pool = clapbacks.copy()
-                random.shuffle(clapback_pool)
-            clapback_line = clapback_pool.pop()     
-
+             
             # Auto-fill placeholders
             if 'killer' in locals():
                 clapback_line = clapback_line.replace("[killer]", f"**{killer[1]}**")
