@@ -290,24 +290,7 @@ async def run_mugoff(channel, guild_id):
         delay += 10
 
         # 👇 Get the dynamic clapback line
-             
-            # Auto-fill placeholders
-            if 'killer' in locals():
-                clapback_line = clapback_line.replace("[killer]", f"**{killer[1]}**")
-            if 'victim' in locals():
-                clapback_line = clapback_line.replace("[victim]", f"~~{victim[1]}~~")
-            if 'victims' in locals():
-                if len(victims) >= 2:
-                    clapback_line = clapback_line.replace("[victim1]", f"~~{victims[0][1]}~~")
-                    clapback_line = clapback_line.replace("[victim2]", f"~~{victims[1][1]}~~")
-            if '[player]' in clapback_line and 'victim' in locals():
-                clapback_line = clapback_line.replace("[player]", f"~~{victim[1]}~~")
-      
-            if not clapback_pool:
-                clapback_pool = clapbacks.copy()
-                random.shuffle(clapback_pool)
-            clapback_line = clapback_pool.pop()
-
+            
         roll = random.randint(1, 10)
         lines = []
 
