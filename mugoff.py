@@ -278,10 +278,31 @@ async def run_mugoff(channel, guild_id):
         await asyncio.sleep(delay)
         delay += 10
 
+   # 👇 Get the dynamic clapback line
+    if use_combined_clapback:
+        if not combined_banter_pool:
+            combined_banter_pool = solo_kills + one_kills + two_kills + self_kills
+            random.shuffle(combined_banter_pool)
+        clapback_line = combined_banter_pool.pop()
+
+    # Auto-fill placeholders
+        if 'killer' in locals():
+            clapback_line = clapback_line.replace("[killer]", f"**{killer[1]}**")
+        if 'victim' in locals():
+            clapback_line = clapback_line.replace("[victim]", f"~~{victim[1]}~~")
+        if 'victims' in locals():
+            if len(victims) >= 2:
+                clapback_line = clapback_line.replace("[victim1]", f"~~{victims[0][1]}~~")
+                clapback_line = clapback_line.replace("[victim2]", f"~~{victims[1][1]}~~")
+        if '[player]' in clapback_line and 'victim' in locals():
+            clapback_line = clapback_line.replace("[player]", f"~~{victim[1]}~~")
+    else:
         if not clapback_pool:
-            clapback_pool = clapbacks.copy(); random.shuffle(clapback_pool)
+            clapback_pool = clapbacks.copy()
+            random.shuffle(clapback_pool)
         clapback_line = clapback_pool.pop()
-        
+
+   
         roll = random.randint(1, 10)
         clapback_line = random.choice(clapbacks)
         lines = []
