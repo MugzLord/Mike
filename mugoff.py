@@ -292,7 +292,7 @@ async def run_mugoff(channel, guild_id):
                     clapback_line = clapback_line.replace("[victim2]", f"~~{victims[1][1]}~~")
             if '[player]' in clapback_line and 'victim' in locals():
                 clapback_line = clapback_line.replace("[player]", f"~~{victim[1]}~~")
-        else:
+      
             if not clapback_pool:
                 clapback_pool = clapbacks.copy()
                 random.shuffle(clapback_pool)
