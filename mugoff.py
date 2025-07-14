@@ -6,15 +6,10 @@ import asyncio
 import json
 import os
 
-# Load token from environment variable (recommended)
 TOKEN = os.getenv("DISCORD_TOKEN")
-
-# Optional test server
 TEST_GUILD = discord.Object(id=1393133787629752464)
-
 WIN_FILE = "wins.json"
 
-# Load or initialize user credits
 if os.path.exists(WIN_FILE):
     with open(WIN_FILE, "r") as f:
         user_credits = json.load(f)
@@ -40,61 +35,55 @@ one_kills = banter["onekill"]
 self_kills = banter["self"]
 
 one_liners = [
-    "The only thing smaller than your credits is your backbone…",
-    "The only thing shinier than your avatar is your fake loyalty…",
-    "The only thing thicker than your lashes is your drama…",
-    "The only thing longer than your captions is your list of excuses…",
-    "The only thing emptier than your inbox is your threat to leave…",
-    "The only thing colder than my read receipts is your social life…",
-    "The only thing louder than your pose spam is your silence when called out…",
-    "The only thing cheaper than your look is your storyline…",
-    "The only thing drier than your feed is your personality…",
-    "The only thing worse than your lag is your banter and that’s saying something…",
-    "They’ll feature a glitched torso before they feature your fit. Stay bitter, bestie.",
-    "Pose on point, caption fire, still lost to someone floating mid-air in a potato dress.",
-    "Discover said ‘use the hashtag!’ and then ghosted like your ex.",
-    "Featured? Nah. You just boosted someone else’s reach with your effort.",
-    "You gave effort. They gave glitch-core. Guess who got picked?",
-    "Sometimes it’s not what you post… it’s who they pretend to notice.",
-    "You attended the party, posted the hashtag, sacrificed your dignity- and still got ignored. Classic.",
-    "Your post was perfect. Their feed said, ‘Try again when your legs clip through the sofa.’",
-    "VU pickers really said ‘we love diversity’ then featured the same clone 3 days in a row.",
-    "You went full aesthetic, they picked a pixelated elbow. Love that for you.",
-    "Let’s be real: You’re not getting featured unless your outfit’s 98% lag and 2% effort.",
-    "Nothing’s darker than being told ‘you might get featured’… and then watching a headless noob make the cut.",
-    "You stayed the whole party, used the hashtag, smiled through the lag, and got skipped like a tutorial.",
-    "Why do they feature the glitchiest posts? Because chaos gets clicks, not quality.",
-    "It’s not bias. It’s just your look didn’t scream ‘algorithm fodder’ hard enough.",
-    "Who’s getting rinsed then, eh?",
-    "Whose ego’s about to get proper battered?",
-    "Don’t pout now, you asked for it.",
-    "Who fancies a public mugging off today?",
-    "Better grab a cuppa, this’ll sting.",
-    "New pose, same cringe, mate.",
-    "Who’s flex is next to flop?",
-    "Dry banter? Allow it.",
-    "Gonna cry or log off first?",
-    "Same old feed spam, new roast incoming.",
-    "Who’s next to get served cold?",
-    "Less pose, more personality please.",
-    "Who’s catching strays for fun?",
-    "Who’s feed’s due a tidy up?",
-    "Next poser up for a rinse.",
-    "Bit muggy, innit?",
-    "Who’s clout’s about to collapse?",
-    "That flex? Tragic.",
-    "Still spamming? Cute. Here’s your clapback.",
-    "Your drip’s dripping with disappointment.",
-    "WOC pickers ignoring you? We clocked it.",
-    "Bring tissues, we’re not gentle.",
-    "Who’s lurking? Come get your rinse.",
-    "Spam harder, get mugged harder.",
-    "Pose spam? I’ve seen better in Poundland.",
-    "Who’s next on the chopping block then?",
-    "Same flex, same roast. Boring.",
-    "Got banter? Didn’t think so.",
-    "Here’s your sign to log off, love.",
-    "Alright, last rinse — who’s it gonna be?"
+    "Your loyalty’s faker than that sparkle filter you never turn off."
+    "Your lashes are thick, yeah, must be hiding all that main character syndrome."
+    "Your captions read like a breakup letter to your last follower, still no likes though."
+    "Your inbox is emptier than your friend list after a whisper scandal."
+    "Colder than a ghosted whisper, even your alt’s avoiding you."
+    "Your pose spam louder than your mic, still silent when it's time to back yourself."
+    "Your fit’s cheap, but not as budget as your backstory. ‘Born a baddie’? Behave."
+    "Dry feed, dry chat, dry vibe, moisturise your presence, babe."
+    "You lagged so hard your clapback buffered, still didn’t land."
+    "Discover would rather feature a headless torso in a bed than your 'handmade' outfit."
+    "That caption slapped, too bad your post didn’t. Potato-dress won again."
+    "Used the hashtag? Cute. So did 400 others, but only the glitch queen made it."
+    "You tried effort, they featured a JPEG with legs. Unlucky."
+    "Your fit said art, the algorithm said alt. Try again, love."
+    "You sacrificed dignity, tagged everyone, stayed the whole party, still flopped. That’s talent."
+    "You served, they swerved. Maybe crop your furniture next time."
+    "They preach diversity and picked the same NPC four times. Iconic."
+    "Your aesthetic was clean, their choice? Screenshot from 2016. Bit of nostalgia, innit."
+    "Effort: 100. Result: Got beat by a pixellated fishnet sock."
+    "Told you might get featured, and then they picked someone still loading. Painful."
+    "You smiled, you spun, you slayed, then got skipped harder than a crasher’s song queue."
+    "Why do glitchy posts win? Because drama beats drip, babe."
+    "Bias? Nah. You just didn’t lag hard enough to get noticed."
+    "Who’s up for emotional damage disguised as ‘game night’?"
+    "Bring your ego to the front. It’s about to get clapped."
+    "Aw, don’t look sad now. You uploaded this mess willingly."
+    "Wanna be humbled or fully dismantled? We offer both."
+    "Hope you stretched, love, this roast don’t hold back."
+    "New pose, same delusion. Stunning work."
+    "Next up for the flex-to-flop pipeline."
+    "That banter? Expired. Like your shop’s last sale."
+    "Gonna cry or blame the co-host?"
+    "Posting again? That’s brave after last time."
+    "Next poser for the bonfire of vanity."
+    "Who’s due a pixel-borne identity crisis?"
+    "Who’s clout’s about to collapse faster than their alt’s backstory?"
+    "That flex? Smelled like last week’s drama."
+    "Still spamming? Cute. We brought sarcasm."
+    "Your avatar’s hot. Your personality? Still on pending."
+    "WOC pickers ignoring you? Relatable. Try a full moon next time."
+    "Hope you came moisturised, cause the roast is dry and disrespectful."
+    "Still lurking? We see that 'seen 2 mins ago'."
+    "Spam harder. Mug-off faster. Math’s mathing."
+    "Pose spam so stiff I thought your avatar crashed."
+    "Back again? Must’ve lost your last shred of self-awareness."
+    "Clout-chasing with expired bait. Brave move."
+    "You posted 12 times today. We blocked you on principle."
+    "Here's your reminder: log off before the next mug lands."
+    "Alright, last roast, who wants to go out screaming?"
 ]
 
 revive_banter = [
@@ -128,6 +117,14 @@ ROLE_CONFIGS = [
     "petty_avenger",      # revenge logic
     "spectral_camouflage" # 50% dodge solo kill
 ]
+ROLE_EMOJIS = {
+    "ghost_flexer": "👻",
+    "delulu_shield": "🛡️",
+    "double_trouble": "💣",
+    "petty_avenger": "🗡️",
+    "spectral_camouflage": "🪥",
+    "early_bird": "🐣"
+}
 
 def assign_random_role(player):
     return random.choice(ROLE_CONFIGS)
