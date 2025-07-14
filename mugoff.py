@@ -261,7 +261,7 @@ async def collect_reactions(interaction, join_message, guild_id):
       # Start the game
     # Start the game
     try:
-        await interaction.channel.send("🛠 Starting Mug-Off logic...")  # 👈 ADD THIS
+        
         await run_mugoff(interaction.channel, guild_id)
     except Exception as e:
         await interaction.channel.send(f"❌ Mug-Off crashed: `{e}`")
