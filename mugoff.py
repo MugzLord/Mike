@@ -35,54 +35,54 @@ one_kills = banter["onekill"]
 self_kills = banter["self"]
 
 one_liners = [
-    "Your loyalty’s faker than that sparkle filter you never turn off."
-    "Your lashes are thick, yeah, must be hiding all that main character syndrome."
-    "Your captions read like a breakup letter to your last follower, still no likes though."
-    "Your inbox is emptier than your friend list after a whisper scandal."
-    "Colder than a ghosted whisper, even your alt’s avoiding you."
-    "Your pose spam louder than your mic, still silent when it's time to back yourself."
-    "Your fit’s cheap, but not as budget as your backstory. ‘Born a baddie’? Behave."
-    "Dry feed, dry chat, dry vibe, moisturise your presence, babe."
-    "You lagged so hard your clapback buffered, still didn’t land."
-    "Discover would rather feature a headless torso in a bed than your 'handmade' outfit."
-    "That caption slapped, too bad your post didn’t. Potato-dress won again."
-    "Used the hashtag? Cute. So did 400 others, but only the glitch queen made it."
-    "You tried effort, they featured a JPEG with legs. Unlucky."
-    "Your fit said art, the algorithm said alt. Try again, love."
-    "You sacrificed dignity, tagged everyone, stayed the whole party, still flopped. That’s talent."
-    "You served, they swerved. Maybe crop your furniture next time."
-    "They preach diversity and picked the same NPC four times. Iconic."
-    "Your aesthetic was clean, their choice? Screenshot from 2016. Bit of nostalgia, innit."
-    "Effort: 100. Result: Got beat by a pixellated fishnet sock."
-    "Told you might get featured, and then they picked someone still loading. Painful."
-    "You smiled, you spun, you slayed, then got skipped harder than a crasher’s song queue."
-    "Why do glitchy posts win? Because drama beats drip, babe."
-    "Bias? Nah. You just didn’t lag hard enough to get noticed."
-    "Who’s up for emotional damage disguised as ‘game night’?"
-    "Bring your ego to the front. It’s about to get clapped."
-    "Aw, don’t look sad now. You uploaded this mess willingly."
-    "Wanna be humbled or fully dismantled? We offer both."
-    "Hope you stretched, love, this roast don’t hold back."
-    "New pose, same delusion. Stunning work."
-    "Next up for the flex-to-flop pipeline."
-    "That banter? Expired. Like your shop’s last sale."
-    "Gonna cry or blame the co-host?"
-    "Posting again? That’s brave after last time."
-    "Next poser for the bonfire of vanity."
-    "Who’s due a pixel-borne identity crisis?"
-    "Who’s clout’s about to collapse faster than their alt’s backstory?"
-    "That flex? Smelled like last week’s drama."
-    "Still spamming? Cute. We brought sarcasm."
-    "Your avatar’s hot. Your personality? Still on pending."
-    "WOC pickers ignoring you? Relatable. Try a full moon next time."
-    "Hope you came moisturised, cause the roast is dry and disrespectful."
-    "Still lurking? We see that 'seen 2 mins ago'."
-    "Spam harder. Mug-off faster. Math’s mathing."
-    "Pose spam so stiff I thought your avatar crashed."
-    "Back again? Must’ve lost your last shred of self-awareness."
-    "Clout-chasing with expired bait. Brave move."
-    "You posted 12 times today. We blocked you on principle."
-    "Here's your reminder: log off before the next mug lands."
+    "Your loyalty’s faker than that sparkle filter you never turn off.",
+    "Your lashes are thick, yeah, must be hiding all that main character syndrome.",
+    "Your captions read like a breakup letter to your last follower, still no likes though.",
+    "Your inbox is emptier than your friend list after a whisper scandal.",
+    "Colder than a ghosted whisper, even your alt’s avoiding you.",
+    "Your pose spam louder than your mic, still silent when it's time to back yourself.",
+    "Your fit’s cheap, but not as budget as your backstory. ‘Born a baddie’? Behave.",
+    "Dry feed, dry chat, dry vibe, moisturise your presence, babe.",
+    "You lagged so hard your clapback buffered, still didn’t land.",
+    "Discover would rather feature a headless torso in a bed than your 'handmade' outfit.",
+    "That caption slapped, too bad your post didn’t. Potato-dress won again.",
+    "Used the hashtag? Cute. So did 400 others, but only the glitch queen made it.",
+    "You tried effort, they featured a JPEG with legs. Unlucky.",
+    "Your fit said art, the algorithm said alt. Try again, love.",
+    "You sacrificed dignity, tagged everyone, stayed the whole party, still flopped. That’s talent.",
+    "You served, they swerved. Maybe crop your furniture next time.",
+    "They preach diversity and picked the same NPC four times. Iconic.",
+    "Your aesthetic was clean, their choice? Screenshot from 2016. Bit of nostalgia, innit.",
+    "Effort: 100. Result: Got beat by a pixellated fishnet sock.",
+    "Told you might get featured, and then they picked someone still loading. Painful.",
+    "You smiled, you spun, you slayed, then got skipped harder than a crasher’s song queue.",
+    "Why do glitchy posts win? Because drama beats drip, babe.",
+    "Bias? Nah. You just didn’t lag hard enough to get noticed.",
+    "Who’s up for emotional damage disguised as ‘game night’?",
+    "Bring your ego to the front. It’s about to get clapped.",
+    "Aw, don’t look sad now. You uploaded this mess willingly.",
+    "Wanna be humbled or fully dismantled? We offer both.",
+    "Hope you stretched, love, this roast don’t hold back.",
+    "New pose, same delusion. Stunning work.",
+    "Next up for the flex-to-flop pipeline.",
+    "That banter? Expired. Like your shop’s last sale.",
+    "Gonna cry or blame the co-host?",
+    "Posting again? That’s brave after last time.",
+    "Next poser for the bonfire of vanity.",
+    "Who’s due a pixel-borne identity crisis?",
+    "Who’s clout’s about to collapse faster than their alt’s backstory?",
+    "That flex? Smelled like last week’s drama.",
+    "Still spamming? Cute. We brought sarcasm.",
+    "Your avatar’s hot. Your personality? Still on pending.",
+    "WOC pickers ignoring you? Relatable. Try a full moon next time.",
+    "Hope you came moisturised, cause the roast is dry and disrespectful.",
+    "Still lurking? We see that 'seen 2 mins ago'.",
+    "Spam harder. Mug-off faster. Math’s mathing.",
+    "Pose spam so stiff I thought your avatar crashed.",
+    "Back again? Must’ve lost your last shred of self-awareness.",
+    "Clout-chasing with expired bait. Brave move.",
+    "You posted 12 times today. We blocked you on principle.",
+    "Here's your reminder: log off before the next mug lands.",
     "Alright, last roast, who wants to go out screaming?"
 ]
 
