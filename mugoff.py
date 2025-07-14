@@ -254,10 +254,9 @@ async def collect_reactions(interaction, join_message, guild_id):
     msg = await interaction.channel.fetch_message(join_message.id)
     for reaction in msg.reactions:
         if str(reaction.emoji) == "⚔️":
-            
-async for user in reaction.users():
-    if not user.bot and not any(uid == user.id for uid, _ in sessions[guild_id]["players"]):
-        sessions[guild_id]["players"].append((user.id, user.display_name))
+            async for user in reaction.users():
+                if not user.bot and not any(uid == user.id for uid, _ in sessions[guild_id]["players"]):
+                    sessions[guild_id]["players"].append((user.id, user.display_name))
 
       # Start the game
     # Start the game
