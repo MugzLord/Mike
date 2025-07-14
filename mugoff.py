@@ -252,7 +252,22 @@ async def collect_reactions(interaction, join_message, guild_id):
 ))
 
     await interaction.channel.send("Players locked in. Let’s mug ‘em off!")
-    await run_mugoff(interaction.channel, guild_id)
+
+# 🔁 Re-scan reactions to make sure all players are counted
+    msg = await interaction.channel.fetch_message(join_message.id)
+    for reaction in msg.reactions:
+        if str(reaction.emoji) == "⚔️":
+            users = await reaction.users().flatten()
+            for user in users:
+                if not user.bot and not any(uid == user.id for uid, _ in sessions[guild_id]["players"]):
+                    sessions[guild_id]["players"].append((user.id, user.display_name))
+
+# 🧪 Optional debug
+await interaction.channel.send(f"✅ Final player count: {len(sessions[guild_id]['players'])}")
+
+# Start the game
+await run_mugoff(interaction.channel, guild_id)
+
 
 
 async def run_mugoff(channel, guild_id):
