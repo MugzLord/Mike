@@ -268,6 +268,16 @@ async def collect_reactions(interaction, join_message, guild_id):
     # Start the game
     await run_mugoff(interaction.channel, guild_id)
 
+# added this to DEBUG only
+async def run_mugoff(channel, guild_id):
+    await channel.send("🧪 Entered run_mugoff()")  # confirms the function runs
+    await channel.send(f"👥 Players: {sessions[guild_id]['players']}")  # prints who is there
+
+    if len(sessions[guild_id]["players"]) <= 1:
+        await channel.send("❌ Not enough players to start the mug-off.")
+        return
+
+    await channel.send("✅ Enough players. Starting loop...")
 
 
 async def run_mugoff(channel, guild_id):
