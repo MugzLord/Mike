@@ -244,7 +244,7 @@ async def collect_reactions(interaction, join_message, guild_id):
     description=(f"**Number of participants:** {num_players}\n"
                  f"**Chapter:** The Vanity\n"
                  f"**Winner’s Prize:** {total_prize} Credits 💸\n"
-                 f"**Brag Coins:** +25 per elimination ⚔️"),
+                 f"**Brag Coins:** +100 per elimination ⚔️"),
     color=discord.Color.gold()
 ))
 
