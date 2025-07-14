@@ -256,9 +256,8 @@ async def collect_reactions(interaction, join_message, guild_id):
 
 
 async def run_mugoff(channel, guild_id):
-    await channel.send("🧪 Mug-Off engine started...")  # ✅ Debug line
     round_num = 1
-    delay = 10  # Start with 5 seconds
+    delay = 3  # Start with 3 seconds
     brag_count = {}  # Tracks eliminations per user
 
     # Shuffle pools once
