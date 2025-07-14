@@ -298,7 +298,7 @@ async def run_mugoff(channel, guild_id):
                 combined_banter_pool = solo_kills + one_kills + two_kills + self_kills
                 random.shuffle(combined_banter_pool)
             clapback_line = combined_banter_pool.pop()
-       else:
+        else:
             if not clapback_pool:
                 clapback_pool = clapbacks.copy()
                 random.shuffle(clapback_pool)
