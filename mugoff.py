@@ -262,22 +262,12 @@ async def collect_reactions(interaction, join_message, guild_id):
                 if not user.bot and not any(uid == user.id for uid, _ in sessions[guild_id]["players"]):
                     sessions[guild_id]["players"].append((user.id, user.display_name))
 
-    # 🧪 Optional debug
-    await interaction.channel.send(f"✅ Final player count: {len(sessions[guild_id]['players'])}")
-
-    # Start the game
-    await run_mugoff(interaction.channel, guild_id)
-
-# added this to DEBUG only
-async def run_mugoff(channel, guild_id):
-    await channel.send("🧪 Entered run_mugoff()")  # confirms the function runs
-    await channel.send(f"👥 Players: {sessions[guild_id]['players']}")  # prints who is there
-
-    if len(sessions[guild_id]["players"]) <= 1:
-        await channel.send("❌ Not enough players to start the mug-off.")
-        return
-
-    await channel.send("✅ Enough players. Starting loop...")
+      # Start the game
+    try:
+        await run_mugoff(interaction.channel, guild_id)
+    except Exception as e:
+        await interaction.channel.send(f"❌ Mug-Off crashed: `{e}`")
+        print(f"[Mug-Off Error] {e}")
 
 
 async def run_mugoff(channel, guild_id):
