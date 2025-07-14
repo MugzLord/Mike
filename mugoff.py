@@ -522,7 +522,7 @@ async def globalhalloffame(interaction: discord.Interaction):
         description=leaderboard_text,
         color=discord.Color.blurple()
     ),
-    ephemeral=False
+    ephemeral=True
 )
 
 # 🏆 Win check
