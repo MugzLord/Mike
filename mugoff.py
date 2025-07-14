@@ -65,10 +65,6 @@ one_liners = [
     "You stayed the whole party, used the hashtag, smiled through the lag, and got skipped like a tutorial.",
     "Why do they feature the glitchiest posts? Because chaos gets clicks, not quality.",
     "It’s not bias. It’s just your look didn’t scream ‘algorithm fodder’ hard enough.",
-
-]
-
-clapbacks = [
     "Who’s getting rinsed then, eh?",
     "Whose ego’s about to get proper battered?",
     "Don’t pout now, you asked for it.",
@@ -278,33 +274,31 @@ async def run_mugoff(channel, guild_id):
         await asyncio.sleep(delay)
         delay += 10
 
-   # 👇 Get the dynamic clapback line
-    if use_combined_clapback:
-        if not combined_banter_pool:
-            combined_banter_pool = solo_kills + one_kills + two_kills + self_kills
-            random.shuffle(combined_banter_pool)
-        clapback_line = combined_banter_pool.pop()
+        # 👇 Get the dynamic clapback line
+        if use_combined_clapback:
+            if not combined_banter_pool:
+                combined_banter_pool = solo_kills + one_kills + two_kills + self_kills
+                random.shuffle(combined_banter_pool)
+            clapback_line = combined_banter_pool.pop()
 
-    # Auto-fill placeholders
-        if 'killer' in locals():
-            clapback_line = clapback_line.replace("[killer]", f"**{killer[1]}**")
-        if 'victim' in locals():
-            clapback_line = clapback_line.replace("[victim]", f"~~{victim[1]}~~")
-        if 'victims' in locals():
-            if len(victims) >= 2:
-                clapback_line = clapback_line.replace("[victim1]", f"~~{victims[0][1]}~~")
-                clapback_line = clapback_line.replace("[victim2]", f"~~{victims[1][1]}~~")
-        if '[player]' in clapback_line and 'victim' in locals():
-            clapback_line = clapback_line.replace("[player]", f"~~{victim[1]}~~")
-    else:
-        if not clapback_pool:
-            clapback_pool = clapbacks.copy()
-            random.shuffle(clapback_pool)
-        clapback_line = clapback_pool.pop()
+            # Auto-fill placeholders
+            if 'killer' in locals():
+                clapback_line = clapback_line.replace("[killer]", f"**{killer[1]}**")
+            if 'victim' in locals():
+                clapback_line = clapback_line.replace("[victim]", f"~~{victim[1]}~~")
+            if 'victims' in locals():
+                if len(victims) >= 2:
+                    clapback_line = clapback_line.replace("[victim1]", f"~~{victims[0][1]}~~")
+                    clapback_line = clapback_line.replace("[victim2]", f"~~{victims[1][1]}~~")
+            if '[player]' in clapback_line and 'victim' in locals():
+                clapback_line = clapback_line.replace("[player]", f"~~{victim[1]}~~")
+        else:
+            if not clapback_pool:
+                clapback_pool = clapbacks.copy()
+                random.shuffle(clapback_pool)
+            clapback_line = clapback_pool.pop()
 
-   
         roll = random.randint(1, 10)
-        clapback_line = random.choice(clapbacks)
         lines = []
 
         if roll == 1 and len(sessions[guild_id]["players"]) > 2:
@@ -332,8 +326,8 @@ async def run_mugoff(channel, guild_id):
             killer = random.choice(sessions[guild_id]["players"])
             victims = random.sample([p for p in sessions[guild_id]["players"] if p != killer], 2)
             line = random.choice(two_kills).replace("[killer]", f"**{killer[1]}**") \
-                                          .replace("[victim1]", f"~~{victims[0][1]}~~") \
-                                          .replace("[victim2]", f"~~{victims[1][1]}~~")
+                                           .replace("[victim1]", f"~~{victims[0][1]}~~") \
+                                           .replace("[victim2]", f"~~{victims[1][1]}~~")
             for v in victims:
                 sessions[guild_id]["players"].remove(v)
                 sessions[guild_id]["ranks"].insert(0, v)
@@ -404,6 +398,7 @@ async def run_mugoff(channel, guild_id):
             color=discord.Color.dark_purple()
         ))
         round_num += 1
+
 
     # ⚡ REVIVAL chance (only once per game)
     if "revived" not in sessions[guild_id] and random.random() < 0.15 and len(sessions[guild_id]["ranks"]) > 0:
