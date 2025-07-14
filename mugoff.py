@@ -269,9 +269,7 @@ async def collect_reactions(interaction, join_message, guild_id):
 
 
 async def run_mugoff(channel, guild_id):
-    use_combined_clapback = False
-    combined_banter_pool = []
-    
+   
     round_num = 1
     delay = 3  # Start with 3 seconds
     brag_count = {}  # Tracks eliminations per user
