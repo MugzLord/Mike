@@ -271,6 +271,9 @@ async def collect_reactions(interaction, join_message, guild_id):
 
 
 async def run_mugoff(channel, guild_id):
+    use_combined_clapback = False
+    combined_banter_pool = []
+    
     round_num = 1
     delay = 3  # Start with 3 seconds
     brag_count = {}  # Tracks eliminations per user
@@ -295,6 +298,11 @@ async def run_mugoff(channel, guild_id):
                 combined_banter_pool = solo_kills + one_kills + two_kills + self_kills
                 random.shuffle(combined_banter_pool)
             clapback_line = combined_banter_pool.pop()
+       else:
+            if not clapback_pool:
+                clapback_pool = clapbacks.copy()
+                random.shuffle(clapback_pool)
+            clapback_line = clapback_pool.pop()     
 
             # Auto-fill placeholders
             if 'killer' in locals():
