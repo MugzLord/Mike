@@ -242,7 +242,7 @@ async def collect_reactions(interaction, join_message, guild_id):
     await interaction.channel.send(embed=discord.Embed(
     title="💰 Mug-Off Prize Pool 💰",
     description=(f"**Number of participants:** {num_players}\n"
-                 f"**Chapter:** The Vanity\n"
+                 f"**Chapter:** The VU Vanity\n"
                  f"**Winner’s Prize:** {total_prize} Credits 💸\n"
                  f"**Brag Coins:** +100 per elimination ⚔️"),
     color=discord.Color.gold()
@@ -382,6 +382,9 @@ async def run_mugoff(channel, guild_id):
             sessions[guild_id]["players"].remove(victim)
             sessions[guild_id]["ranks"].insert(0, victim)
             lines.append(f"☠️ {line}")
+
+        remaining = len(sessions[guild_id]["players"])
+        player_line = f"\n\n**Drama Survivor: {remaining}**"
 
         await channel.send(embed=discord.Embed(
             title=f"__**Clapback {round_num}**__",
