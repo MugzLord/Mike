@@ -552,7 +552,7 @@ async def globalhalloffame(interaction: discord.Interaction):
 
 
 # ✅ Send the embed, public
-await interaction.response.send_message(embed=embed, ephemeral=False)
+    await interaction.response.send_message(embed=embed, ephemeral=False)
 
 # 🏆 Win check
 @bot.tree.command(name="delulumeter", description="Check your total wins and flex")
