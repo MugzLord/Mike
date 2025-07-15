@@ -358,8 +358,8 @@ async def run_mugoff(channel, guild_id):
 
         # 👉 Petty Avenger Revenge
         if "revived" in locals():
-            role = sessions[guild_id]["revived_roles"].get(revived[0])
-            if role == "petty_avenger" and revived[0] not in sessions[guild_id]["used_revenge"]:
+            revived_role = sessions[guild_id]["revived_roles"].get(revived[0])
+            if revived_role == "petty_avenger" and revived[0] not in sessions[guild_id]["used_revenge"]:
                 target = sessions[guild_id]["revenge_targets"].get(revived[0])
                 if target:
                     target_player = next((p for p in sessions[guild_id]["players"] if p[0] == target[0]), None)
@@ -372,11 +372,13 @@ async def run_mugoff(channel, guild_id):
                         )
 
         # 👉 Double Trouble after revival
-        if "revived" in locals() and role == "double_trouble" and len(sessions[guild_id]["players"]) > 1:
-            target = random.choice([p for p in sessions[guild_id]["players"] if p != revived])
-            sessions[guild_id]["players"].remove(target)
-            sessions[guild_id]["ranks"].insert(0, target)
-            lines.append(f"💣 {revived[1]} went down swinging and took out {target[1]}!")
+        if "revived" in locals():
+            revived_role = sessions[guild_id]["revived_roles"].get(revived[0])
+            if revived_role == "double_trouble" and len(sessions[guild_id]["players"]) > 1:
+                target = random.choice([p for p in sessions[guild_id]["players"] if p != revived])
+                sessions[guild_id]["players"].remove(target)
+                sessions[guild_id]["ranks"].insert(0, target)
+                lines.append(f"💣 {revived[1]} went down swinging and took out {target[1]}!")
 
         # 👉 Fallback solo kill
         if len(lines) == 0 and len(sessions[guild_id]["players"]) > 1:
