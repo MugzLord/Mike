@@ -288,7 +288,7 @@ async def run_mugoff(channel, guild_id):
 
     while len(sessions[guild_id]["players"]) > 1:
         await asyncio.sleep(delay)
-        delay += 10
+        delay += 5
 
         # 👇 Get the dynamic clapback line
             
