@@ -456,6 +456,7 @@ for uid, brags in brag_count.items():
     member = discord.utils.get(channel.guild.members, display_name=champ[1])
     champ_mention = member.mention if member else champ[1]
 
+async def announce_winner(channel, champ_mention, total_prize): 
     await channel.send(embed=discord.Embed(
         title="💪 __WINNER!__",
         description=f"{champ_mention} 🎉\n\n**Reward:** {total_prize} 💸",
