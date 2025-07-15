@@ -461,6 +461,9 @@ async def run_mugoff(channel, guild_id):
     member = discord.utils.get(channel.guild.members, display_name=champ[1])
     champ_mention = member.mention if member else champ[1]
 
+    # ✅ ADD THIS LINE:
+    await announce_winner(channel, champ_mention, total_prize)
+
 async def announce_winner(channel, champ_mention, total_prize): 
     await channel.send(embed=discord.Embed(
         title="💪 __WINNER!__",
