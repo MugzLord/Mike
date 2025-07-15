@@ -388,6 +388,9 @@ async def run_mugoff(channel, guild_id):
             sessions[guild_id]["ranks"].insert(0, victim)
             lines.append(f"☠️ {line}")
 
+        # ✅ Safety: Ensure at least one line exists
+        if not lines:
+            lines.append("🤷 The roast ran out of juice. Someone still got mugged, silently.")
       
         await channel.send(embed=discord.Embed(
             title=f"__**Clapback {round_num}**__",
