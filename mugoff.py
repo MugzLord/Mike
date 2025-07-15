@@ -435,21 +435,24 @@ async def run_mugoff(channel, guild_id):
     sessions[guild_id]["ranks"].append(champ)
 
     num_players = len(sessions[guild_id]["ranks"])
-    total_prize = num_players * 25
+    total_prize = num_players * 50
 
-      # Save winner to both
+    # ✅ Define them properly here
+    global_credits = get_global_credits()
+    server_credits = get_server_credits(guild_id)
+
+    # Save winner to both
     global_credits[str(champ[0])] = global_credits.get(str(champ[0]), 0) + total_prize
     server_credits[str(champ[0])] = server_credits.get(str(champ[0]), 0) + total_prize
 
     # Reward brag coins to all killers
     for uid, brags in brag_count.items():
-        brag_coins = brags * 25
-
+        brag_coins = brags * 50
         global_credits[str(uid)] = global_credits.get(str(uid), 0) + brag_coins
         server_credits[str(uid)] = server_credits.get(str(uid), 0) + brag_coins
 
-    # Save after all updates
     save_credits()
+
 
     # Mention the winner if possible
     member = discord.utils.get(channel.guild.members, display_name=champ[1])
