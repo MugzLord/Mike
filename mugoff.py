@@ -188,6 +188,9 @@ async def collect_reactions(interaction, join_message, guild_id):
     warned_30 = False  # 🛠️ added
     warned_15 = False  # 🛠️ added
 
+     # ✅ Pick 2 unique lines for the countdown
+    countdown_teasers = random.sample(one_liners, 2)
+
     def check(reaction, user):
         return (
             reaction.message.id == join_message.id and
@@ -209,7 +212,7 @@ async def collect_reactions(interaction, join_message, guild_id):
             warned_30 = True
             await interaction.channel.send(embed=discord.Embed(
                 title="⏳ 30 Seconds Left!",
-                description=f"**{random.choice(one_liners)}**",
+                description=f"**{countdown_teasers[0]}**",  # for 30s
                 color=discord.Color.orange()
         ))
 
@@ -217,7 +220,7 @@ async def collect_reactions(interaction, join_message, guild_id):
             warned_15 = True
             await interaction.channel.send(embed=discord.Embed(
                 title="⚠️ 15 Seconds Remaining!",
-                description=f"**{random.choice(one_liners)}**",
+                description=f"**{countdown_teasers[1]}**",  # for 15s
                 color=discord.Color.red()
         ))
 
