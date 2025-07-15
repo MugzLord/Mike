@@ -77,7 +77,7 @@ one_liners = [
     "WOC pickers ignoring you? Relatable. Try a full moon next time.",
     "Hope you came moisturised, cause the roast is dry and disrespectful.",
     "Still lurking? We see that 'seen 2 mins ago'.",
-    "Spam harder. Mug-off faster. Math’s mathing.",
+    "Spam harder. Mug-off faster. Math's mathing.",
     "Pose spam so stiff I thought your avatar crashed.",
     "Back again? Must’ve lost your last shred of self-awareness.",
     "Clout-chasing with expired bait. Brave move.",
