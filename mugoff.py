@@ -386,9 +386,7 @@ async def run_mugoff(channel, guild_id):
             sessions[guild_id]["ranks"].insert(0, victim)
             lines.append(f"☠️ {line}")
 
-        remaining = len(sessions[guild_id]["players"])
-        player_line = f"\n\n**Drama Survivor: {remaining}**"
-
+      
         await channel.send(embed=discord.Embed(
             title=f"__**Clapback {round_num}**__",
             description="\n".join(lines),
