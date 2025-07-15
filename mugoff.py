@@ -33,81 +33,10 @@ solo_kills = banter["solo"]
 two_kills = banter["twokills"]
 one_kills = banter["onekill"]
 self_kills = banter["self"]
+one_liners = banter["one_liners"]
+revive_banter = banter["revive_banter"]
 
-one_liners = [
-    "Your loyalty’s faker than that sparkle filter you never turn off.",
-    "Your lashes are thick, yeah, must be hiding all that main character syndrome.",
-    "Your captions read like a breakup letter to your last follower, still no likes though.",
-    "Your inbox is emptier than your friend list after a whisper scandal.",
-    "Colder than a ghosted whisper, even your alt’s avoiding you.",
-    "Your pose spam louder than your mic, still silent when it's time to back yourself.",
-    "Your fit’s cheap, but not as budget as your backstory. ‘Born a baddie’? Behave.",
-    "Dry feed, dry chat, dry vibe, moisturise your presence, babe.",
-    "You lagged so hard your clapback buffered, still didn’t land.",
-    "Discover would rather feature a headless torso in a bed than your 'handmade' outfit.",
-    "That caption slapped, too bad your post didn’t. Potato-dress won again.",
-    "Used the hashtag? Cute. So did 400 others, but only the glitch queen made it.",
-    "You tried effort, they featured a JPEG with legs. Unlucky.",
-    "Your fit said art, the algorithm said alt. Try again, love.",
-    "You sacrificed dignity, tagged everyone, stayed the whole party, still flopped. That’s talent.",
-    "You served, they swerved. Maybe crop your furniture next time.",
-    "They preach diversity and picked the same NPC four times. Iconic.",
-    "Your aesthetic was clean, their choice? Screenshot from 2016. Bit of nostalgia, innit.",
-    "Effort: 100. Result: Got beat by a pixellated fishnet sock.",
-    "Told you might get featured, and then they picked someone still loading. Painful.",
-    "You smiled, you spun, you slayed, then got skipped harder than a crasher’s song queue.",
-    "Why do glitchy posts win? Because drama beats drip, babe.",
-    "Bias? Nah. You just didn’t lag hard enough to get noticed.",
-    "Who’s up for emotional damage disguised as ‘game night’?",
-    "Bring your ego to the front. It’s about to get clapped.",
-    "Aw, don’t look sad now. You uploaded this mess willingly.",
-    "Wanna be humbled or fully dismantled? We offer both.",
-    "Hope you stretched, love, this roast don’t hold back.",
-    "New pose, same delusion. Stunning work.",
-    "Next up for the flex-to-flop pipeline.",
-    "That banter? Expired. Like your shop’s last sale.",
-    "Gonna cry or blame the co-host?",
-    "Posting again? That’s brave after last time.",
-    "Next poser for the bonfire of vanity.",
-    "Who’s due a pixel-borne identity crisis?",
-    "Who’s clout’s about to collapse faster than their alt’s backstory?",
-    "That flex? Smelled like last week’s drama.",
-    "Still spamming? Cute. We brought sarcasm.",
-    "Your avatar’s hot. Your personality? Still on pending.",
-    "WOC pickers ignoring you? Relatable. Try a full moon next time.",
-    "Hope you came moisturised, cause the roast is dry and disrespectful.",
-    "Still lurking? We see that 'seen 2 mins ago'.",
-    "Spam harder. Mug-off faster. Math's mathing.",
-    "Pose spam so stiff I thought your avatar crashed.",
-    "Back again? Must’ve lost your last shred of self-awareness.",
-    "Clout-chasing with expired bait. Brave move.",
-    "You posted 12 times today. We blocked you on principle.",
-    "Here's your reminder: log off before the next mug lands.",
-    "Alright, last roast, who wants to go out screaming?"
-]
 
-revive_banter = [
-    "Came back like a wishlist request from 2009.",
-    "Wasn't done flexing yet, now they’re back.",
-    "Resurrected harder than a bugged outfit.",
-    "Plot twist: you thought they were gone? Glitch says nope.",
-    "Back like a party crasher with nothing to lose.",
-    "Revived like someone just bought fake followers and felt unstoppable.",
-    "Like a zombie alt account after a permaban, unhinged and unbothered.",
-    "They left the room, but the lag kept them spiritually present.",
-    "Brought back like your ex’s outfit from the dead catalog.",
-    "Offline? Nah. Just farming pity likes on old posts.",
-    "Returned stronger than a noob flexing with borrowed credits.",
-    "Back like an unskippable intro ad, you didn’t ask, but here they are.",
-    "Ghosted the squad, now reborn with a new username and same drama.",
-    "More alive than someone fake-crashing their game to dodge hosting.",
-    "Back from the digital abyss, and still wearing last year’s badge.",
-    "Revived just to check if their selfie made the WOC feed… it didn’t.",
-    "Got kicked, lagged, crashed, still came back with no mic and full sass.",
-    "They vanished mid flex. Now they’re here with a new fit and unresolved trauma.",
-    "Respawned like someone who just rage deleted their account… then re-logged in.",
-    "Like that one friend who leaves the chat, then reacts to every message anyway."
-]
 revived_roles = {}
 
 ROLE_CONFIGS = [
@@ -182,7 +111,6 @@ async def mugoff(interaction: discord.Interaction):
     await join_message.add_reaction("⚔️")
     await collect_reactions(interaction, join_message, guild_id)
 
-
 async def collect_reactions(interaction, join_message, guild_id):
     end_time = discord.utils.utcnow().timestamp() + JOIN_DURATION
     warned_30 = False  # 🛠️ added
@@ -224,7 +152,6 @@ async def collect_reactions(interaction, join_message, guild_id):
                 color=discord.Color.red()
         ))
 
-
     if len(sessions[guild_id]["players"]) <= 1:
         await interaction.channel.send(embed=discord.Embed(
             title="🪞 Not Enough Mugs to Rinse",
@@ -261,8 +188,7 @@ async def collect_reactions(interaction, join_message, guild_id):
                 if not user.bot and not any(uid == user.id for uid, _ in sessions[guild_id]["players"]):
                     sessions[guild_id]["players"].append((user.id, user.display_name))
 
-      # Start the game
-    # Start the game
+     # Start the game
     try:
         
         await run_mugoff(interaction.channel, guild_id)
@@ -404,8 +330,6 @@ async def run_mugoff(channel, guild_id):
         sessions[guild_id]["round_num"] += 1
         round_num = sessions[guild_id]["round_num"]
 
-
-
     # ⚡ REVIVAL chance (only once per game)
     if "revived" not in sessions[guild_id] and random.random() < 0.15 and len(sessions[guild_id]["ranks"]) > 0:
         await asyncio.sleep(10)
@@ -469,6 +393,8 @@ async def run_mugoff(channel, guild_id):
 
     # ✅ ADD THIS LINE:
     await announce_winner(channel, champ_mention, total_prize, guild_id)
+     # ✅ Reset game status to allow new game
+    sessions[guild_id]["running"] = False
 
 async def announce_winner(channel, champ_mention, total_prize, guild_id): 
     await channel.send(embed=discord.Embed(
