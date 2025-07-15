@@ -521,9 +521,13 @@ async def halloffame(interaction: discord.Interaction):
     for i, (uid, coins) in enumerate(top, start=1):
         try:
             member = interaction.guild.get_member(int(uid))
-            name = member.display_name if member else f"<@{uid}>"
-        except:
-            name = f"<@{uid}>"
+            if member:
+            name = member.display_name
+        else:
+            user = await bot.fetch_user(int(uid))
+            name = user.name
+    except:
+        name = f"<@{uid}>"
         medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
         leaderboard_text += f"{medal} {name} — {coins} 💸\n"
 
