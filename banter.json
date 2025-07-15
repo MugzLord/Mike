@@ -496,8 +496,7 @@
     "[player] tried to flex a tea screenshot but forgot to crop their name.",
     "[player] self-tagged as 'MVP' in chat. The bot thought it stood for 'Most Vanishable Participant'.",
     "[player] tried to roast others with a recycled meme. Flame turned inward. Gone."
-    
-  ],
+ ],
   "revival": [
     "I just spun the daily wheel, and actually got something good.",
     "Back from the dead, just like when you log in for free 5 cr.",
@@ -568,7 +567,7 @@
     "Revived like I just discovered the 'Go Live' button by mistake.",
     "They said 'I'm new here'... and I said 'me too'. Surprise revival!"
   ],
-  one_liners = [
+  "one_liners": [
     "Your loyalty’s faker than that sparkle filter you never turn off.",
     "Your lashes are thick, yeah, must be hiding all that main character syndrome.",
     "Your captions read like a breakup letter to your last follower, still no likes though.",
@@ -619,7 +618,7 @@
     "Here's your reminder: log off before the next mug lands.",
     "Alright, last roast, who wants to go out screaming?"
 ],
-revive_banter = [
+"revive_banter": [
     "Came back like a wishlist request from 2009.",
     "Wasn't done flexing yet, now they’re back.",
     "Resurrected harder than a bugged outfit.",
