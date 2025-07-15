@@ -434,6 +434,9 @@ async def run_mugoff(channel, guild_id):
     num_players = len(sessions[guild_id]["ranks"])
     total_prize = num_players * 25
     user_credits[champ[0]] = user_credits.get(champ[0], 0) + total_prize
+    # ✅ add this:
+    global_credits = get_global_credits()
+    global_credits[str(champ[0])] = global_credits.get(str(champ[0]), 0) + total_prize
     save_credits()
 
     member = discord.utils.get(channel.guild.members, display_name=champ[1])
