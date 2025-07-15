@@ -437,12 +437,7 @@ async def run_mugoff(channel, guild_id):
     num_players = len(sessions[guild_id]["ranks"])
     total_prize = num_players * 25
 
-    # Prepare global and server storage
-    get_global_credits()[str(uid)] = get_global_credits().get(str(uid), 0) + brag_coins
-    get_server_credits(guild_id)[str(uid)] = get_server_credits(guild_id).get(str(uid), 0) + brag_coins
-
-
-    # Save winner to both
+      # Save winner to both
     global_credits[str(champ[0])] = global_credits.get(str(champ[0]), 0) + total_prize
     server_credits[str(champ[0])] = server_credits.get(str(champ[0]), 0) + total_prize
 
