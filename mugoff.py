@@ -273,7 +273,11 @@ async def collect_reactions(interaction, join_message, guild_id):
 
 async def run_mugoff(channel, guild_id):
    
-    round_num = 1
+    # Track round number across revivals
+    if "round_num" not in sessions[guild_id]:
+        sessions[guild_id]["round_num"] = 1
+    round_num = sessions[guild_id]["round_num"]
+
     delay = 3  # Start with 3 seconds
     brag_count = {}  # Tracks eliminations per user
 
@@ -397,7 +401,9 @@ async def run_mugoff(channel, guild_id):
             description="\n".join(lines),
             color=discord.Color.dark_purple()
         ))
-        round_num += 1
+        sessions[guild_id]["round_num"] += 1
+        round_num = sessions[guild_id]["round_num"]
+
 
 
     # ⚡ REVIVAL chance (only once per game)
@@ -479,7 +485,7 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id):
     ])
 
     await channel.send(embed=discord.Embed(title="🔥 Top Rinsers 🔥", description=top_text, color=discord.Color.orange()))
-    sessions[guild_id]["running"] = False
+    sessions[guild_id].pop("round_num", None)
 
 # 🆘 Help command
 @bot.tree.command(name="helpmate", description="Show all available commands")
