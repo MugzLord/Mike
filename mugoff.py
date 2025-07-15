@@ -436,7 +436,7 @@ async def run_mugoff(channel, guild_id):
 
 # Prepare global and server storage
     global_credits = get_global_credits()
-server_credits = get_server_credits(guild_id)
+    server_credits = get_server_credits(guild_id)
 
 # Save winner to both
 global_credits[str(champ[0])] = global_credits.get(str(champ[0]), 0) + total_prize
