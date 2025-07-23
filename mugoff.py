@@ -591,6 +591,7 @@ async def delulumeter(interaction: discord.Interaction):
     )
 @bot.tree.command(name="start_tournament", description="Start a new tournament")
 async def start_tournament(interaction: discord.Interaction):
+    print("🚨 start_tournament was triggered")
     tournament_mode["active"] = True
     await interaction.response.send_message(
         "🏆 Tournament Mode is now **active**! Mug-Off winners will be tracked.",
