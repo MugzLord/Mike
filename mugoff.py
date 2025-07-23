@@ -101,14 +101,15 @@ def save_credits():
         json.dump(user_credits, f)
 
 @bot.event
-@bot.event
 async def on_ready():
     print(f"✅ Logged in as {bot.user}!")
     try:
+        bot.tree.clear_commands()  # ✅ Optional reset (run once if needed)
         synced = await bot.tree.sync()
-        print(f"✅ Synced {len(synced)} global command(s).")
+        print(f"✅ Synced {len(synced)} global command(s): {[cmd.name for cmd in synced]}")
     except Exception as e:
         print(f"❌ Error syncing commands: {e}")
+
 
 @bot.tree.command(name="mugoff", description="Start a Mug-Off")
 async def mugoff(interaction: discord.Interaction):
