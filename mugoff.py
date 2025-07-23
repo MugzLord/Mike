@@ -104,12 +104,11 @@ def save_credits():
 async def on_ready():
     print(f"✅ Logged in as {bot.user}!")
     try:
-        TEST_GUILD_ID = 1393133787629752464  # your test server ID
-        test_guild = discord.Object(id=TEST_GUILD_ID)
-        synced = await bot.tree.sync(guild=test_guild)  # sync to that guild only
-        print(f"✅ Synced {len(synced)} command(s) to TEST_GUILD.")
+        synced = await bot.tree.sync()  # Sync globally
+        print(f"✅ Globally synced {len(synced)} command(s).")
     except Exception as e:
         print(f"❌ Error syncing commands: {e}")
+
 
 
 @bot.tree.command(name="mugoff", description="Start a Mug-Off")
@@ -596,24 +595,16 @@ async def delulumeter(interaction: discord.Interaction):
         ),
         ephemeral=True
     )
-@bot.tree.command(name="mugwar_on", description="Start a new tournament")
-async def mugwar_on(interaction: discord.Interaction):
-    tournament_mode["active"] = True
-    user_credits["tourney_wins"] = {}
-    save_credits()
-
-    await interaction.response.send_message(
-        embed=discord.Embed(
-            title="🏁 MugWar Started!",
-            description="All Mug-Off wins will now count towards the MugWar leaderboard.\nLet the mugging commence!",
-            color=discord.Color.green()
-        )
-    )
+    @bot.tree.command(name="mugwar_on", description="Start a new tournament (admin only)")
+    @app_commands.checks.has_permissions(administrator=True)
+    async def mugwar_on(interaction: discord.Interaction):
+        tournament_mode["active"] = True
+        await interaction.response.send_message("🎯 Mug-War Tournament is now **ACTIVE**! Let the chaos begin.", ephemeral=False)
     
-@bot.tree.command(name="mugwar_off", description="End the current tournament and show final results")
-async def mugwar_off(interaction: discord.Interaction):
-    tournament_mode["active"] = False
-    tourney = get_tourney_wins()
+    @bot.tree.command(name="mugwar_off", description="End the current tournament and show final results")
+    async def mugwar_off(interaction: discord.Interaction):
+        tournament_mode["active"] = False
+        tourney = get_tourney_wins()
 
     if not tourney:
         await interaction.response.send_message("📉 MugWar ended, but no one scored a win.", ephemeral=False)
