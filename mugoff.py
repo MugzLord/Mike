@@ -599,7 +599,7 @@ async def delulumeter(interaction: discord.Interaction):
     )
 
 # ⬇️ These two should NOT be inside delulumeter — unindent them
-@bot.tree.command(name="mugwar_on", description="Start a new tournament (admin only)")
+@bot.tree.command(name="mugwar_on", description="Start a new tournament")
 @app_commands.checks.has_permissions(administrator=True)
 async def mugwar_on(interaction: discord.Interaction):
     print("🔥 /mugwar_on was triggered")
@@ -607,7 +607,6 @@ async def mugwar_on(interaction: discord.Interaction):
     await interaction.response.send_message("🎯 Mug-War Tournament is now **ACTIVE**! Let the chaos begin.")
 
 @bot.tree.command(name="mugwar_off", description="End the current tournament and show final results")
-@app_commands.checks.has_permissions(administrator=True)
 async def mugwar_off(interaction: discord.Interaction):
     tournament_mode["active"] = False
     tourney = get_tourney_wins()
