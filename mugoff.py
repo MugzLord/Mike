@@ -8,7 +8,7 @@ import os
 
 
 TOKEN = os.getenv("DISCORD_TOKEN")
-await bot.tree.sync()
+
 WIN_FILE = "wins.json"
 
 # ✅ Track if tournament mode is active
