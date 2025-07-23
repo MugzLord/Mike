@@ -617,8 +617,6 @@ async def mugwar_off(interaction: discord.Interaction):
 
     await interaction.response.send_message("✅ MugWar is officially over. Legends were made. Maybe.")
 
-    ))
-
     # Optional: clear tournament wins after announcement
     user_credits["tourney_wins"] = {}
     save_credits()
