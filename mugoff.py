@@ -389,9 +389,34 @@ async def run_mugoff(channel, guild_id):
     champ_mention = member.mention if member else champ[1]
 
     # ✅ ADD THIS LINE:
-    await announce_winner(channel, champ_mention, total_prize, guild_id)
-     # ✅ Reset game status to allow new game
+      await announce_winner(channel, champ_mention, total_prize, guild_id)
+
+    # 🧠 Random title + colour combo for the winner roast
+    final_flairs = [
+        {"title": "😮‍💨 Final Word", "color": discord.Color.dark_gold()},
+        {"title": "👑 Delulu Reigns", "color": discord.Color.gold()},
+        {"title": "🫥 The Last Roast", "color": discord.Color.dark_gray()},
+        {"title": "🔥 One Mug to Rule Them All", "color": discord.Color.red()},
+        {"title": "🎯 The Ultimate Clapback", "color": discord.Color.purple()},
+        {"title": "🧼 Wiped Clean", "color": discord.Color.teal()},
+        {"title": "📣 Last Laugh", "color": discord.Color.orange()},
+        {"title": "🧠 Delulu Level: MAX", "color": discord.Color.blurple()},
+        {"title": "🧃 All Juice, No Survivors", "color": discord.Color.green()},
+        {"title": "🧊 Cold Flex Delivered", "color": discord.Color.blue()}
+    ]
+
+    flair = random.choice(final_flairs)
+    final_burn = random.choice(winner_burns).replace("[player]", champ_mention)
+
+    await channel.send(embed=discord.Embed(
+        title=flair["title"],
+        description=final_burn,
+        color=flair["color"]
+    ))
+
+    # ✅ Now mark session as ended
     sessions[guild_id]["running"] = False
+
 
 async def announce_winner(channel, champ_mention, total_prize, guild_id): 
     await channel.send(embed=discord.Embed(
