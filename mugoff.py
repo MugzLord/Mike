@@ -597,8 +597,10 @@ async def delulumeter(interaction: discord.Interaction):
     @bot.tree.command(name="mugwar_on", description="Start a new tournament (admin only)")
     @app_commands.checks.has_permissions(administrator=True)
     async def mugwar_on(interaction: discord.Interaction):
+        print("🔥 /mugwar_on was triggered")
         tournament_mode["active"] = True
-        await interaction.response.send_message("🎯 Mug-War Tournament is now **ACTIVE**! Let the chaos begin.", ephemeral=False)
+        await interaction.response.send_message("🎯 Mug-War Tournament is now **ACTIVE**! Let the chaos begin.")
+
     
     @bot.tree.command(name="mugwar_off", description="End the current tournament and show final results")
     async def mugwar_off(interaction: discord.Interaction):
