@@ -594,23 +594,23 @@ async def delulumeter(interaction: discord.Interaction):
         ),
         ephemeral=True
     )
-    @bot.tree.command(name="mugwar_on", description="Start a new tournament (admin only)")
-    @app_commands.checks.has_permissions(administrator=True)
-    async def mugwar_on(interaction: discord.Interaction):
-        print("🔥 /mugwar_on was triggered")
-        tournament_mode["active"] = True
+@bot.tree.command(name="mugwar_on", description="Start a new tournament (admin only)")
+@app_commands.checks.has_permissions(administrator=True)
+ async def mugwar_on(interaction: discord.Interaction):
+    print("🔥 /mugwar_on was triggered")
+    tournament_mode["active"] = True
         await interaction.response.send_message("🎯 Mug-War Tournament is now **ACTIVE**! Let the chaos begin.")
 
     
-    @bot.tree.command(name="mugwar_off", description="End the current tournament and show final results")
-    @app_commands.checks.has_permissions(administrator=True)
-    async def mugwar_off(interaction: discord.Interaction):
-        tournament_mode["active"] = False
-        tourney = get_tourney_wins()
+@bot.tree.command(name="mugwar_off", description="End the current tournament and show final results")
+@app_commands.checks.has_permissions(administrator=True)
+async def mugwar_off(interaction: discord.Interaction):
+    tournament_mode["active"] = False
+    tourney = get_tourney_wins()
 
-        if not tourney:
-            await interaction.response.send_message("📉 MugWar ended, but no one scored a win.", ephemeral=False)
-            return
+    if not tourney:
+        await interaction.response.send_message("📉 MugWar ended, but no one scored a win.", ephemeral=False)
+        return
 
    
     # Sort and display top winners
