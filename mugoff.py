@@ -102,12 +102,13 @@ def save_credits():
 
 @bot.event
 async def on_ready():
-    print(f"✅ Logged in as {bot.user}!")
+    print(f"✅ Logged in as {bot.user}")
     try:
-        synced = await bot.tree.sync()
-        print(f"✅ Synced {len(synced)} global command(s).")
+        # Sync slash commands ONLY to your test guild
+        await bot.tree.sync(guild=TEST_GUILD)
+        print(f"✅ Slash commands synced to test guild {TEST_GUILD.id}")
     except Exception as e:
-        print(f"❌ Error syncing commands: {e}")
+        print(f"❌ Failed to sync commands: {e}")
 
 @bot.tree.command(name="mugoff", description="Start a Mug-Off")
 async def mugoff(interaction: discord.Interaction):
@@ -589,16 +590,13 @@ async def delulumeter(interaction: discord.Interaction):
         ),
         ephemeral=True
     )
-@bot.tree.command(name="start_tournament", description="Start a new tournament")
+@bot.tree.command(name="start_tournament", description="Start a new tournament", guild=TEST_GUILD)
 async def start_tournament(interaction: discord.Interaction):
-    print("🚨 start_tournament was triggered")
     tournament_mode["active"] = True
-    await interaction.response.send_message(
-        "🏆 Tournament Mode is now **active**! Mug-Off winners will be tracked.",
-        ephemeral=False
+    await interaction.response.send_message("🏆 Tournament Mode is now **active**!", ephemeral=False)
     )
 
-@bot.tree.command(name="end_tournament", description="End the current tournament and show final results")
+@bot.tree.command(name="end_tournament", description="End the current tournament and show final results", guild=TEST_GUILD)
 async def end_tournament(interaction: discord.Interaction):
     tournament_mode["active"] = False
     tourney = get_tourney_wins()
