@@ -600,38 +600,28 @@ async def delulumeter(interaction: discord.Interaction):
 
 # ⬇️ These two should NOT be inside delulumeter — unindent them
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
-@app_commands.checks.has_permissions(administrator=True)
 async def mugwar_on(interaction: discord.Interaction):
-    print("🔥 /mugwar_on was triggered")
+        await interaction.response.send_message("🚫 Only admins can start a MugWar.", ephemeral=True)
+        return
+
     tournament_mode["active"] = True
+    print("🔥 /mugwar_on was triggered")
     await interaction.response.send_message("🎯 Mug-War Tournament is now **ACTIVE**! Let the chaos begin.")
+
 
 @bot.tree.command(name="mugwar_off", description="End the current tournament and show final results")
 async def mugwar_off(interaction: discord.Interaction):
+        await interaction.response.send_message("🚫 Only admins can end a MugWar.", ephemeral=True)
+        return
+
     tournament_mode["active"] = False
     tourney = get_tourney_wins()
-
     if not tourney:
         await interaction.response.send_message("📉 MugWar ended, but no one scored a win.", ephemeral=False)
         return
 
-    # Sort and display top winners
-    top = sorted(tourney.items(), key=lambda x: x[1], reverse=True)
+    await interaction.response.send_message("✅ MugWar is officially over. Legends were made. Maybe.")
 
-    board = ""
-    for i, (uid, wins) in enumerate(top, 1):
-        try:
-            user = await bot.fetch_user(int(uid))
-            name = user.name
-        except:
-            name = f"<@{uid}>"
-        medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
-        board += f"{medal} {name} — {wins} win(s)\n"
-
-    await interaction.response.send_message(embed=discord.Embed(
-        title="🏁 MugWar Over — Final Standings",
-        description=board,
-        color=discord.Color.gold()
     ))
 
     # Optional: clear tournament wins after announcement
