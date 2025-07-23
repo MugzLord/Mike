@@ -424,6 +424,19 @@ async def run_mugoff(channel, guild_id):
     # ✅ ADD THIS LINE:
     await announce_winner(channel, champ_mention, total_prize, guild_id)
 
+def get_tourney_wins():
+    return user_credits.setdefault("tourney_wins", {})
+
+def add_tourney_win(user_id):
+    wins = get_tourney_wins()
+    wins[str(user_id)] = wins.get(str(user_id), 0) + 1
+
+# ✅ Place this just below:
+async def register_tourney_win(user_id):
+    if tournament_mode["active"]:
+        add_tourney_win(user_id)
+        save_credits()
+    
     if tournament_mode["active"]:
         await register_tourney_win(champ[0])
 
