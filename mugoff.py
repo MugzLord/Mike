@@ -592,10 +592,9 @@ async def delulumeter(interaction: discord.Interaction):
         ),
         ephemeral=True
     )
-@bot.tree.command(name="start_tournament", description="Start a new tournament", guild=discord.Object(id=1393133787629752464))
+@bot.tree.command(name="start_tournament", description="Start a new tournament")
 async def start_tournament(interaction: discord.Interaction):
-    tournament_mode["active"] = True
-    await interaction.response.send_message("🏆 Tournament Mode is now **active**!", ephemeral=False)
+    pass
 
     
 @bot.tree.command(name="end_tournament", description="End the current tournament and show final results")
