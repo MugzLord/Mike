@@ -388,6 +388,10 @@ async def run_mugoff(channel, guild_id):
     champ = sessions[guild_id]["players"][0]
     sessions[guild_id]["ranks"].append(champ)
 
+    # 🏆 Register win for tournament if active
+    await register_tourney_win(champ[0])
+
+
     # 🏆 Add to tournament win tracker
     if tournament_mode["active"]:
         add_tourney_win(champ[0])
