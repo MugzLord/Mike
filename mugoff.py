@@ -390,7 +390,7 @@ async def run_mugoff(channel, guild_id):
     champ_mention = member.mention if member else champ[1]
 
     # ✅ ADD THIS LINE:
-      await announce_winner(channel, champ_mention, total_prize, guild_id)
+    await announce_winner(channel, champ_mention, total_prize, guild_id)
 
     # 🧠 Random title + colour combo for the winner roast
     final_flairs = [
