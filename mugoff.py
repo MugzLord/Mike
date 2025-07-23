@@ -87,6 +87,13 @@ def get_server_credits(guild_id):
 def get_global_credits():
     return user_credits.setdefault("global", {})
 
+def get_tourney_wins():
+    return user_credits.setdefault("tourney_wins", {})
+
+def add_tourney_win(user_id):
+    tourney = get_tourney_wins()
+    tourney[str(user_id)] = tourney.get(str(user_id), 0) + 1
+    
 def save_credits():
     with open(WIN_FILE, "w") as f:
         json.dump(user_credits, f)
