@@ -490,18 +490,32 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
     await channel.send(embed=discord.Embed(title="🔥 Top Rinsers 🔥", description=top_text, color=discord.Color.orange()))
     sessions[guild_id].pop("round_num", None)
 
-# 🆘 Help command
 @bot.tree.command(name="helpmate", description="Show all available commands")
 async def helpmate(interaction: discord.Interaction):
     help_text = (
-        "🧠 **Mug-Off Commands Guide**\n\n"
-        "`/mugoff` - Start a Mug-Off game and rinse your friends.\n"
-        "`/delulumeter` - Check your total wins and flex.\n"
-        "`/halloffame` - See who's drowning in brag coins.\n"
-        "`/globalhalloffame` - See global brag coin leaders.\n"
-        "`/mugwar_on` - Start a new MugWar tournament.\n"
-        "`/mugwar_off` - End the MugWar and show final results.\n"
-        "`/helpmate` - Show this command guide.\n"
+        "🧠 **Mug-Off Commands Guide**
+
+"
+        "`/mugoff` - Start a Mug-Off game and rinse your friends.
+"
+        "`/delulumeter` - Check your total wins and flex.
+"
+        "`/halloffame` - See who's drowning in brag coins.
+"
+        "`/globalhalloffame` - See global brag coin leaders.
+"
+        "
+👑 **Tournament Commands**
+"
+        "`/mugwar_on` - Start a new MugWar tournament.
+"
+        "`/mugwar_off` - End the MugWar and show final results.
+"
+        "
+🧾 **Utility**
+"
+        "`/helpmate` - Show this command guide.
+"
     )
     await interaction.response.send_message(
         embed=discord.Embed(
@@ -534,7 +548,7 @@ async def halloffame(interaction: discord.Interaction):
                 name = user.name
         except:
             name = f"<@{uid}>"
-            
+
         medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
         leaderboard_text += f"{medal} {name} — {coins} 💸\n"
 
@@ -608,8 +622,6 @@ async def mugwar_on(interaction: discord.Interaction):
             color=discord.Color.green()
         )
     )
-
-
     
 @bot.tree.command(name="mugwar_off", description="End the current tournament and show final results")
 async def mugwar_off(interaction: discord.Interaction):
