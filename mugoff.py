@@ -493,29 +493,16 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
 @bot.tree.command(name="helpmate", description="Show all available commands")
 async def helpmate(interaction: discord.Interaction):
     help_text = (
-        "🧠 **Mug-Off Commands Guide**
-
-"
-        "`/mugoff` - Start a Mug-Off game and rinse your friends.
-"
-        "`/delulumeter` - Check your total wins and flex.
-"
-        "`/halloffame` - See who's drowning in brag coins.
-"
-        "`/globalhalloffame` - See global brag coin leaders.
-"
-        "
-👑 **Tournament Commands**
-"
-        "`/mugwar_on` - Start a new MugWar tournament.
-"
-        "`/mugwar_off` - End the MugWar and show final results.
-"
-        "
-🧾 **Utility**
-"
-        "`/helpmate` - Show this command guide.
-"
+        "🧠 **Mug-Off Commands Guide**\n\n"
+        "`/mugoff` - Start a Mug-Off game and rinse your friends.\n"
+        "`/delulumeter` - Check your total wins and flex.\n"
+        "`/halloffame` - See who's drowning in brag coins.\n"
+        "`/globalhalloffame` - See global brag coin leaders.\n"
+        "\n👑 **Tournament Commands**\n"
+        "`/mugwar_on` - Start a new MugWar tournament.\n"
+        "`/mugwar_off` - End the MugWar and show final results.\n"
+        "\n🧾 **Utility**\n"
+        "`/helpmate` - Show this command guide.\n"
     )
     await interaction.response.send_message(
         embed=discord.Embed(
