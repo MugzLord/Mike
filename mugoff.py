@@ -387,7 +387,7 @@ async def run_mugoff(channel, guild_id):
     sessions[guild_id]["ranks"].append(champ)
 
     # 🏆 Register win for tournament if active
-    await register_tourney_win(champ[0])
+    await register_tourney_win(channel, champ, guild_id)
 
     # 🏆 Add to tournament win tracker
     if tournament_mode["active"]:
@@ -426,16 +426,15 @@ def add_tourney_win(user_id):
     wins[str(user_id)] = wins.get(str(user_id), 0) + 1
 
 # ✅ Place this just below:
-async def register_tourney_win(user_id):
+async def register_tourney_win(channel, champ, guild_id):
     if tournament_mode["active"]:
-        add_tourney_win(user_id)
+        add_tourney_win(champ[0])
         save_credits()
-    
-    if tournament_mode["active"]:
-        await register_tourney_win(champ[0])
 
+    # Mention the winner if possible
+    member = discord.utils.get(channel.guild.members, display_name=champ[1])
+    champ_mention = member.mention if member else champ[1]
 
-    # 🧠 Random title + colour combo for the winner roast
     final_flairs = [
         {"title": "😮‍💨 Final Word", "color": discord.Color.dark_gold()},
         {"title": "👑 Delulu Reigns", "color": discord.Color.gold()},
@@ -458,9 +457,7 @@ async def register_tourney_win(user_id):
         color=flair["color"]
     ))
 
-    # ✅ Now mark session as ended
     sessions[guild_id]["running"] = False
-
 
 async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
     if tournament_mode["active"]:
