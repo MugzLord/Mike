@@ -599,7 +599,7 @@ async def delulumeter(interaction: discord.Interaction):
 async def mugwar_on(interaction: discord.Interaction):
     print("🔥 /mugwar_on was triggered")
     tournament_mode["active"] = True
-        await interaction.response.send_message("🎯 Mug-War Tournament is now **ACTIVE**! Let the chaos begin.")
+    await interaction.response.send_message("🎯 Mug-War Tournament is now **ACTIVE**! Let the chaos begin.")
 
     
 @bot.tree.command(name="mugwar_off", description="End the current tournament and show final results")
