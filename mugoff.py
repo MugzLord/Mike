@@ -13,9 +13,22 @@ WIN_FILE = "wins.json"
 if os.path.exists(WIN_FILE):
     with open(WIN_FILE, "r") as f:
         user_credits = json.load(f)
-        user_credits = {int(k): v for k, v in user_credits.items()}
+
+    # 🧠 If it's using the old flat format, convert it to structured
+    if all(isinstance(k, str) and k.isdigit() for k in user_credits.keys()):
+        # It's the old format, convert it
+        user_credits = {
+            "global": {k: v for k, v in user_credits.items()},
+            "servers": {},
+            "tourney_wins": {}
+        }
 else:
-    user_credits = {}
+    user_credits = {
+        "global": {},
+        "servers": {},
+        "tourney_wins": {}
+    }
+
 
 intents = discord.Intents.default()
 intents.message_content = True
@@ -359,11 +372,12 @@ async def run_mugoff(channel, guild_id):
         await run_mugoff(channel, guild_id)
         return
 
-
-
     # 🏆 WINNER declaration
     champ = sessions[guild_id]["players"][0]
     sessions[guild_id]["ranks"].append(champ)
+
+    # 🏆 Add to tournament win tracker
+    add_tourney_win(champ[0])
 
     num_players = len(sessions[guild_id]["ranks"])
     total_prize = num_players * 50
