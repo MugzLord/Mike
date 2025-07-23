@@ -35,6 +35,7 @@ one_kills = banter["onekill"]
 self_kills = banter["self"]
 one_liners = banter["one_liners"]
 revive_banter = banter["revive_banter"]
+winner_burns = banter["winner_burns"]
 
 
 revived_roles = {}
