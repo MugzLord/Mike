@@ -104,9 +104,10 @@ def save_credits():
 async def on_ready():
     print(f"✅ Logged in as {bot.user}!")
     try:
-        bot.tree.clear_commands()  # ✅ Optional reset (run once if needed)
-        synced = await bot.tree.sync()
-        print(f"✅ Synced {len(synced)} global command(s): {[cmd.name for cmd in synced]}")
+        TEST_GUILD_ID = 1393133787629752464  # your test server ID
+        test_guild = discord.Object(id=TEST_GUILD_ID)
+        synced = await bot.tree.sync(guild=test_guild)  # sync to that guild only
+        print(f"✅ Synced {len(synced)} command(s) to TEST_GUILD.")
     except Exception as e:
         print(f"❌ Error syncing commands: {e}")
 
@@ -591,10 +592,8 @@ async def delulumeter(interaction: discord.Interaction):
         ),
         ephemeral=True
     )
-@bot.tree.command(name="start_tournament", description="Start a new tournament")
+@bot.tree.command(name="start_tournament", description="Start a new tournament", guild=discord.Object(id=1393133787629752464))
 async def start_tournament(interaction: discord.Interaction):
-    tournament_mode["active"] = True
-    await interaction.response.send_message("🏆 Tournament Mode is now **active**!", ephemeral=False)
     
 @bot.tree.command(name="end_tournament", description="End the current tournament and show final results")
 async def end_tournament(interaction: discord.Interaction):
