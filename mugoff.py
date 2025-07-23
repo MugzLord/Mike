@@ -498,6 +498,9 @@ async def helpmate(interaction: discord.Interaction):
         "`/mugoff` - Start a Mug-Off game and rinse your friends.\n"
         "`/delulumeter` - Check your total wins and flex.\n"
         "`/halloffame` - See who's drowning in brag coins.\n"
+        "`/globalhalloffame` - See global brag coin leaders.\n"
+        "`/mugwar_on` - Start a new MugWar tournament.\n"
+        "`/mugwar_off` - End the MugWar and show final results.\n"
         "`/helpmate` - Show this command guide.\n"
     )
     await interaction.response.send_message(
