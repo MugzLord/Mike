@@ -6,9 +6,13 @@ import asyncio
 import json
 import os
 
+
 TOKEN = os.getenv("DISCORD_TOKEN")
 TEST_GUILD = discord.Object(id=1393133787629752464)
 WIN_FILE = "wins.json"
+
+# ✅ Track if tournament mode is active
+tournament_mode = {"active": False}
 
 if os.path.exists(WIN_FILE):
     with open(WIN_FILE, "r") as f:
@@ -385,7 +389,9 @@ async def run_mugoff(channel, guild_id):
     sessions[guild_id]["ranks"].append(champ)
 
     # 🏆 Add to tournament win tracker
-    add_tourney_win(champ[0])
+    if tournament_mode["active"]:
+        add_tourney_win(champ[0])
+
 
     num_players = len(sessions[guild_id]["ranks"])
     total_prize = num_players * 50
@@ -413,6 +419,10 @@ async def run_mugoff(channel, guild_id):
 
     # ✅ ADD THIS LINE:
     await announce_winner(channel, champ_mention, total_prize, guild_id)
+
+    if tournament_mode["active"]:
+        await register_tourney_win(champ[0])
+
 
     # 🧠 Random title + colour combo for the winner roast
     final_flairs = [
@@ -442,20 +452,22 @@ async def run_mugoff(channel, guild_id):
 
 
 async def announce_winner(channel, champ_mention, total_prize, guild_id): 
-       # 🏆 Load tournament wins
-    tourney_wins = get_tourney_wins()
-    wins = tourney_wins.get(str(champ[0]), 0)
+    if tournament_mode["active"]:
+        tourney_wins = get_tourney_wins()
+        wins = tourney_wins.get(str(champ_0]), 0)
+        extra_line = f"\n**Tournament Wins:** {wins} 🏆"
+    else:
+        extra_line = ""
 
     await channel.send(embed=discord.Embed(
         title="💪 __WINNER!__",
         description=(
             f"{champ_mention} 🎉\n\n"
-            f"**Reward:** {total_prize} 💸\n"
-            f"**Tournament Wins:** {wins} 🏆"
+            f"**Reward:** {total_prize} 💸"
+            f"{extra_line}"
         ),
         color=discord.Color.green()
     ))
-
 
     # 🎖️ Top 3
     top_rinsers = sessions[guild_id]["ranks"][-3:]
@@ -545,7 +557,6 @@ async def globalhalloffame(interaction: discord.Interaction):
 
     await interaction.response.send_message(embed=embed, ephemeral=False)
 
-
 # ✅ Send the embed, public
     await interaction.response.send_message(embed=embed, ephemeral=False)
 
@@ -570,7 +581,46 @@ async def delulumeter(interaction: discord.Interaction):
         ),
         ephemeral=True
     )
-  
+@bot.tree.command(name="start_tournament", description="Start a new tournament")
+async def start_tournament(interaction: discord.Interaction):
+    tournament_mode["active"] = True
+    await interaction.response.send_message(
+        "🏆 Tournament Mode is now **active**! Mug-Off winners will be tracked.",
+        ephemeral=False
+    )
+
+@bot.tree.command(name="end_tournament", description="End the current tournament and show final results")
+async def end_tournament(interaction: discord.Interaction):
+    tournament_mode["active"] = False
+    tourney = get_tourney_wins()
+
+    if not tourney:
+        await interaction.response.send_message("📉 Tournament ended, but no one scored a win.", ephemeral=False)
+        return
+
+    # Sort and display top winners
+    top = sorted(tourney.items(), key=lambda x: x[1], reverse=True)
+
+    board = ""
+    for i, (uid, wins) in enumerate(top, 1):
+        try:
+            user = await bot.fetch_user(int(uid))
+            name = user.name
+        except:
+            name = f"<@{uid}>"
+        medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
+        board += f"{medal} {name} — {wins} win(s)\n"
+
+    await interaction.response.send_message(embed=discord.Embed(
+        title="🏁 Tournament Over — Final Standings",
+        description=board,
+        color=discord.Color.gold()
+    ))
+
+    # Optional: clear tournament wins after announcement
+    user_credits["tourney_wins"] = {}
+    save_credits()
+
 try:
     bot.run(TOKEN)
 except Exception as e:
