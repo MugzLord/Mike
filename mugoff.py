@@ -592,27 +592,29 @@ async def delulumeter(interaction: discord.Interaction):
         ),
         ephemeral=True
     )
-@bot.tree.command(name="start_tournament", description="Start a new tournament")
-async def start_tournament(interaction: discord.Interaction):
+@bot.tree.command(name="mugwar_on", description="Start a new tournament")
+async def mugwar_on(interaction: discord.Interaction):
     tournament_mode["active"] = True
     user_credits["tourney_wins"] = {}
     save_credits()
+
     await interaction.response.send_message(
         embed=discord.Embed(
-            title="🏁 Tournament Started!",
-            description="All Mug-Off wins will now count towards the tournament leaderboard.\nLet the drama begin.",
+            title="🏁 MugWar Started!",
+            description="All Mug-Off wins will now count towards the MugWar leaderboard.\nLet the mugging commence!",
             color=discord.Color.green()
         )
     )
 
+
     
-@bot.tree.command(name="end_tournament", description="End the current tournament and show final results")
-async def end_tournament(interaction: discord.Interaction):
+@bot.tree.command(name="mugwar_off", description="End the current tournament and show final results")
+async def mugwar_off(interaction: discord.Interaction):
     tournament_mode["active"] = False
     tourney = get_tourney_wins()
 
     if not tourney:
-        await interaction.response.send_message("📉 Tournament ended, but no one scored a win.", ephemeral=False)
+        await interaction.response.send_message("📉 MugWar ended, but no one scored a win.", ephemeral=False)
         return
 
     # Sort and display top winners
@@ -629,7 +631,7 @@ async def end_tournament(interaction: discord.Interaction):
         board += f"{medal} {name} — {wins} win(s)\n"
 
     await interaction.response.send_message(embed=discord.Embed(
-        title="🏁 Tournament Over — Final Standings",
+        title="🏁 MugWar Over — Final Standings",
         description=board,
         color=discord.Color.gold()
     ))
@@ -637,7 +639,6 @@ async def end_tournament(interaction: discord.Interaction):
     # Optional: clear tournament wins after announcement
     user_credits["tourney_wins"] = {}
     save_credits()
-
 try:
     bot.run(TOKEN)
 except Exception as e:
