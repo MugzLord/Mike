@@ -346,7 +346,7 @@ async def run_mugoff(channel, guild_id):
 
         # ✅ Use random IMVU-inspired revival banter
     
-       banter_line = random.choice(revive_banter).replace("[player]", f"**{revived[1]}**")
+        banter_line = random.choice(revive_banter).replace("[player]", f"**{revived[1]}**")
 
         await channel.send(embed=discord.Embed(
             title="⚡ BACK FROM THE DEAD ⚡",
