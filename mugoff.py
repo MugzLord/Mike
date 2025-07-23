@@ -389,14 +389,12 @@ async def run_mugoff(channel, guild_id):
     # 🏆 Register win for tournament if active
     await register_tourney_win(champ[0])
 
-
     # 🏆 Add to tournament win tracker
     if tournament_mode["active"]:
         add_tourney_win(champ[0])
 
-
     num_players = len(sessions[guild_id]["ranks"])
-    total_prize = num_players * 50
+    total_prize = num_players * 200
 
     # ✅ Define them properly here
     global_credits = get_global_credits()
@@ -414,12 +412,10 @@ async def run_mugoff(channel, guild_id):
 
     save_credits()
 
-
     # Mention the winner if possible
     member = discord.utils.get(channel.guild.members, display_name=champ[1])
     champ_mention = member.mention if member else champ[1]
 
-    # ✅ ADD THIS LINE:
     await announce_winner(channel, champ_mention, total_prize, guild_id)
 
 def get_tourney_wins():
