@@ -129,6 +129,7 @@ async def mugoff(interaction: discord.Interaction):
     }
     await interaction.response.send_message("💀 **MUG-OFF IS LIVE!** 💀\nReact with ⚔️ to join - you’ve got 60 seconds.")
     join_message = await interaction.original_response()
+    await asyncio.sleep(1)
     await join_message.add_reaction("⚔️")
     await collect_reactions(interaction, join_message, guild_id)
 
