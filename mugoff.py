@@ -102,11 +102,12 @@ def save_credits():
 
 @bot.event
 async def on_ready():
+    print(f"✅ Logged in as {bot.user}")
     try:
-        await bot.tree.sync(guild=discord.Object(id=YOUR_GUILD_ID))  # or global
-        print("✅ Slash commands synced.")
+        await bot.tree.sync()  # ✅ sync all commands globally
+        print("✅ Slash commands synced globally.")
     except Exception as e:
-        print(f"❌ Sync error: {e}")
+        print(f"❌ Failed to sync commands: {e}")
 
 
 @bot.tree.command(name="mugoff", description="Start a Mug-Off")
