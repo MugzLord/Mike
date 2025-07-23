@@ -104,8 +104,6 @@ def save_credits():
 async def on_ready():
     print(f"✅ Logged in as {bot.user}")
     try:
-        GUILD_ID = 1393133787629752464  # Replace with your server ID
-        guild = discord.Object(id=GUILD_ID)
         synced = await bot.tree.sync(guild=guild)
         print(f"✅ Synced {len(synced)} commands to GUILD.")
     except Exception as e:
