@@ -455,10 +455,10 @@ async def run_mugoff(channel, guild_id):
     sessions[guild_id]["running"] = False
 
 
-async def announce_winner(channel, champ_mention, total_prize, guild_id): 
+async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
     if tournament_mode["active"]:
         tourney_wins = get_tourney_wins()
-        wins = tourney_wins.get(str(champ_0), 0)
+        wins = tourney_wins.get(str(champ_mention.id), 0)
         extra_line = f"\n**Tournament Wins:** {wins} 🏆"
     else:
         extra_line = ""
