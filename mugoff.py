@@ -8,7 +8,7 @@ import os
 
 
 TOKEN = os.getenv("DISCORD_TOKEN")
-TEST_GUILD = discord.Object(id=1393133787629752464)
+await bot.tree.sync()
 WIN_FILE = "wins.json"
 
 # ✅ Track if tournament mode is active
