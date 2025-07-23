@@ -442,11 +442,20 @@ async def run_mugoff(channel, guild_id):
 
 
 async def announce_winner(channel, champ_mention, total_prize, guild_id): 
+       # 🏆 Load tournament wins
+    tourney_wins = get_tourney_wins()
+    wins = tourney_wins.get(str(champ[0]), 0)
+
     await channel.send(embed=discord.Embed(
         title="💪 __WINNER!__",
-        description=f"{champ_mention} 🎉\n\n**Reward:** {total_prize} 💸",
+        description=(
+            f"{champ_mention} 🎉\n\n"
+            f"**Reward:** {total_prize} 💸\n"
+            f"**Tournament Wins:** {wins} 🏆"
+        ),
         color=discord.Color.green()
     ))
+
 
     # 🎖️ Top 3
     top_rinsers = sessions[guild_id]["ranks"][-3:]
