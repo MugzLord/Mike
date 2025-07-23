@@ -594,7 +594,16 @@ async def delulumeter(interaction: discord.Interaction):
     )
 @bot.tree.command(name="start_tournament", description="Start a new tournament")
 async def start_tournament(interaction: discord.Interaction):
-    pass
+    tournament_mode["active"] = True
+    user_credits["tourney_wins"] = {}
+    save_credits()
+    await interaction.response.send_message(
+        embed=discord.Embed(
+            title="🏁 Tournament Started!",
+            description="All Mug-Off wins will now count towards the tournament leaderboard.\nLet the drama begin.",
+            color=discord.Color.green()
+        )
+    )
 
     
 @bot.tree.command(name="end_tournament", description="End the current tournament and show final results")
