@@ -33,7 +33,6 @@ else:
         "tourney_wins": {}
     }
 
-
 intents = discord.Intents.default()
 intents.message_content = True
 intents.members = True
@@ -53,7 +52,6 @@ self_kills = banter["self"]
 one_liners = banter["one_liners"]
 revive_banter = banter["revive_banter"]
 winner_burns = banter["winner_burns"]
-
 
 revived_roles = {}
 
