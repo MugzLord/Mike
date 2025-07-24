@@ -185,7 +185,7 @@ async def collect_reactions(interaction, join_message, guild_id):
         sessions[guild_id]["running"] = False
         return
 
-    await interaction.channel.send("✅ Game starting shortly... Locking in players.")
+    await interaction.channel.send("✅ Players locked in. Let’s mug ‘em off!")
     await asyncio.sleep(5)
 
     sessions[guild_id]["original_players"] = sessions[guild_id]["players"].copy()
@@ -669,13 +669,13 @@ async def mugwar_off(interaction: discord.Interaction):
         full_ranking_text += line
 
     await interaction.response.send_message(embed=discord.Embed(
-        title="🏆 MugWar Final Results",
+        title="🏆 Top 3 MugWar Champs",
         description=top3_text if top3_text else "No winners recorded.",
         color=discord.Color.green()
     ))
 
     await interaction.channel.send(embed=discord.Embed(
-        title="📊 Full Tournament Ranking",
+        title="📊 MugWar Tournament Results",
         description=full_ranking_text,
         color=discord.Color.blurple()
     ))
