@@ -139,10 +139,9 @@ async def mugoff(interaction: discord.Interaction):
 
 async def collect_reactions(interaction, join_message, guild_id):
     end_time = discord.utils.utcnow().timestamp() + JOIN_DURATION
-    warned_30 = False  # 🛠️ added
-    warned_15 = False  # 🛠️ added
+    warned_30 = False
+    warned_15 = False
 
-     # ✅ Pick 2 unique lines for the countdown
     countdown_teasers = random.sample(one_liners, 2)
 
     def check(reaction, user):
@@ -154,7 +153,6 @@ async def collect_reactions(interaction, join_message, guild_id):
 
     while discord.utils.utcnow().timestamp() < end_time:
         remaining = int(end_time - discord.utils.utcnow().timestamp())
-
         try:
             reaction, user = await bot.wait_for("reaction_add", timeout=2, check=check)
             if not any(uid == user.id for uid, _ in sessions[guild_id]["players"]):
@@ -166,17 +164,17 @@ async def collect_reactions(interaction, join_message, guild_id):
             warned_30 = True
             await interaction.channel.send(embed=discord.Embed(
                 title="⏳ 30 Seconds Left!",
-                description=f"**{countdown_teasers[0]}**",  # for 30s
+                description=f"**{countdown_teasers[0]}**",
                 color=discord.Color.orange()
-        ))
+            ))
 
         if not warned_15 and remaining <= 15 and len(sessions[guild_id]["players"]) >= 2:
             warned_15 = True
             await interaction.channel.send(embed=discord.Embed(
                 title="⚠️ 15 Seconds Remaining!",
-                description=f"**{countdown_teasers[1]}**",  # for 15s
+                description=f"**{countdown_teasers[1]}**",
                 color=discord.Color.red()
-        ))
+            ))
 
     if len(sessions[guild_id]["players"]) <= 1:
         await interaction.channel.send(embed=discord.Embed(
@@ -187,13 +185,17 @@ async def collect_reactions(interaction, join_message, guild_id):
         sessions[guild_id]["running"] = False
         return
 
+    await interaction.channel.send("✅ Game starting shortly... Locking in players.")
+    await asyncio.sleep(5)
+
     sessions[guild_id]["original_players"] = sessions[guild_id]["players"].copy()
 
-    await asyncio.sleep(10)  # 10-second cooldown before game start
-  
-    num_players = len(sessions[guild_id]["players"])
-    total_prize = 1_000  # 🎯 Fixed prize
-    
+    try:
+        await run_mugoff(interaction.channel, guild_id)
+    except Exception as e:
+        await interaction.channel.send(f"❌ Mug-Off crashed: `{e}`")
+        print(f"[Mug-Off Error] {e}")
+ 
 
     await interaction.channel.send(embed=discord.Embed(
         title="💰 Mug-Off Prize Pool 💰",
