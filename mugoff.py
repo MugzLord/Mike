@@ -252,7 +252,7 @@ async def run_mugoff(channel, guild_id):
         roll = random.randint(1, 10)
         lines = []
 
-        if roll == 1 and len(sessions[guild_id]["players"]) > 2:
+        if roll == 1 and len(sessions[guild_id]["players"]) > 1:
             victim = random.choice(sessions[guild_id]["players"])
             role = sessions[guild_id]["revived_roles"].get(victim[0])
 
@@ -273,7 +273,7 @@ async def run_mugoff(channel, guild_id):
                 sessions[guild_id]["ranks"].insert(0, target)
                 lines.append(f"💣 {victim[1]} went down swinging and took out {target[1]}!")
 
-        elif roll <= 4 and len(sessions[guild_id]["players"]) > 3:
+        elif roll <= 4 and len(sessions[guild_id]["players"]) > 2:
             killer = random.choice(sessions[guild_id]["players"])
             victims = random.sample([p for p in sessions[guild_id]["players"] if p != killer], 2)
             line = random.choice(two_kills).replace("[killer]", f"**{killer[1]}**") \
