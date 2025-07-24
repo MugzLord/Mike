@@ -464,7 +464,7 @@ async def register_tourney_win(channel, champ, guild_id):
 async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
     if tournament_mode["active"]:
         tourney_wins = get_tourney_wins()
-        wins = tourney_wins.get(str(champ_mention.id), 0)
+        wins = tourney_wins.get(str(champ[0]), 0)
         extra_line = f"\n**Tournament Wins:** {wins} 🏆"
     else:
         extra_line = ""
