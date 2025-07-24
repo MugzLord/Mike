@@ -193,7 +193,7 @@ async def collect_reactions(interaction, join_message, guild_id):
   
     num_players = len(sessions[guild_id]["players"])
     total_prize = 1_000  # 🎯 Fixed prize
-    per_brag = 100  # You can keep this or adjust
+    
 
     await interaction.channel.send(embed=discord.Embed(
         title="💰 Mug-Off Prize Pool 💰",
@@ -392,11 +392,18 @@ async def run_mugoff(channel, guild_id):
     # 🏆 Register win for tournament if active
     await register_tourney_win(channel, champ, guild_id)
 
-    # 🏆 Add to tournament win tracker
+    # 💰 Add to tournament win tracker or regular
     if tournament_mode["active"]:
-        total_prize = 1000 #Creds
+        total_prize = 1000  # Fixed reward for tournament winner
     else:
-        total_prize = len(sessions[guild_id]["ranks"]) * 200  # original formula
+        total_prize = len(sessions[guild_id]["ranks"]) * 50  # Normal formula
+
+    # 💸 Award prize
+    uid = str(champ[0].id)
+    server_credits = get_server_credits(guild_id)
+    server_credits[uid] = server_credits.get(uid, 0) + total_prize
+    save_credits()
+
 
 
     # ✅ Define them properly here
