@@ -394,11 +394,10 @@ async def run_mugoff(channel, guild_id):
 
     # 🏆 Add to tournament win tracker
     if tournament_mode["active"]:
-        tourney_session_winners = []
-        add_tourney_win(champ[0])
+        total_prize = 1000 Creds
+    else:
+        total_prize = len(sessions[guild_id]["ranks"]) * 200  # original formula
 
-    num_players = len(sessions[guild_id]["ranks"])
-    total_prize = num_players * 200
 
     # ✅ Define them properly here
     global_credits = get_global_credits()
