@@ -691,6 +691,20 @@ async def mugwar_off(interaction: discord.Interaction):
     "✅ MugWar is officially over. Legends were made, most likely sheer dumb luck. 😏\n"
     "🏆Winners, don’t get too cosy. Drop @MikeyMoon a DM on VU to claim your shiny prizes before they mysteriously disappear, like a VU relationship after one matching post on feed."
 )
+@bot.tree.command(name="submit_banter", description="Submit your own banter line for Mug-Off")
+@app_commands.describe(banter="Enter your Mug-Off banter line")
+async def submit_banter(interaction: discord.Interaction, banter: str):
+    if len(banter) < 10:
+        await interaction.response.send_message("❌ Banter too short. Give us something with more bite.", ephemeral=True)
+        return
+
+    try:
+        with open("submitted_banter.txt", "a", encoding="utf-8") as f:
+            f.write(f"{banter}\n")
+        await interaction.response.send_message("✅ Cheers! Your banter’s been lobbed into the chaos pile for review.", ephemeral=True)
+    except Exception as e:
+        await interaction.response.send_message("⚠️ Couldn’t save your banter. Blame the tech gremlins.", ephemeral=True)
+        print(f"[ERROR] Banter submit: {e}")
 
 try:
     bot.run(TOKEN)
