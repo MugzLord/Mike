@@ -614,7 +614,6 @@ async def mugwar_off(interaction: discord.Interaction):
         await interaction.response.send_message("📉 MugWar ended, but no one scored a win.", ephemeral=False)
         return
 
-    # Sort winners
     sorted_winners = sorted(tourney.items(), key=lambda x: x[1], reverse=True)
     leaderboard_text = ""
     for i, (uid, wins) in enumerate(sorted_winners[:10], start=1):
@@ -623,7 +622,6 @@ async def mugwar_off(interaction: discord.Interaction):
             name = user.mention
         except:
             name = f"<@{uid}>"
-
         medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
         leaderboard_text += f"{medal} {name} — {wins} MugWar win(s)\n"
 
@@ -633,11 +631,12 @@ async def mugwar_off(interaction: discord.Interaction):
         color=discord.Color.green()
     ))
 
-    await interaction.channel.send("✅ MugWar is officially over. Legends were made. Maybe.")
-
-    # Optional: reset tourney data
+    # ✅ Clear wins right after
     user_credits["tourney_wins"] = {}
     save_credits()
+
+    await interaction.channel.send("✅ MugWar is officially over. Legends were made. Maybe.")
+
 
 
 try:
