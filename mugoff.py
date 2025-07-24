@@ -684,10 +684,10 @@ async def mugwar_off(interaction: discord.Interaction):
     user_credits["tourney_wins"] = {}
     save_credits()
 
-    await interaction.channel.send("✅ MugWar is officially over. Legends were made. Probably by accident. 😏
-    Winners, don’t just sit there basking, message MikeyMoon on VU to claim your shiny prizes before they get spent on snacks.")
-
-
+    await interaction.channel.send(
+    "✅ MugWar is officially over. Legends were made, most likely sheer dumb luck. 😏\n"
+    "🏆Winners, don’t get too cosy. Drop @MikeyMoon a message on VU to claim your shiny prizes before they mysteriously disappear, like a VU relationship after one matching post on the feed."
+)
 
 try:
     bot.run(TOKEN)
