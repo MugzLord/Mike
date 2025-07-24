@@ -394,6 +394,7 @@ async def run_mugoff(channel, guild_id):
 
     # 🏆 Add to tournament win tracker
     if tournament_mode["active"]:
+        tourney_session_winners = []
         add_tourney_win(champ[0])
 
     num_players = len(sessions[guild_id]["ranks"])
@@ -610,28 +611,47 @@ async def mugwar_off(interaction: discord.Interaction):
     tournament_mode["active"] = False
     tourney = get_tourney_wins()
 
-    if not tourney:
+    if not tourney or all(v == 0 for v in tourney.values()):
         await interaction.response.send_message("📉 MugWar ended, but no one scored a win.", ephemeral=False)
         return
 
     sorted_winners = sorted(tourney.items(), key=lambda x: x[1], reverse=True)
-    leaderboard_text = ""
-    for i, (uid, wins) in enumerate(sorted_winners[:10], start=1):
+
+    top3_text = ""
+    full_ranking_text = ""
+
+    for i, (uid, wins) in enumerate(sorted_winners, start=1):
         try:
             user = await bot.fetch_user(int(uid))
             name = user.mention
         except:
             name = f"<@{uid}>"
-        medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
-        leaderboard_text += f"{medal} {name} — {wins} MugWar win(s)\n"
+
+        line = f"{i}. {name} — {wins} MugWar win(s)\n"
+
+        if i == 1:
+            line = f"🥇 {name} — {wins} MugWar win(s)\n"
+        elif i == 2:
+            line = f"🥈 {name} — {wins} MugWar win(s)\n"
+        elif i == 3:
+            line = f"🥉 {name} — {wins} MugWar win(s)\n"
+
+        top3_text += line if i <= 3 else ""
+        full_ranking_text += line
 
     await interaction.response.send_message(embed=discord.Embed(
         title="🏆 MugWar Final Results",
-        description=leaderboard_text,
+        description=top3_text if top3_text else "No winners recorded.",
         color=discord.Color.green()
     ))
 
-    # ✅ Clear wins right after
+    await interaction.channel.send(embed=discord.Embed(
+        title="📊 Full Tournament Ranking",
+        description=full_ranking_text,
+        color=discord.Color.blurple()
+    ))
+
+    # ✅ Reset tournament data
     user_credits["tourney_wins"] = {}
     save_credits()
 
