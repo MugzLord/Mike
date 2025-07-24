@@ -192,17 +192,18 @@ async def collect_reactions(interaction, join_message, guild_id):
     await asyncio.sleep(10)  # 10-second cooldown before game start
   
     num_players = len(sessions[guild_id]["players"])
-    total_prize = num_players * 10
-    per_brag = 25
+    total_prize = 1_000  # 🎯 Fixed prize
+    per_brag = 100  # You can keep this or adjust
 
     await interaction.channel.send(embed=discord.Embed(
-    title="💰 Mug-Off Prize Pool 💰",
-    description=(f"**Number of participants:** {num_players}\n"
-                 f"**Chapter:** The VU Vanity\n"
-                 f"**Winner’s Prize:** {total_prize} Credits 💸\n"
-                 f"**Brag Coins:** +100 per elimination ⚔️"),
-    color=discord.Color.gold()
-))
+        title="💰 Mug-Off Prize Pool 💰",
+        description=(f"**Number of participants:** {num_players}\n"
+                     f"**Chapter:** The VU Vanity\n"
+                     f"**Winner’s Prize:** 1,000 VU Credits 💸\n"
+                     f"**Brag Coins:** +{per_brag} per elimination ⚔️"),
+        color=discord.Color.gold()
+    ))
+
 
     await interaction.channel.send("Players locked in. Let’s mug ‘em off!")
 
@@ -608,16 +609,36 @@ async def mugwar_on(interaction: discord.Interaction):
 async def mugwar_off(interaction: discord.Interaction):
     tournament_mode["active"] = False
     tourney = get_tourney_wins()
-    
+
     if not tourney:
         await interaction.response.send_message("📉 MugWar ended, but no one scored a win.", ephemeral=False)
         return
 
-    await interaction.response.send_message("✅ MugWar is officially over. Legends were made. Maybe.")
+    # Sort winners
+    sorted_winners = sorted(tourney.items(), key=lambda x: x[1], reverse=True)
+    leaderboard_text = ""
+    for i, (uid, wins) in enumerate(sorted_winners[:10], start=1):
+        try:
+            user = await bot.fetch_user(int(uid))
+            name = user.mention
+        except:
+            name = f"<@{uid}>"
 
-    # Optional: clear tournament wins after announcement
+        medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"{i}."
+        leaderboard_text += f"{medal} {name} — {wins} MugWar win(s)\n"
+
+    await interaction.response.send_message(embed=discord.Embed(
+        title="🏆 MugWar Final Results",
+        description=leaderboard_text,
+        color=discord.Color.green()
+    ))
+
+    await interaction.channel.send("✅ MugWar is officially over. Legends were made. Maybe.")
+
+    # Optional: reset tourney data
     user_credits["tourney_wins"] = {}
     save_credits()
+
 
 try:
     bot.run(TOKEN)
