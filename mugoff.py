@@ -401,7 +401,7 @@ async def run_mugoff(channel, guild_id):
         total_prize = len(sessions[guild_id]["ranks"]) * 50  # Normal formula
 
     # 💸 Award prize
-    uid = str(champ[0].id)
+    uid = str(champ[0])
     server_credits = get_server_credits(guild_id)
   
     save_credits()
