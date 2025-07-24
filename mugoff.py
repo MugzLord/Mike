@@ -401,7 +401,7 @@ async def run_mugoff(channel, guild_id):
     # 💸 Award prize
     uid = str(champ[0].id)
     server_credits = get_server_credits(guild_id)
-    server_credits[uid] = server_credits.get(uid, 0) + total_prize
+  
     save_credits()
 
 
@@ -487,14 +487,15 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
         color=discord.Color.green()
     ))
 
-    # 🎖️ Top 3
-    top_rinsers = sessions[guild_id]["ranks"][-3:]
-    top_text = "\n".join([
-        f"🥇 {r[1]}" if i == 2 else f"🥈 {r[1]}" if i == 1 else f"🥉 {r[1]}"
-        for i, r in enumerate(reversed(top_rinsers))
-    ])
-
-    await channel.send(embed=discord.Embed(title="🔥 Top Rinsers 🔥", description=top_text, color=discord.Color.orange()))
+    if not tournament_mode["active"]:
+        # 🎖️ Top 3 (only for regular Mug-Offs)
+        top_rinsers = sessions[guild_id]["ranks"][-3:]
+        top_text = "\n".join([
+            f"🥇 {r[1]}" if i == 2 else f"🥈 {r[1]}" if i == 1 else f"🥉 {r[1]}"
+            for i, r in enumerate(reversed(top_rinsers))
+        ])
+        await channel.send(embed=discord.Embed(title="🔥 Top Rinsers 🔥", description=top_text, color=discord.Color.orange()))
+        ))
     sessions[guild_id].pop("round_num", None)
 
 @bot.tree.command(name="helpmate", description="Show all available commands")
