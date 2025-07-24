@@ -605,27 +605,30 @@ async def globalhalloffame(interaction: discord.Interaction):
 # ✅ Send the embed, public
     await interaction.response.send_message(embed=embed, ephemeral=False)
 
-# 🏆 Win check
-@bot.tree.command(name="delulumeter", description="Check your total wins and flex")
+@bot.tree.command(name="delulumeter", description="Check your total Mug-Off flex stats")
 async def delulumeter(interaction: discord.Interaction):
-    user_id = interaction.user.id
-    wins = user_credits.get(user_id, 0)
-    
-    await interaction.response.send_message(
-        embed=discord.Embed(
-            title="🧠 Delulu Meter: Maxing Out the Madness",
-            description=(
-                f"**Your Total Mug-Off Wins:** {wins}\n"
-                f"**Total Bragging Coins Earned:** {user_credits.get(user_id, 0)} 💸\n\n"
-                "No filters. No facts. Just full-blown delusion.\n\n"
-                "💰 Swap your bragging rights for VU Creds (min. 1k)\n"
-                "🎩 Courtesy of the overdressed menace: MikeyMoon.\n\n"
-                "🔧 *This is a Beta Bot. Expect chaos, bugs, and unnecessary drama.*"
-            ),
-            color=discord.Color.blurple()
+    user_id = str(interaction.user.id)
+
+    # Mug-Off Wins (accumulated from tournament wins)
+    total_wins = user_credits.get("tourney_wins", {}).get(user_id, 0)
+
+    # Bragging coins (stored in global user_credits)
+    brag_coins = user_credits.get("global", {}).get(user_id, 0)
+
+    embed = discord.Embed(
+        title="🧠 Delulu Meter: Maxing Out the Madness",
+        description=(
+            f"**Your Total Mug-Off Wins:** {total_wins} 🏆\n"
+            f"**Total Bragging Coins Earned:** {brag_coins} 💸\n\n"
+            "No filters. No facts. Just full-blown delusion.\n\n"
+           
+            "🛠️ *This is a Beta Bot. Expect chaos, bugs, and unnecessary drama.*"
         ),
-        ephemeral=True
+        color=discord.Color.purple()
     )
+
+    await interaction.response.send_message(embed=embed, ephemeral=True)
+
 
 # ⬇️ These two should NOT be inside delulumeter — unindent them
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
