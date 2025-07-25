@@ -6,7 +6,6 @@ import asyncio
 import json
 import os
 
-
 TOKEN = os.getenv("DISCORD_TOKEN")
 
 WIN_FILE = "wins.json"
