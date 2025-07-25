@@ -108,7 +108,7 @@ async def on_ready():
     except Exception as e:
         print(f"❌ Failed to sync commands: {e}")
 
-                                                                @bot.tree.command(name="mugoff", description="Start a Mug-Off")
+@bot.tree.command(name="mugoff", description="Start a Mug-Off")                                                               
 async def mugoff(interaction: discord.Interaction):
     global tournament_mode
 
