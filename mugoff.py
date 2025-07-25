@@ -160,7 +160,6 @@ async def mugoff(interaction: discord.Interaction):
         if not interaction.response.is_done():
             await interaction.response.send_message("❌ Mug-Off crashed. Check logs.", ephemeral=True)
 
-
 async def run_mugoff(channel, guild_id):
     # Track round number across revivals
     if "round_num" not in sessions[guild_id]:
