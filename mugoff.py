@@ -350,16 +350,24 @@ async def collect_reactions(interaction, join_message, guild_id):
 
         if not warned_30 and 15 < remaining <= 30 and len(sessions[guild_id]["players"]) >= 2:
             warned_30 = True
+            title = "⏳ 30 Seconds Left!"
+            if tournament_mode.get("active", False):   # ✅ Only add game number in tournaments
+                title += game_text
+
             await interaction.channel.send(embed=discord.Embed(
-                title=f"⏳ 30 Seconds Left!{game_text}",
+                title=title,
                 description=f"**{countdown_teasers[0]}**",
                 color=discord.Color.orange()
             ))
 
         if not warned_15 and remaining <= 15 and len(sessions[guild_id]["players"]) >= 2:
             warned_15 = True
+            title = "⚠️ 15 Seconds Remaining!"
+            if tournament_mode.get("active", False):   # ✅ Only add game number in tournaments
+                title += game_text
+
             await interaction.channel.send(embed=discord.Embed(
-                title=f"⚠️ 15 Seconds Remaining!{game_text}",
+                title=title,
                 description=f"**{countdown_teasers[1]}**",
                 color=discord.Color.red()
             ))
