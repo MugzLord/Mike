@@ -462,7 +462,7 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
 
     # Rankings
     if not tournament_mode.get(guild_id, {}).get("active", False):
-    # Top rinsers (normal games)
+        # Normal games: show Top Rinsers
         top_rinsers = sessions[guild_id]["ranks"][-3:]
         top_text = "\n".join([
             f"🥇 {r[1]}" if i == 2 else f"🥈 {r[1]}" if i == 1 else f"🥉 {r[1]}"
@@ -473,7 +473,6 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
             description=top_text,
             color=discord.Color.orange()
         ))
-
     else:
         # Tournament leaderboard
         tourney = get_tourney_wins()
@@ -490,25 +489,8 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
                 color=discord.Color.gold()
             ))
 
-    else:
-        # Tournament leaderboard — show only cumulative tournament results
-        tourney = get_tourney_wins()
-        sorted_winners = sorted(tourney.items(), key=lambda x: x[1], reverse=True)
-
-        if sorted_winners:
-            leaderboard_text = "\n".join([
-                f"🏆 <@{uid}> — {wins} win(s)"
-                for uid, wins in sorted_winners
-            ])
-            await channel.send(embed=discord.Embed(
-                title="🎖️ Tournament Win Rankings",
-                description=leaderboard_text,
-                color=discord.Color.gold()
-            ))
-
-
+    # Clean up round number at the end
     sessions[guild_id].pop("round_num", None)
-
 
 @bot.tree.command(name="helpmate", description="Show all available commands")
 async def helpmate(interaction: discord.Interaction):
