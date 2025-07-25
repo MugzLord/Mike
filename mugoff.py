@@ -224,12 +224,14 @@ async def collect_reactions(interaction, join_message, guild_id):
         try:
             await interaction.channel.send(embed=discord.Embed(
                 title=f"💰 Mug-Off Prize Pool 💰{game_text}",
-                description=(f"**Number of participants:** {num_players}\n"
-                             f"**Chapter:** The VU Vanity\n"
-                             f"**Winner’s Prize:** 1,000 VU Credits 💸\n"
-                          
+                description=(
+                    f"**Number of participants:** {num_players}\n"
+                    f"**Chapter:** The VU Vanity\n"
+                    f"**Winner’s Prize:** 1,000 VU Credits 💸"
+                ),
                 color=discord.Color.gold()
             ))
+
         except Exception as e:
             await interaction.channel.send(f"⚠️ Error showing prize pool: `{e}`")
             print(f"[Prize Pool Error] {e}")
