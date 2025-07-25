@@ -278,6 +278,7 @@ async def run_mugoff(channel, guild_id):
         sessions[guild_id]["round_num"] += 1
         round_num = sessions[guild_id]["round_num"]
 
+    # Revival chance after rounds
     if "revived" not in sessions[guild_id] and random.random() < 0.15 and len(sessions[guild_id]["ranks"]) > 0:
         await asyncio.sleep(10)
 
@@ -298,13 +299,13 @@ async def run_mugoff(channel, guild_id):
             color=discord.Color.magenta()
         ))
 
+    # Declare winner
     champ = sessions[guild_id]["players"][0]
     sessions[guild_id]["ranks"].append(champ)
 
-    # ✅ Tournament prize and increment
-    if tournament_mode.get(guild_id, {}).get("active", False):
+    if tournament_mode.get("active", False):
         total_prize = 1000
-        add_tourney_win(champ[0])   # ✅ Increment tournament wins here
+        add_tourney_win(champ[0])
         save_credits()
     else:
         total_prize = len(sessions[guild_id]["ranks"]) * 50
@@ -321,6 +322,8 @@ async def run_mugoff(channel, guild_id):
 
     await announce_winner(channel, champ_mention, total_prize, guild_id, champ)
 
+    # ✅ Clear session after winner so next game can start
+    sessions.pop(guild_id, None)
 
 
 async def collect_reactions(interaction, join_message, guild_id):
