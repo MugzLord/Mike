@@ -460,7 +460,7 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
         color=discord.Color.green()
     ))
 
-    if not tournament_mode["active"]:
+    if not tournament_mode.get(guild_id, {}).get("active", False):
     # 🎖️ Top 3 (only for regular Mug-Offs)
         top_rinsers = sessions[guild_id]["ranks"][-3:]
         top_text = "\n".join([
@@ -473,7 +473,7 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
             color=discord.Color.orange()
         ))
     else:
-        # 🏆 Tournament leaderboard — show all with wins this war
+        # Tournament leaderboard — show only cumulative tournament results
         tourney = get_tourney_wins()
         sorted_winners = sorted(tourney.items(), key=lambda x: x[1], reverse=True)
 
@@ -487,6 +487,7 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
                 description=leaderboard_text,
                 color=discord.Color.gold()
             ))
+
 
     sessions[guild_id].pop("round_num", None)
 
