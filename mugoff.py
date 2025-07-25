@@ -207,12 +207,12 @@ async def collect_reactions(interaction, join_message, guild_id):
         sessions[guild_id]["running"] = False
         return
 
-    # ✅ NEW FIX – define num_players before using
+    # ✅ Define variables before using them
     num_players = len(sessions[guild_id]["players"])
-    per_brag = 50  # brag coins per elimination
+    per_brag = 50
 
+    # Show prize pool embed only for tournament mode
     if tournament_mode["active"]:
-        # Show prize pool embed only in tournament mode
         await interaction.channel.send(embed=discord.Embed(
             title="💰 Mug-Off Prize Pool 💰",
             description=(f"**Number of participants:** {num_players}\n"
@@ -232,37 +232,6 @@ async def collect_reactions(interaction, join_message, guild_id):
     except Exception as e:
         await interaction.channel.send(f"❌ Mug-Off crashed: `{e}`")
         print(f"[Mug-Off Error] {e}")
-
- 
-
-    await interaction.channel.send(embed=discord.Embed(
-        title="💰 Mug-Off Prize Pool 💰",
-        description=(f"**Number of participants:** {num_players}\n"
-                     f"**Chapter:** The VU Vanity\n"
-                     f"**Winner’s Prize:** 1,000 VU Credits 💸\n"
-                     f"**Brag Coins:** +{per_brag} per elimination ⚔️"),
-        color=discord.Color.gold()
-    ))
-
-
-    await interaction.channel.send("Players locked in. Let’s mug ‘em off!")
-
-    # 🔁 Re-scan reactions to make sure all players are counted
-    msg = await interaction.channel.fetch_message(join_message.id)
-    for reaction in msg.reactions:
-        if str(reaction.emoji) == "⚔️":
-            async for user in reaction.users():
-                if not user.bot and not any(uid == user.id for uid, _ in sessions[guild_id]["players"]):
-                    sessions[guild_id]["players"].append((user.id, user.display_name))
-
-     # Start the game
-    try:
-        
-        await run_mugoff(interaction.channel, guild_id)
-    except Exception as e:
-        await interaction.channel.send(f"❌ Mug-Off crashed: `{e}`")
-        print(f"[Mug-Off Error] {e}")
-
 
 async def run_mugoff(channel, guild_id):
    
