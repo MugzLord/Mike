@@ -689,7 +689,7 @@ async def mugwar_off(interaction: discord.Interaction):
 
     await interaction.channel.send(
     "✅ MugWar is officially over. Legends were made, most likely sheer dumb luck. 😏\n"
-    "Join us today at 10 AM, 25 July - 10k VU creds up for grabs! Don’t miss out. 👀🔥"
+    "Join us today at 10 AM PT, 25 July - 10k VU creds up for grabs! Don’t miss out. 👀🔥"
 )
 @bot.tree.command(name="submit_banter", description="Submit your own banter line for Mug-Off")
 @app_commands.describe(banter="Enter your Mug-Off banter line")
