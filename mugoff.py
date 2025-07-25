@@ -110,9 +110,9 @@ async def on_ready():
 
 @bot.tree.command(name="mugoff", description="Start a Mug-Off")
 async def mugoff(interaction: discord.Interaction):
-    global tournament_mode  # ✅ ensure we use the global dict
+    global tournament_mode
 
-    guild_id = interaction.guild_id
+    guild_id = str(interaction.guild_id)
 
     if guild_id in sessions and sessions[guild_id]["running"]:
         await interaction.response.send_message(
@@ -120,10 +120,12 @@ async def mugoff(interaction: discord.Interaction):
         )
         return
 
-    # ✅ Only increment game number when tournament is active
+    # ✅ Only increment if tournament is active
     if tournament_mode["active"]:
-        tournament_mode["game_number"] += 1
-        game_text = f" (Game {tournament_mode['game_number']})"
+        # get current number for this server
+        current_game_num = tournament_mode["game_numbers"].get(guild_id, 0) + 1
+        tournament_mode["game_numbers"][guild_id] = current_game_num
+        game_text = f" (Game {current_game_num})"
     else:
         game_text = ""
 
@@ -653,8 +655,14 @@ async def mugwar_on(interaction: discord.Interaction):
 
 @bot.tree.command(name="mugwar_off", description="End the current tournament and show final results")
 async def mugwar_off(interaction: discord.Interaction):
+    global tournament_mode
+
+    guild_id = str(interaction.guild_id)
+
+    # End tournament and reset game number only for this server
     tournament_mode["active"] = False
-    tournament_mode["game_number"] = 0 #nuwly added
+    tournament_mode["game_numbers"][guild_id] = 0  # reset the counter for this guild
+
     tourney = get_tourney_wins()
 
     if not tourney or all(v == 0 for v in tourney.values()):
@@ -697,7 +705,7 @@ async def mugwar_off(interaction: discord.Interaction):
         color=discord.Color.blurple()
     ))
 
-    # ✅ Reset tournament data
+    # Reset wins data after showing results
     user_credits["tourney_wins"] = {}
     save_credits()
 
