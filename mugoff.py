@@ -123,7 +123,7 @@ async def mugoff(interaction: discord.Interaction):
 
     # 🔢 Only increment and show Game # if tournament is active
     if tournament_mode["active"]:
-        tournament_mode["game_number"] += 1
+        tournament_mode = {"active": False, "game_number": 0}
         game_text = f" (Game {tournament_mode['game_number']})"
     else:
         game_text = ""
