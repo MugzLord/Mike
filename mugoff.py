@@ -656,7 +656,8 @@ async def mugwar_off(interaction: discord.Interaction):
         save_credits()
 
         await interaction.channel.send(
-            "✅ MugWar is officially over. Legends were made, most likely sheer dumb luck. 😏"
+            "✅ MugWar is officially over. Legends were made, most likely sheer dumb luck. 😏",
+            "Winners, don’t get too cosy. Drop @MikeyMoon a DM on VU to claim your shiny prizes before they mysteriously disappear, like a VU relationship after one matching post on feed."
         )
     except Exception as e:
         import traceback
