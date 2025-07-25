@@ -208,6 +208,21 @@ async def collect_reactions(interaction, join_message, guild_id):
         sessions[guild_id]["running"] = False
         return
 
+    # ✅ NEW FIX – define num_players before using
+    num_players = len(sessions[guild_id]["players"])
+    per_brag = 50  # brag coins per elimination
+
+    if tournament_mode["active"]:
+        # Show prize pool embed only in tournament mode
+        await interaction.channel.send(embed=discord.Embed(
+            title="💰 Mug-Off Prize Pool 💰",
+            description=(f"**Number of participants:** {num_players}\n"
+                         f"**Chapter:** The VU Vanity\n"
+                         f"**Winner’s Prize:** 1,000 VU Credits 💸\n"
+                         f"**Brag Coins:** +{per_brag} per elimination ⚔️"),
+            color=discord.Color.gold()
+        ))
+
     await interaction.channel.send("✅ Players locked in. Let’s mug ‘em off!")
     await asyncio.sleep(5)
 
@@ -218,6 +233,7 @@ async def collect_reactions(interaction, join_message, guild_id):
     except Exception as e:
         await interaction.channel.send(f"❌ Mug-Off crashed: `{e}`")
         print(f"[Mug-Off Error] {e}")
+
  
 
     await interaction.channel.send(embed=discord.Embed(
