@@ -325,7 +325,6 @@ async def run_mugoff(channel, guild_id):
     # ✅ Clear session after winner so next game can start
     sessions.pop(guild_id, None)
 
-
 async def collect_reactions(interaction, join_message, guild_id):
     end_time = discord.utils.utcnow().timestamp() + JOIN_DURATION
     warned_30 = False
