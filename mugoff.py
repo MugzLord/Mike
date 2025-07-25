@@ -227,14 +227,14 @@ async def collect_reactions(interaction, join_message, guild_id):
                 description=(f"**Number of participants:** {num_players}\n"
                              f"**Chapter:** The VU Vanity\n"
                              f"**Winner’s Prize:** 1,000 VU Credits 💸\n"
-                             f"**Brag Coins:** +{per_brag} per elimination ⚔️"),
+                          
                 color=discord.Color.gold()
             ))
         except Exception as e:
             await interaction.channel.send(f"⚠️ Error showing prize pool: `{e}`")
             print(f"[Prize Pool Error] {e}")
 
-    await interaction.channel.send(f"✅ Players locked in. Let’s mug ‘em off!{game_text}")
+    await interaction.channel.send(f"🤜 Players locked in. Let’s mug ‘em off! 🤛{game_text}")
     await asyncio.sleep(5)
 
     sessions[guild_id]["original_players"] = sessions[guild_id]["players"].copy()
@@ -255,7 +255,7 @@ async def run_mugoff(channel, guild_id):
     round_num = sessions[guild_id]["round_num"]
 
     delay = 3  # Start with 3 seconds
-    brag_count = {}  # Tracks eliminations per user
+   
 
     # Shuffle pools once
     one_liner_pool = one_liners.copy(); random.shuffle(one_liner_pool)
