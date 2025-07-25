@@ -10,7 +10,7 @@ TOKEN = os.getenv("DISCORD_TOKEN")
 WIN_FILE = "wins.json"
 CHAPTER_FILE = "chapters.json"   # <<-- Add this
 
-tournament_mode = {"active": False}
+tournament_mode = {}
 
 if os.path.exists(WIN_FILE):
     with open(WIN_FILE, "r") as f:
@@ -349,7 +349,7 @@ async def run_mugoff(channel, guild_id):
     champ = sessions[guild_id]["players"][0]
     sessions[guild_id]["ranks"].append(champ)
 
-    if tournament_mode.get("active", False):
+    if tournament_mode.get(guild_id, {}).get("active", False):
         total_prize = 1000
         add_tourney_win(champ[0])
         save_credits()
@@ -533,11 +533,7 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
             description=top_text,
             color=discord.Color.orange()
         ))
-
-                # Reset tourney wins after displaying results (optional)
-        reset_tourney_wins()
-
-
+      
 @bot.tree.command(name="helpmate", description="Show all available commands")
 async def helpmate(interaction: discord.Interaction):
     help_text = (
@@ -647,6 +643,7 @@ async def delulumeter(interaction: discord.Interaction):
 
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
+    print(f"DEBUG tournament_mode: {tournament_mode}")
 
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
 async def mugwar_on(interaction: discord.Interaction):
