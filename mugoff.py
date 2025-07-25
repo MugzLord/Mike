@@ -110,6 +110,8 @@ async def on_ready():
 
 @bot.tree.command(name="mugoff", description="Start a Mug-Off")
 async def mugoff(interaction: discord.Interaction):
+    global tournament_mode  # ✅ ensure we use the global dict
+
     guild_id = interaction.guild_id
 
     if guild_id in sessions and sessions[guild_id]["running"]:
@@ -118,9 +120,9 @@ async def mugoff(interaction: discord.Interaction):
         )
         return
 
-    # 🔢 Only increment and show Game # if tournament is active
+    # ✅ Only increment game number when tournament is active
     if tournament_mode["active"]:
-        tournament_mode = {"active": False, "game_number": 0}
+        tournament_mode["game_number"] += 1
         game_text = f" (Game {tournament_mode['game_number']})"
     else:
         game_text = ""
@@ -139,7 +141,6 @@ async def mugoff(interaction: discord.Interaction):
         "used_revenge": set()
     }
 
-    # 👇 Game number will only show if tournament_mode["active"] is True
     await interaction.response.send_message(
         f"💀 **MUG-OFF IS LIVE!{game_text}** 💀\n"
         "React with ⚔️ to join - you’ve got 60 seconds."
@@ -149,7 +150,6 @@ async def mugoff(interaction: discord.Interaction):
     await asyncio.sleep(1)
     await join_message.add_reaction("⚔️")
     await collect_reactions(interaction, join_message, guild_id)
-
 
 async def collect_reactions(interaction, join_message, guild_id):
     end_time = discord.utils.utcnow().timestamp() + JOIN_DURATION
