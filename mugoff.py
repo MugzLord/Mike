@@ -34,9 +34,12 @@ else:
 if os.path.exists(CHAPTER_FILE):
     with open(CHAPTER_FILE, "r") as f:
         chapter_data = json.load(f)
-        chapters = chapter_data.get("chapters", [])
+        normal_chapters = chapter_data.get("normal_chapters", [])
+        tournament_chapters = chapter_data.get("tournament_chapters", [])
 else:
-    chapters = []  # Fallback if no file exists
+    normal_chapters = []
+    tournament_chapters = []
+
 
 intents = discord.Intents.default()
 intents.message_content = True
@@ -173,6 +176,44 @@ async def run_mugoff(channel, guild_id):
     if "round_num" not in sessions[guild_id]:
         sessions[guild_id]["round_num"] = 1
     round_num = sessions[guild_id]["round_num"]
+
+    # 🎯 NEW: Select chapter based on mode
+    if tournament_mode.get(guild_id, {}).get("active", False):
+        current_chapter = random.choice(tournament_chapters) if tournament_chapters else "Tournament Bragging Rights"
+    else:
+        current_chapter = random.choice(normal_chapters) if normal_chapters else "The VU Vanity"
+
+    # 🎯 NEW: Jump Link
+    jump_link = f"[👉 **slide in**]({channel.jump_url})"
+
+    # 🎯 NEW: Send Prize Pool Embed before starting game logic
+    if tournament_mode.get(guild_id, {}).get("active", False):
+        embed = discord.Embed(
+            title=f"💰 Mug-Off Prize Pool 💰 (Game {round_num})",
+            description=jump_link,
+            color=discord.Color.gold()
+        )
+        embed.add_field(name="Number of participants", value=len(sessions[guild_id]["players"]), inline=False)
+        embed.add_field(name="Chapter", value=current_chapter, inline=False)
+        embed.add_field(name="Winner's Prize", value="1,000 VU Credits 🪙", inline=False)
+        embed.add_field(
+            name="Bragging Rights",
+            value="🏆 Tournament victories will be etched in the Hall of Fame. Win it or be forgotten!",
+            inline=False
+        )
+    else:
+        embed = discord.Embed(
+            title="💰 Mug-Off Prize Pool 💰",
+            description=jump_link,
+            color=discord.Color.gold()
+        )
+        embed.add_field(name="Number of participants", value=len(sessions[guild_id]["players"]), inline=False)
+        embed.add_field(name="Chapter", value=current_chapter, inline=False)
+        prize = 50 * len(sessions[guild_id]["players"])
+        embed.add_field(name="Winner's Prize", value=f"{prize} VU Credits 🪙", inline=False)
+
+    embed.add_field(name="Brag Coins", value="+50 per elimination ⚔️", inline=False)
+    await channel.send(embed=embed)
 
     delay = 3  # Start with 3 seconds
 
@@ -373,7 +414,7 @@ async def collect_reactions(interaction, join_message, guild_id):
             if tournament_mode.get(guild_id, {}).get("active", False):
                 title += game_text
             jump_url = join_message.jump_url
-            description = f"**{countdown_teasers[0]}**\n\n[Slide in]({jump_url})"
+            description = f"**{countdown_teasers[0]}**\n\n[👉 **slide in**]({jump_url})"
             
             await interaction.channel.send(embed=discord.Embed(
                 title=title,
@@ -389,7 +430,7 @@ async def collect_reactions(interaction, join_message, guild_id):
                 title += game_text
 
             jump_url = join_message.jump_url
-            description = f"**{countdown_teasers[0]}**\n\n[Slide in]({jump_url})"
+            description = f"**{countdown_teasers[0]}**\n\n[👉 **slide in**]({jump_url})"
     
             await interaction.channel.send(embed=discord.Embed(
                 title=title,
