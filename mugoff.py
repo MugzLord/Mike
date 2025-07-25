@@ -105,30 +105,29 @@ async def on_ready():
     except Exception as e:
         print(f"❌ Failed to sync commands: {e}")
 
-@bot.tree.command(name="mugoff", description="Start a Mug-Off")                                                               
+@bot.tree.command(name="mugoff", description="Start a Mug-Off")
 async def mugoff(interaction: discord.Interaction):
-    global tournament_mode
-
     try:
         guild_id = str(interaction.guild_id)
 
+        # ✅ Check if a Mug-Off is already running in this server
         if guild_id in sessions and sessions[guild_id]["running"]:
-            if not tournament_mode["active"]:  # Only block if not in tournament mode
+            # Only block non-tournament mode games
+            if not tournament_mode.get(guild_id, {}).get("active", False):
                 await interaction.response.send_message(
                     "A Mug-Off is already running! Wait your turn, mug.", ephemeral=True
                 )
                 return
 
-
-        # ✅ Tournament game number
-        if tournament_mode["active"]:
-            current_game_num = tournament_mode["game_numbers"].get(guild_id, 0) + 1
-            tournament_mode["game_numbers"][guild_id] = current_game_num
-            game_text = f" (Game {current_game_num})"
+        # ✅ Tournament game number (server-specific)
+        if tournament_mode.get(guild_id, {}).get("active", False):
+            # Increment this server's game number
+            tournament_mode[guild_id]["game_numbers"] += 1
+            game_text = f" (Game {tournament_mode[guild_id]['game_numbers']})"
         else:
             game_text = ""
 
-        # Create session
+        # ✅ Create session for this server
         sessions[guild_id] = {
             "players": [],
             "ranks": [],
@@ -143,6 +142,7 @@ async def mugoff(interaction: discord.Interaction):
             "used_revenge": set()
         }
 
+        # Start message
         await interaction.response.send_message(
             f"💀 **MUG-OFF IS LIVE!{game_text}** 💀\n"
             "React with ⚔️ to join - you’ve got 60 seconds."
@@ -151,6 +151,8 @@ async def mugoff(interaction: discord.Interaction):
         join_message = await interaction.original_response()
         await asyncio.sleep(1)
         await join_message.add_reaction("⚔️")
+
+        # Call collector
         await collect_reactions(interaction, join_message, guild_id)
 
     except Exception as e:
@@ -324,34 +326,38 @@ async def collect_reactions(interaction, join_message, guild_id):
     warned_30 = False
     warned_15 = False
 
-    # Tournament game number text
-    game_text = ""
-    if tournament_mode.get("active", False):
-        current_game_num = tournament_mode.get("game_numbers", {}).get(guild_id, 0)
-        game_text = f" (Game {current_game_num})"
+    # ✅ Build game_text only for tournaments in this server
+    if tournament_mode.get(guild_id, {}).get("active", False):
+        game_text = f" (Game {tournament_mode[guild_id]['game_numbers']})"
+    else:
+        game_text = ""
 
     countdown_teasers = random.sample(one_liners, 2)
 
     def check(reaction, user):
+        # ✅ Make sure the reaction is only from this server's join message
         return (
             reaction.message.id == join_message.id and
             str(reaction.emoji) == "⚔️" and
-            not user.bot
+            not user.bot and
+            reaction.message.guild.id == int(guild_id)   # ✅ Only same server
         )
 
     while discord.utils.utcnow().timestamp() < end_time:
         remaining = int(end_time - discord.utils.utcnow().timestamp())
         try:
             reaction, user = await bot.wait_for("reaction_add", timeout=2, check=check)
+            # Add players only for this server
             if not any(uid == user.id for uid, _ in sessions[guild_id]["players"]):
                 sessions[guild_id]["players"].append((user.id, user.display_name))
         except asyncio.TimeoutError:
             pass
 
+        # 30-second warning (server-specific)
         if not warned_30 and 15 < remaining <= 30 and len(sessions[guild_id]["players"]) >= 2:
             warned_30 = True
             title = "⏳ 30 Seconds Left!"
-            if tournament_mode.get("active", False):   # ✅ Only add game number in tournaments
+            if tournament_mode.get(guild_id, {}).get("active", False):
                 title += game_text
 
             await interaction.channel.send(embed=discord.Embed(
@@ -360,10 +366,11 @@ async def collect_reactions(interaction, join_message, guild_id):
                 color=discord.Color.orange()
             ))
 
+        # 15-second warning (server-specific)
         if not warned_15 and remaining <= 15 and len(sessions[guild_id]["players"]) >= 2:
             warned_15 = True
             title = "⚠️ 15 Seconds Remaining!"
-            if tournament_mode.get("active", False):   # ✅ Only add game number in tournaments
+            if tournament_mode.get(guild_id, {}).get("active", False):
                 title += game_text
 
             await interaction.channel.send(embed=discord.Embed(
@@ -372,6 +379,7 @@ async def collect_reactions(interaction, join_message, guild_id):
                 color=discord.Color.red()
             ))
 
+    # If not enough players in this server
     if len(sessions[guild_id]["players"]) <= 1:
         await interaction.channel.send(embed=discord.Embed(
             title="🪞 Not Enough Mugs to Rinse",
@@ -387,6 +395,7 @@ async def collect_reactions(interaction, join_message, guild_id):
     sessions[guild_id]["original_players"] = sessions[guild_id]["players"].copy()
 
     try:
+        # Run the game only for this server
         await run_mugoff(interaction.channel, guild_id)
     except Exception as e:
         await interaction.channel.send(f"❌ Mug-Off crashed: `{e}`")
@@ -596,12 +605,17 @@ async def delulumeter(interaction: discord.Interaction):
 async def mugwar_on(interaction: discord.Interaction):
     try:
         guild_id = str(interaction.guild_id)
-        tournament_mode["active"] = True
-        if "game_numbers" not in tournament_mode:
-            tournament_mode["game_numbers"] = {}
-        tournament_mode["game_numbers"][guild_id] = 0
 
-        await interaction.response.send_message("🎯 Mug-War Tournament is now **ACTIVE**! Let the chaos begin.")
+        # Initialize tournament for this guild only
+        tournament_mode[guild_id] = {
+            "active": True,
+            "game_numbers": 0
+        }
+
+        await interaction.response.send_message(
+            "🎯 Mug-War Tournament is now **ACTIVE**! Let the chaos begin."
+        )
+
     except Exception as e:
         import traceback
         error_details = "".join(traceback.format_exception_only(type(e), e))
@@ -612,13 +626,22 @@ async def mugwar_on(interaction: discord.Interaction):
                 ephemeral=True
             )
 
+
 @bot.tree.command(name="mugwar_off", description="End the current tournament and show final results")
 async def mugwar_off(interaction: discord.Interaction):
     try:
         guild_id = str(interaction.guild_id)
-        tournament_mode["active"] = False
-        if "game_numbers" in tournament_mode and guild_id in tournament_mode["game_numbers"]:
-            tournament_mode["game_numbers"][guild_id] = 0
+
+        # ✅ Check if this server has an active tournament
+        if guild_id not in tournament_mode or not tournament_mode[guild_id]["active"]:
+            await interaction.response.send_message(
+                "⚠️ No active MugWar tournament in this server.", ephemeral=True
+            )
+            return
+
+        # Mark the tournament as inactive only for this server
+        tournament_mode[guild_id]["active"] = False
+        tournament_mode[guild_id]["game_numbers"] = 0
 
         tourney = get_tourney_wins()
         if not tourney or all(v == 0 for v in tourney.values()):
@@ -660,7 +683,7 @@ async def mugwar_off(interaction: discord.Interaction):
             color=discord.Color.blurple()
         ))
 
-        user_credits["tourney_wins"] = {}
+        user_credits["tourney_wins"] = {}  # Reset tourney wins globally for the next war
         save_credits()
 
         await interaction.channel.send(embed=discord.Embed(
@@ -679,6 +702,7 @@ async def mugwar_off(interaction: discord.Interaction):
                 f"❌ MugWar Off crashed:\n```{error_details}```",
                 ephemeral=True
             )
+a    
 
 @bot.tree.command(name="submit_banter", description="Submit your own banter line for Mug-Off")
 @app_commands.describe(banter="Enter your Mug-Off banter line")
