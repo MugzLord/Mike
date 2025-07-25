@@ -504,30 +504,25 @@ async def register_tourney_win(channel, champ, guild_id):
     sessions[guild_id]["running"] = False
 
 async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
-    # Tournament Mode
     if tournament_mode.get(guild_id, {}).get("active", False):
         total_prize = 1000  # fixed prize
         add_tourney_win(champ[0])
 
-        # Tournament: show wins inline on winner card
         tourney_wins = get_tourney_wins()
         wins = tourney_wins.get(str(champ[0]), 0)
         extra_line = f"\n**Tournament Wins:** {wins} 🏆"
     else:
         extra_line = ""
 
-    # Winner Card Embed
+    # Winner Card Embed (unchanged)
     await channel.send(embed=discord.Embed(
         title="💪 __WINNER!__",
         description=f"{champ_mention} 🎉\n\n**Reward:** {total_prize} 💸{extra_line}",
         color=discord.Color.green()
     ))
 
-    # ---------------------------
-    # Wrap-up section
-    # ---------------------------
+    # Only show Top Rinsers in normal games
     if not tournament_mode.get(guild_id, {}).get("active", False):
-        # Normal games: show Top Rinsers
         top_rinsers = sessions[guild_id]["ranks"][-3:]
         top_text = "\n".join(
             f"🥇 {r[1]}" if i == 2 else f"🥈 {r[1]}" if i == 1 else f"🥉 {r[1]}"
@@ -537,68 +532,6 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
             title="🔥 Top Rinsers 👌",
             description=top_text,
             color=discord.Color.orange()
-        ))
-
-    else:
-        # Tournament: Show Unflushables, Champs, and Final Results
-        tourney = get_tourney_wins()
-
-        # 1️⃣ The Unflushables (wins only)
-        unflushables_embed = discord.Embed(
-            title="🚽 The Unflushables",
-            color=discord.Color.red()
-        )
-        for user_id, wins in sorted(tourney.items(), key=lambda x: x[1], reverse=True):
-            member = channel.guild.get_member(int(user_id))
-            if member:
-                unflushables_embed.add_field(
-                    name=f"{member.display_name}",
-                    value=f"{wins} MugWar win(s)",  # ✅ Wins only, no credits
-                    inline=False
-                )
-        await channel.send(embed=unflushables_embed)
-
-        # 2️⃣ Top 3 MugWar Champs (wins only)
-        champs_embed = discord.Embed(
-            title="🏆 Top 3 MugWar Champs",
-            color=discord.Color.gold()
-        )
-        top_3 = sorted(tourney.items(), key=lambda x: x[1], reverse=True)[:3]
-        for user_id, wins in top_3:
-            member = channel.guild.get_member(int(user_id))
-            if member:
-                champs_embed.add_field(
-                    name=f"{member.display_name}",
-                    value=f"{wins} MugWar win(s)",
-                    inline=False
-                )
-        await channel.send(embed=champs_embed)
-
-        # 3️⃣ MugWar Tournament Results (wins + total credits)
-        results_embed = discord.Embed(
-            title="📜 MugWar Tournament Results",
-            color=discord.Color.blue()
-        )
-        for user_id, wins in sorted(tourney.items(), key=lambda x: x[1], reverse=True):
-            member = channel.guild.get_member(int(user_id))
-            if member:
-                credits = wins * 1000  # ✅ Total credits only in this box
-                results_embed.add_field(
-                    name=f"{member.display_name}",
-                    value=f"{wins} MugWar win(s) — **{credits} credits**",
-                    inline=False
-                )
-        await channel.send(embed=results_embed)
-
-        # 4️⃣ Final "MugWar is officially over" message with old line
-        await channel.send(embed=discord.Embed(
-            title="✅ MugWar is officially over",
-            description=(
-                "Legends were made, most likely sheer dumb luck. 😏\n"
-                "🏆 Winners, don’t get comfy. Drop @MikeyMoon a message on VU to claim "
-                "your shiny prizes before they mysteriously vanish like VU relationships after one photostream post."
-            ),
-            color=discord.Color.dark_green()
         ))
 
                 # Reset tourney wins after displaying results (optional)
@@ -741,80 +674,72 @@ async def mugwar_on(interaction: discord.Interaction):
             )
 
 
-@bot.tree.command(name="mugwar_off", description="End the current tournament and show final results")
+@bot.tree.command(name="mugwar_off", description="End the current MugWar Tournament")
 async def mugwar_off(interaction: discord.Interaction):
-    try:
-        guild_id = str(interaction.guild_id)
+    guild_id = interaction.guild.id
 
-        # ✅ Check if this server has an active tournament
-        if guild_id not in tournament_mode or not tournament_mode[guild_id]["active"]:
-            await interaction.response.send_message(
-                "⚠️ No active MugWar tournament in this server.", ephemeral=True
+    if not tournament_mode.get(guild_id, {}).get("active", False):
+        await interaction.response.send_message("⚠️ No active tournament to end!", ephemeral=True)
+        return
+
+    tournament_mode[guild_id]["active"] = False
+
+    # Retrieve tournament wins
+    tourney = get_tourney_wins()
+
+    if not tourney:
+        await interaction.response.send_message("No games played in this tournament.", ephemeral=True)
+        return
+
+    # 1️⃣ Top 3 MugWar Champs (wins only)
+    champs_embed = discord.Embed(
+        title="🏆 Top 3 MugWar Champs",
+        color=discord.Color.gold()
+    )
+    top_3 = sorted(tourney.items(), key=lambda x: x[1], reverse=True)[:3]
+    for user_id, wins in top_3:
+        member = interaction.guild.get_member(int(user_id))
+        if member:
+            champs_embed.add_field(
+                name=f"{member.display_name}",
+                value=f"{wins} MugWar win(s)",
+                inline=False
             )
-            return
+    await interaction.channel.send(embed=champs_embed)
 
-        # Mark the tournament as inactive only for this server
-        tournament_mode[guild_id]["active"] = False
-        tournament_mode[guild_id]["game_numbers"] = 0
+    # 2️⃣ MugWar Tournament Results (wins + credits)
+    results_embed = discord.Embed(
+        title="📜 MugWar Tournament Results",
+        color=discord.Color.blue()
+    )
+    for user_id, wins in sorted(tourney.items(), key=lambda x: x[1], reverse=True):
+        member = interaction.guild.get_member(int(user_id))
+        if member:
+            credits = wins * 1000
+            results_embed.add_field(
+                name=f"{member.display_name}",
+                value=f"{wins} MugWar win(s) — **{credits} credits**",
+                inline=False
+            )
+    await interaction.channel.send(embed=results_embed)
 
-        tourney = get_tourney_wins()
-        if not tourney or all(v == 0 for v in tourney.values()):
-            await interaction.response.send_message("📉 MugWar ended, but no one scored a win.", ephemeral=False)
-            return
+    # 3️⃣ Final message
+    await interaction.channel.send(embed=discord.Embed(
+        title="✅ MugWar is officially over",
+        description=(
+            "Legends were made, most likely sheer dumb luck. 😏\n"
+            "🏆 Winners, don’t get comfy. Drop @MikeyMoon a message on VU to claim "
+            "your shiny prizes before they mysteriously vanish like VU relationships after one photostream post."
+        ),
+        color=discord.Color.dark_green()
+    ))
 
-        sorted_winners = sorted(tourney.items(), key=lambda x: x[1], reverse=True)
+    # Reset tournament wins
+    tourney.clear()
+    save_tourney_wins(tourney)
 
-        top3_text = ""
-        full_ranking_text = ""
-        for i, (uid, wins) in enumerate(sorted_winners, start=1):
-            try:
-                user = await bot.fetch_user(int(uid))
-                name = user.mention
-            except:
-                name = f"<@{uid}>"
+    await interaction.response.send_message("✅ MugWar Tournament ended!", ephemeral=True)
 
-            line = f"{i}. {name} — {wins} MugWar win(s)\n"
-            if i == 1:
-                line = f"🥇 {name} — {wins} MugWar win(s)\n"
-            elif i == 2:
-                line = f"🥈 {name} — {wins} MugWar win(s)\n"
-            elif i == 3:
-                line = f"🥉 {name} — {wins} MugWar win(s)\n"
-
-            if i <= 3:
-                top3_text += line
-            full_ranking_text += line
-
-        await interaction.response.send_message(embed=discord.Embed(
-            title="🏆 Top 3 MugWar Champs",
-            description=top3_text if top3_text else "No winners recorded.",
-            color=discord.Color.green()
-        ))
-
-        await interaction.channel.send(embed=discord.Embed(
-            title="📊 MugWar Tournament Results",
-            description=full_ranking_text,
-            color=discord.Color.blurple()
-        ))
-
-        user_credits["tourney_wins"] = {}  # Reset tourney wins globally for the next war
-        save_credits()
-
-        await interaction.channel.send(embed=discord.Embed(
-            title="✅ MugWar is officially over",
-            description="Legends were made, most likely sheer dumb luck. 😏\n\n"
-                        "Winners, don’t get too cosy. Drop @MikeyMoon a DM on VU to claim your shiny prizes before they mysteriously disappear, like a VU relationship after one matching post on feed.",
-            color=discord.Color.green()
-        ))
-
-    except Exception as e:
-        import traceback
-        error_details = "".join(traceback.format_exception_only(type(e), e))
-        print(f"[ERROR] mugwar_off crashed: {e}")
-        if not interaction.response.is_done():
-            await interaction.response.send_message(
-                f"❌ MugWar Off crashed:\n```{error_details}```",
-                ephemeral=True
             )
 @bot.tree.command(name="submit_banter", description="Submit your own banter line for Mug-Off")
 @app_commands.describe(banter="Enter your Mug-Off banter line")
