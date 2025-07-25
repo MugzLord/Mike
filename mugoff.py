@@ -302,10 +302,11 @@ async def run_mugoff(channel, guild_id):
     champ = sessions[guild_id]["players"][0]
     sessions[guild_id]["ranks"].append(champ)
 
-    if tournament_mode["active"]:
-        add_tourney_win(champ[0])    # ✅ Increment win count here
-        save_credits()
+    # ✅ Tournament prize and increment
+    if tournament_mode.get(guild_id, {}).get("active", False):
         total_prize = 1000
+        add_tourney_win(champ[0])   # ✅ Increment tournament wins here
+        save_credits()
     else:
         total_prize = len(sessions[guild_id]["ranks"]) * 50
 
@@ -318,7 +319,9 @@ async def run_mugoff(channel, guild_id):
 
     member = discord.utils.get(channel.guild.members, display_name=champ[1])
     champ_mention = member.mention if member else champ[1]
+
     await announce_winner(channel, champ_mention, total_prize, guild_id, champ)
+
 
 
 async def collect_reactions(interaction, join_message, guild_id):
@@ -443,25 +446,40 @@ async def register_tourney_win(channel, champ, guild_id):
     sessions[guild_id]["running"] = False
 
 async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
-    if tournament_mode["active"]:
+    if tournament_mode.get(guild_id, {}).get("active", False):
+        # Tournament: show wins inline
         tourney_wins = get_tourney_wins()
         wins = tourney_wins.get(str(champ[0]), 0)
         extra_line = f"\n**Tournament Wins:** {wins} 🏆"
     else:
         extra_line = ""
 
+    # Winner card
     await channel.send(embed=discord.Embed(
         title="💪 __WINNER!__",
-        description=(
-            f"{champ_mention} 🎉\n\n"
-            f"**Reward:** {total_prize} 💸"
-            f"{extra_line}"
-        ),
+        description=f"{champ_mention} 🎉\n\n**Reward:** {total_prize} 💸{extra_line}",
         color=discord.Color.green()
     ))
 
-    if not tournament_mode.get(guild_id, {}).get("active", False):
-    # 🎖️ Top 3 (only for regular Mug-Offs)
+    # Rankings
+    if tournament_mode.get(guild_id, {}).get("active", False):
+        # Tournament leaderboard
+        tourney = get_tourney_wins()
+        sorted_winners = sorted(tourney.items(), key=lambda x: x[1], reverse=True)
+
+        leaderboard_text = "\n".join([
+            f"🏆 <@{uid}> — {wins} win(s)"
+            for uid, wins in sorted_winners
+        ])
+
+        await channel.send(embed=discord.Embed(
+            title="🎖️ Tournament Win Rankings",
+            description=leaderboard_text,
+            color=discord.Color.gold()
+        ))
+
+    else:
+        # Normal game: Top rinsers
         top_rinsers = sessions[guild_id]["ranks"][-3:]
         top_text = "\n".join([
             f"🥇 {r[1]}" if i == 2 else f"🥈 {r[1]}" if i == 1 else f"🥉 {r[1]}"
@@ -472,6 +490,7 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
             description=top_text,
             color=discord.Color.orange()
         ))
+
     else:
         # Tournament leaderboard — show only cumulative tournament results
         tourney = get_tourney_wins()
