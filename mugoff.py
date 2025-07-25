@@ -159,6 +159,17 @@ async def mugoff(interaction: discord.Interaction):
 
 
 async def collect_reactions(interaction, join_message, guild_id):
+    # Allow multiple servers to run independently and track game numbers per server
+    if tournament_mode.get("active", False):
+        if "game_numbers" not in tournament_mode:
+            tournament_mode["game_numbers"] = {}
+        # Increment game number for this server
+        current_game_num = tournament_mode["game_numbers"].get(guild_id, 0) + 1
+        tournament_mode["game_numbers"][guild_id] = current_game_num
+        game_text = f" (Game {current_game_num})"
+    else:
+        game_text = ""
+
     end_time = discord.utils.utcnow().timestamp() + JOIN_DURATION
     warned_30 = False
     warned_15 = False
@@ -184,7 +195,7 @@ async def collect_reactions(interaction, join_message, guild_id):
         if not warned_30 and 15 < remaining <= 30 and len(sessions[guild_id]["players"]) >= 2:
             warned_30 = True
             await interaction.channel.send(embed=discord.Embed(
-                title="⏳ 30 Seconds Left!",
+                title=f"⏳ 30 Seconds Left!{game_text}",
                 description=f"**{countdown_teasers[0]}**",
                 color=discord.Color.orange()
             ))
@@ -192,7 +203,7 @@ async def collect_reactions(interaction, join_message, guild_id):
         if not warned_15 and remaining <= 15 and len(sessions[guild_id]["players"]) >= 2:
             warned_15 = True
             await interaction.channel.send(embed=discord.Embed(
-                title="⚠️ 15 Seconds Remaining!",
+                title=f"⚠️ 15 Seconds Remaining!{game_text}",
                 description=f"**{countdown_teasers[1]}**",
                 color=discord.Color.red()
             ))
@@ -212,7 +223,7 @@ async def collect_reactions(interaction, join_message, guild_id):
     if tournament_mode.get("active", False):
         try:
             await interaction.channel.send(embed=discord.Embed(
-                title="💰 Mug-Off Prize Pool 💰",
+                title=f"💰 Mug-Off Prize Pool 💰{game_text}",
                 description=(f"**Number of participants:** {num_players}\n"
                              f"**Chapter:** The VU Vanity\n"
                              f"**Winner’s Prize:** 1,000 VU Credits 💸\n"
@@ -223,7 +234,7 @@ async def collect_reactions(interaction, join_message, guild_id):
             await interaction.channel.send(f"⚠️ Error showing prize pool: `{e}`")
             print(f"[Prize Pool Error] {e}")
 
-    await interaction.channel.send("✅ Players locked in. Let’s mug ‘em off!")
+    await interaction.channel.send(f"✅ Players locked in. Let’s mug ‘em off!{game_text}")
     await asyncio.sleep(5)
 
     sessions[guild_id]["original_players"] = sessions[guild_id]["players"].copy()
@@ -233,6 +244,7 @@ async def collect_reactions(interaction, join_message, guild_id):
     except Exception as e:
         await interaction.channel.send(f"❌ Mug-Off crashed: `{e}`")
         print(f"[Mug-Off Error] {e}")
+
 
 
 async def run_mugoff(channel, guild_id):
