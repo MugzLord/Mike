@@ -8,6 +8,7 @@ import os
 
 TOKEN = os.getenv("DISCORD_TOKEN")
 WIN_FILE = "wins.json"
+CHAPTER_FILE = "chapters.json"   # <<-- Add this
 
 tournament_mode = {"active": False}
 
@@ -29,6 +30,13 @@ else:
         "servers": {},
         "tourney_wins": {}
     }
+# Load chapters.json (NEW)
+if os.path.exists(CHAPTER_FILE):
+    with open(CHAPTER_FILE, "r") as f:
+        chapter_data = json.load(f)
+        chapters = chapter_data.get("chapters", [])
+else:
+    chapters = []  # Fallback if no file exists
 
 intents = discord.Intents.default()
 intents.message_content = True
