@@ -104,12 +104,10 @@ def save_credits():
 async def on_ready():
     print(f"✅ Logged in as {bot.user}")
     try:
-        synced = await bot.tree.sync(guild=guild)
-        print(f"✅ Synced {len(synced)} commands to GUILD.")
+        synced = await bot.tree.sync()  # 🔹 Global sync (remove guild)
+        print(f"✅ Synced {len(synced)} commands globally.")
     except Exception as e:
         print(f"❌ Failed to sync commands: {e}")
-
-
 
 @bot.tree.command(name="mugoff", description="Start a Mug-Off")
 async def mugoff(interaction: discord.Interaction):
@@ -423,8 +421,6 @@ async def run_mugoff(channel, guild_id):
   
     save_credits()
 
-
-
     # ✅ Define them properly here
     global_credits = get_global_credits()
     server_credits = get_server_credits(guild_id)
@@ -651,6 +647,7 @@ async def delulumeter(interaction: discord.Interaction):
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
 async def mugwar_on(interaction: discord.Interaction):
     tournament_mode["active"] = True
+    tournament_mode["game_number"] = 0 #nuewly added
     print("🔥 /mugwar_on was triggered")
     await interaction.response.send_message("🎯 Mug-War Tournament is now **ACTIVE**! Let the chaos begin.")
 
@@ -658,6 +655,7 @@ async def mugwar_on(interaction: discord.Interaction):
 @bot.tree.command(name="mugwar_off", description="End the current tournament and show final results")
 async def mugwar_off(interaction: discord.Interaction):
     tournament_mode["active"] = False
+    tournament_mode["game_number"] = 0 #nuwly added
     tourney = get_tourney_wins()
 
     if not tourney or all(v == 0 for v in tourney.values()):
