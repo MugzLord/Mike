@@ -108,50 +108,57 @@ async def on_ready():
     except Exception as e:
         print(f"❌ Failed to sync commands: {e}")
 
-@bot.tree.command(name="mugoff", description="Start a Mug-Off")
+                                                                @bot.tree.command(name="mugoff", description="Start a Mug-Off")
 async def mugoff(interaction: discord.Interaction):
     global tournament_mode
 
-    guild_id = str(interaction.guild_id)
+    try:
+        guild_id = str(interaction.guild_id)
 
-    if guild_id in sessions and sessions[guild_id]["running"]:
+        if guild_id in sessions and sessions[guild_id]["running"]:
+            await interaction.response.send_message(
+                "A Mug-Off is already running! Wait your turn, mug.", ephemeral=True
+            )
+            return
+
+        # ✅ Tournament game number
+        if tournament_mode["active"]:
+            current_game_num = tournament_mode["game_numbers"].get(guild_id, 0) + 1
+            tournament_mode["game_numbers"][guild_id] = current_game_num
+            game_text = f" (Game {current_game_num})"
+        else:
+            game_text = ""
+
+        # Create session
+        sessions[guild_id] = {
+            "players": [],
+            "ranks": [],
+            "running": True,
+            "revived_roles": {},
+            "revived_players": [],
+            "immunity_rounds": {},
+            "revenge_targets": {},
+            "revival_enabled": random.random() < 0.15,
+            "revived_once": False,
+            "original_players": [],
+            "used_revenge": set()
+        }
+
         await interaction.response.send_message(
-            "A Mug-Off is already running! Wait your turn, mug.", ephemeral=True
+            f"💀 **MUG-OFF IS LIVE!{game_text}** 💀\n"
+            "React with ⚔️ to join - you’ve got 60 seconds."
         )
-        return
 
-    # ✅ Only increment if tournament is active
-    if tournament_mode["active"]:
-        # get current number for this server
-        current_game_num = tournament_mode["game_numbers"].get(guild_id, 0) + 1
-        tournament_mode["game_numbers"][guild_id] = current_game_num
-        game_text = f" (Game {current_game_num})"
-    else:
-        game_text = ""
+        join_message = await interaction.original_response()
+        await asyncio.sleep(1)
+        await join_message.add_reaction("⚔️")
+        await collect_reactions(interaction, join_message, guild_id)
 
-    sessions[guild_id] = {
-        "players": [],
-        "ranks": [],
-        "running": True,
-        "revived_roles": {},
-        "revived_players": [],
-        "immunity_rounds": {},
-        "revenge_targets": {},
-        "revival_enabled": random.random() < 0.15,
-        "revived_once": False,
-        "original_players": [],
-        "used_revenge": set()
-    }
+    except Exception as e:
+        print(f"[ERROR] mugoff crashed: {e}")
+        if not interaction.response.is_done():
+            await interaction.response.send_message("❌ Mug-Off crashed. Check logs.", ephemeral=True)
 
-    await interaction.response.send_message(
-        f"💀 **MUG-OFF IS LIVE!{game_text}** 💀\n"
-        "React with ⚔️ to join - you’ve got 60 seconds."
-    )
-
-    join_message = await interaction.original_response()
-    await asyncio.sleep(1)
-    await join_message.add_reaction("⚔️")
-    await collect_reactions(interaction, join_message, guild_id)
 
 async def collect_reactions(interaction, join_message, guild_id):
     end_time = discord.utils.utcnow().timestamp() + JOIN_DURATION
