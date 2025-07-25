@@ -10,7 +10,6 @@ TOKEN = os.getenv("DISCORD_TOKEN")
 
 WIN_FILE = "wins.json"
 
-# ✅ Track if tournament mode is active
 tournament_mode = {"active": False}
 
 if os.path.exists(WIN_FILE):
