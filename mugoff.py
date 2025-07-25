@@ -301,6 +301,8 @@ async def run_mugoff(channel, guild_id):
     sessions[guild_id]["ranks"].append(champ)
 
     if tournament_mode["active"]:
+        add_tourney_win(champ[0])    # ✅ Increment win count here
+        save_credits()
         total_prize = 1000
     else:
         total_prize = len(sessions[guild_id]["ranks"]) * 50
@@ -315,6 +317,7 @@ async def run_mugoff(channel, guild_id):
     member = discord.utils.get(channel.guild.members, display_name=champ[1])
     champ_mention = member.mention if member else champ[1]
     await announce_winner(channel, champ_mention, total_prize, guild_id, champ)
+
 
 async def collect_reactions(interaction, join_message, guild_id):
     end_time = discord.utils.utcnow().timestamp() + JOIN_DURATION
