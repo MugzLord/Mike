@@ -448,6 +448,7 @@ async def register_tourney_win(channel, champ, guild_id):
 
 async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
     if tournament_mode.get(guild_id, {}).get("active", False):
+        total_prize = 1000  # fixed prize
         # Tournament: show wins inline
         add_tourney_win(champ[0])
         tourney_wins = get_tourney_wins()
@@ -483,11 +484,15 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
 
         if sorted_winners:
             leaderboard_text = "\n".join([
-                f"🏆 <@{uid}> — {wins} win(s)"
-                for uid, wins in sorted_winners
+                (f"🥇 <@{uid}> — {wins} win(s) — **{wins * 1000} credits**" if i == 0 else
+                 f"🥈 <@{uid}> — {wins} win(s) — **{wins * 1000} credits**" if i == 1 else
+                 f"🥉 <@{uid}> — {wins} win(s) — **{wins * 1000} credits**" if i == 2 else
+                 f"🏆 <@{uid}> — {wins} win(s) — **{wins * 1000} credits**")
+                for i, (uid, wins) in enumerate(sorted_winners)
             ])
+
             await channel.send(embed=discord.Embed(
-                title="🎖️ Tournament Win Rankings",
+                title="🎖️ The Unflushables",
                 description=leaderboard_text,
                 color=discord.Color.gold()
             ))
