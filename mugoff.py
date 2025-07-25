@@ -190,7 +190,6 @@ async def run_mugoff(channel, guild_id):
     if tournament_mode.get(guild_id, {}).get("active", False):
         embed = discord.Embed(
             title=f"💰 Mug-Off Prize Pool 💰 (Game {round_num})",
-            description=jump_link,
             color=discord.Color.gold()
         )
         embed.add_field(name="Number of participants", value=len(sessions[guild_id]["players"]), inline=False)
@@ -198,13 +197,12 @@ async def run_mugoff(channel, guild_id):
         embed.add_field(name="Winner's Prize", value="1,000 VU Credits 🪙", inline=False)
         embed.add_field(
             name="Bragging Rights",
-            value="🏆 Tournament victories will be etched in the Hall of Fame. Win it or be forgotten!",
+            value=" Tournament victories will be etched in the Hall of Fame. Win it or be forgotten!",
             inline=False
         )
     else:
         embed = discord.Embed(
             title="💰 Mug-Off Prize Pool 💰",
-            description=jump_link,
             color=discord.Color.gold()
         )
         embed.add_field(name="Number of participants", value=len(sessions[guild_id]["players"]), inline=False)
@@ -212,7 +210,6 @@ async def run_mugoff(channel, guild_id):
         prize = 50 * len(sessions[guild_id]["players"])
         embed.add_field(name="Winner's Prize", value=f"{prize} VU Credits 🪙", inline=False)
 
-    embed.add_field(name="Brag Coins", value="+50 per elimination ⚔️", inline=False)
     await channel.send(embed=embed)
 
     delay = 3  # Start with 3 seconds
@@ -405,38 +402,43 @@ async def collect_reactions(interaction, join_message, guild_id):
                 sessions[guild_id]["players"].append((user.id, user.display_name))
         except asyncio.TimeoutError:
             pass
-
       
-        # 30-second warning (server-specific)
+        # 30-second warning
         if not warned_30 and 15 < remaining <= 30 and len(sessions[guild_id]["players"]) >= 2:
             warned_30 = True
-            title = "⏳ 30 Seconds Left!"
+            title = "⏱ 30 Seconds Left!"
             if tournament_mode.get(guild_id, {}).get("active", False):
-                title += game_text
+                title += f" {game_text}"
+
             jump_url = join_message.jump_url
-            description = f"**{countdown_teasers[0]}**\n\n[👉 **slide in**]({jump_url})"
-            
+
+            # Jump link at bottom
+            description = f"{countdown_teasers[0]}\n\n⬇️ **Slide in here:**\n{jump_url}"
+
             await interaction.channel.send(embed=discord.Embed(
                 title=title,
-                description=f"**{countdown_teasers[0]}**",
+                description=description,
                 color=discord.Color.orange()
             ))
 
-        # 15-second warning (server-specific)
+        # 15-second warning
         if not warned_15 and remaining <= 15 and len(sessions[guild_id]["players"]) >= 2:
             warned_15 = True
-            title = "⚠️ 15 Seconds Remaining!"
+            title = "⏱ 15 Seconds Remaining!"
             if tournament_mode.get(guild_id, {}).get("active", False):
-                title += game_text
+                title += f" {game_text}"
 
             jump_url = join_message.jump_url
-            description = f"**{countdown_teasers[0]}**\n\n[👉 **slide in**]({jump_url})"
-    
+
+            # Jump link at bottom
+            description = f"{countdown_teasers[1]}\n\n⬇️ **Slide in here:**\n{jump_url}"
+
             await interaction.channel.send(embed=discord.Embed(
                 title=title,
-                description=f"**{countdown_teasers[1]}**",
+                description=description,
                 color=discord.Color.red()
             ))
+
 
     # If not enough players in this server
     if len(sessions[guild_id]["players"]) <= 1:
@@ -502,58 +504,106 @@ async def register_tourney_win(channel, champ, guild_id):
     sessions[guild_id]["running"] = False
 
 async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
+    # Tournament Mode
     if tournament_mode.get(guild_id, {}).get("active", False):
         total_prize = 1000  # fixed prize
-        # Tournament: show wins inline
         add_tourney_win(champ[0])
+
+        # Tournament: show wins inline on winner card
         tourney_wins = get_tourney_wins()
         wins = tourney_wins.get(str(champ[0]), 0)
         extra_line = f"\n**Tournament Wins:** {wins} 🏆"
     else:
         extra_line = ""
 
-    # Winner card
+    # Winner Card Embed
     await channel.send(embed=discord.Embed(
         title="💪 __WINNER!__",
         description=f"{champ_mention} 🎉\n\n**Reward:** {total_prize} 💸{extra_line}",
         color=discord.Color.green()
     ))
 
-    # Rankings
+    # ---------------------------
+    # Wrap-up section
+    # ---------------------------
     if not tournament_mode.get(guild_id, {}).get("active", False):
         # Normal games: show Top Rinsers
         top_rinsers = sessions[guild_id]["ranks"][-3:]
-        top_text = "\n".join([
+        top_text = "\n".join(
             f"🥇 {r[1]}" if i == 2 else f"🥈 {r[1]}" if i == 1 else f"🥉 {r[1]}"
             for i, r in enumerate(reversed(top_rinsers))
-        ])
+        )
         await channel.send(embed=discord.Embed(
-            title="🔥 Top Rinsers 🔥",
+            title="🔥 Top Rinsers 👌",
             description=top_text,
             color=discord.Color.orange()
         ))
+
     else:
-        # Tournament leaderboard
+        # Tournament: Show Unflushables, Champs, and Final Results
         tourney = get_tourney_wins()
-        sorted_winners = sorted(tourney.items(), key=lambda x: x[1], reverse=True)
 
-        if sorted_winners:
-            leaderboard_text = "\n".join([
-                (f"🥇 <@{uid}> — {wins} win(s) — **{wins * 1000} credits**" if i == 0 else
-                 f"🥈 <@{uid}> — {wins} win(s) — **{wins * 1000} credits**" if i == 1 else
-                 f"🥉 <@{uid}> — {wins} win(s) — **{wins * 1000} credits**" if i == 2 else
-                 f"🏆 <@{uid}> — {wins} win(s) — **{wins * 1000} credits**")
-                for i, (uid, wins) in enumerate(sorted_winners)
-            ])
+        # 1️⃣ The Unflushables (wins only)
+        unflushables_embed = discord.Embed(
+            title="🚽 The Unflushables",
+            color=discord.Color.red()
+        )
+        for user_id, wins in sorted(tourney.items(), key=lambda x: x[1], reverse=True):
+            member = channel.guild.get_member(int(user_id))
+            if member:
+                unflushables_embed.add_field(
+                    name=f"{member.display_name}",
+                    value=f"{wins} MugWar win(s)",  # ✅ Wins only, no credits
+                    inline=False
+                )
+        await channel.send(embed=unflushables_embed)
 
-            await channel.send(embed=discord.Embed(
-                title="🎖️ The Unflushables",
-                description=leaderboard_text,
-                color=discord.Color.gold()
-            ))
+        # 2️⃣ Top 3 MugWar Champs (wins only)
+        champs_embed = discord.Embed(
+            title="🏆 Top 3 MugWar Champs",
+            color=discord.Color.gold()
+        )
+        top_3 = sorted(tourney.items(), key=lambda x: x[1], reverse=True)[:3]
+        for user_id, wins in top_3:
+            member = channel.guild.get_member(int(user_id))
+            if member:
+                champs_embed.add_field(
+                    name=f"{member.display_name}",
+                    value=f"{wins} MugWar win(s)",
+                    inline=False
+                )
+        await channel.send(embed=champs_embed)
 
-    # Clean up round number at the end
-    sessions[guild_id].pop("round_num", None)
+        # 3️⃣ MugWar Tournament Results (wins + total credits)
+        results_embed = discord.Embed(
+            title="📜 MugWar Tournament Results",
+            color=discord.Color.blue()
+        )
+        for user_id, wins in sorted(tourney.items(), key=lambda x: x[1], reverse=True):
+            member = channel.guild.get_member(int(user_id))
+            if member:
+                credits = wins * 1000  # ✅ Total credits only in this box
+                results_embed.add_field(
+                    name=f"{member.display_name}",
+                    value=f"{wins} MugWar win(s) — **{credits} credits**",
+                    inline=False
+                )
+        await channel.send(embed=results_embed)
+
+        # 4️⃣ Final "MugWar is officially over" message with old line
+        await channel.send(embed=discord.Embed(
+            title="✅ MugWar is officially over",
+            description=(
+                "Legends were made, most likely sheer dumb luck. 😏\n"
+                "🏆 Winners, don’t get comfy. Drop @MikeyMoon a message on VU to claim "
+                "your shiny prizes before they mysteriously vanish like VU relationships after one photostream post."
+            ),
+            color=discord.Color.dark_green()
+        ))
+
+                # Reset tourney wins after displaying results (optional)
+        reset_tourney_wins()
+
 
 @bot.tree.command(name="helpmate", description="Show all available commands")
 async def helpmate(interaction: discord.Interaction):
