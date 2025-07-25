@@ -655,10 +655,13 @@ async def mugwar_off(interaction: discord.Interaction):
         user_credits["tourney_wins"] = {}
         save_credits()
 
-        await interaction.channel.send(
-            "✅ MugWar is officially over. Legends were made, most likely sheer dumb luck. 😏",
-            "Winners, don’t get too cosy. Drop @MikeyMoon a DM on VU to claim your shiny prizes before they mysteriously disappear, like a VU relationship after one matching post on feed."
-        )
+        await interaction.channel.send(embed=discord.Embed(
+            title="✅ MugWar is officially over",
+            description="Legends were made, most likely sheer dumb luck. 😏\n\n"
+                        "Winners, don’t get too cosy. Drop @MikeyMoon a DM on VU to claim your shiny prizes before they mysteriously disappear, like a VU relationship after one matching post on feed.",
+            color=discord.Color.green()
+        ))
+
     except Exception as e:
         import traceback
         error_details = "".join(traceback.format_exception_only(type(e), e))
