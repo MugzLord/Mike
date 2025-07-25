@@ -463,32 +463,32 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
     # Rankings
     if not tournament_mode.get(guild_id, {}).get("active", False):
     # Top rinsers (normal games)
-    top_rinsers = sessions[guild_id]["ranks"][-3:]
-    top_text = "\n".join([
-        f"🥇 {r[1]}" if i == 2 else f"🥈 {r[1]}" if i == 1 else f"🥉 {r[1]}"
-        for i, r in enumerate(reversed(top_rinsers))
-    ])
-    await channel.send(embed=discord.Embed(
-        title="🔥 Top Rinsers 🔥",
-        description=top_text,
-        color=discord.Color.orange()
-    ))
-
-else:
-    # Tournament leaderboard
-    tourney = get_tourney_wins()
-    sorted_winners = sorted(tourney.items(), key=lambda x: x[1], reverse=True)
-
-    if sorted_winners:
-        leaderboard_text = "\n".join([
-            f"🏆 <@{uid}> — {wins} win(s)"
-            for uid, wins in sorted_winners
+        top_rinsers = sessions[guild_id]["ranks"][-3:]
+        top_text = "\n".join([
+            f"🥇 {r[1]}" if i == 2 else f"🥈 {r[1]}" if i == 1 else f"🥉 {r[1]}"
+            for i, r in enumerate(reversed(top_rinsers))
         ])
         await channel.send(embed=discord.Embed(
-            title="🎖️ Tournament Win Rankings",
-            description=leaderboard_text,
-            color=discord.Color.gold()
+            title="🔥 Top Rinsers 🔥",
+            description=top_text,
+            color=discord.Color.orange()
         ))
+
+    else:
+        # Tournament leaderboard
+        tourney = get_tourney_wins()
+        sorted_winners = sorted(tourney.items(), key=lambda x: x[1], reverse=True)
+
+        if sorted_winners:
+            leaderboard_text = "\n".join([
+                f"🏆 <@{uid}> — {wins} win(s)"
+                for uid, wins in sorted_winners
+            ])
+            await channel.send(embed=discord.Embed(
+                title="🎖️ Tournament Win Rankings",
+                description=leaderboard_text,
+                color=discord.Color.gold()
+            ))
 
     else:
         # Tournament leaderboard — show only cumulative tournament results
