@@ -357,13 +357,16 @@ async def collect_reactions(interaction, join_message, guild_id):
         except asyncio.TimeoutError:
             pass
 
+      
         # 30-second warning (server-specific)
         if not warned_30 and 15 < remaining <= 30 and len(sessions[guild_id]["players"]) >= 2:
             warned_30 = True
             title = "⏳ 30 Seconds Left!"
             if tournament_mode.get(guild_id, {}).get("active", False):
                 title += game_text
-
+            jump_url = join_message.jump_url
+            description = f"**{countdown_teasers[0]}**\n\n[Slide in]({jump_url})"
+            
             await interaction.channel.send(embed=discord.Embed(
                 title=title,
                 description=f"**{countdown_teasers[0]}**",
@@ -377,6 +380,9 @@ async def collect_reactions(interaction, join_message, guild_id):
             if tournament_mode.get(guild_id, {}).get("active", False):
                 title += game_text
 
+            jump_url = join_message.jump_url
+            description = f"**{countdown_teasers[0]}**\n\n[Slide in]({jump_url})"
+    
             await interaction.channel.send(embed=discord.Embed(
                 title=title,
                 description=f"**{countdown_teasers[1]}**",
