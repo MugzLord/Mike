@@ -37,7 +37,6 @@ intents.message_content = True
 intents.members = True
 
 bot = commands.Bot(command_prefix="!", intents=intents)
-
 sessions = {}
 JOIN_DURATION = 60
 
