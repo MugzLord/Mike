@@ -113,10 +113,12 @@ async def mugoff(interaction: discord.Interaction):
         guild_id = str(interaction.guild_id)
 
         if guild_id in sessions and sessions[guild_id]["running"]:
-            await interaction.response.send_message(
-                "A Mug-Off is already running! Wait your turn, mug.", ephemeral=True
-            )
-            return
+            if not tournament_mode["active"]:  # Only block if not in tournament mode
+                await interaction.response.send_message(
+                    "A Mug-Off is already running! Wait your turn, mug.", ephemeral=True
+                )
+                return
+
 
         # ✅ Tournament game number
         if tournament_mode["active"]:
