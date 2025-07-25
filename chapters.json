@@ -1,6 +1,8 @@
 {
-  "chapters": [
-    "The VU Vanity",
+  "normal_chapters": [
+    "The VU Vanity"
+  ],
+  "future_chapters": [
     "Copycat Chaos",
     "Drama Page Diaries",
     "Next Rotation Roulette",
@@ -10,5 +12,10 @@
     "Spectator Syndrome",
     "Tea Page Takedown",
     "Kiss-Up Carnival"
+  ],
+  "tournament_chapters": [
+    "Tournament of Titans",
+    "Hall of Flex",
+    "Clash of the Mug Lords"
   ]
 }
