@@ -702,8 +702,6 @@ async def mugwar_off(interaction: discord.Interaction):
                 f"❌ MugWar Off crashed:\n```{error_details}```",
                 ephemeral=True
             )
-a    
-
 @bot.tree.command(name="submit_banter", description="Submit your own banter line for Mug-Off")
 @app_commands.describe(banter="Enter your Mug-Off banter line")
 async def submit_banter(interaction: discord.Interaction, banter: str):
