@@ -207,20 +207,22 @@ async def collect_reactions(interaction, join_message, guild_id):
         sessions[guild_id]["running"] = False
         return
 
-    # ✅ Define variables before using them
     num_players = len(sessions[guild_id]["players"])
     per_brag = 50
 
-    # Show prize pool embed only for tournament mode
-    if tournament_mode["active"]:
-        await interaction.channel.send(embed=discord.Embed(
-            title="💰 Mug-Off Prize Pool 💰",
-            description=(f"**Number of participants:** {num_players}\n"
-                         f"**Chapter:** The VU Vanity\n"
-                         f"**Winner’s Prize:** 1,000 VU Credits 💸\n"
-                         f"**Brag Coins:** +{per_brag} per elimination ⚔️"),
-            color=discord.Color.gold()
-        ))
+    if tournament_mode.get("active", False):
+        try:
+            await interaction.channel.send(embed=discord.Embed(
+                title="💰 Mug-Off Prize Pool 💰",
+                description=(f"**Number of participants:** {num_players}\n"
+                             f"**Chapter:** The VU Vanity\n"
+                             f"**Winner’s Prize:** 1,000 VU Credits 💸\n"
+                             f"**Brag Coins:** +{per_brag} per elimination ⚔️"),
+                color=discord.Color.gold()
+            ))
+        except Exception as e:
+            await interaction.channel.send(f"⚠️ Error showing prize pool: `{e}`")
+            print(f"[Prize Pool Error] {e}")
 
     await interaction.channel.send("✅ Players locked in. Let’s mug ‘em off!")
     await asyncio.sleep(5)
@@ -232,6 +234,7 @@ async def collect_reactions(interaction, join_message, guild_id):
     except Exception as e:
         await interaction.channel.send(f"❌ Mug-Off crashed: `{e}`")
         print(f"[Mug-Off Error] {e}")
+
 
 async def run_mugoff(channel, guild_id):
    
@@ -635,75 +638,90 @@ async def delulumeter(interaction: discord.Interaction):
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
-# ⬇️ These two should NOT be inside delulumeter — unindent them
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
 async def mugwar_on(interaction: discord.Interaction):
-    tournament_mode["active"] = True
-    tournament_mode["game_number"] = 0 #nuewly added
-    print("🔥 /mugwar_on was triggered")
-    await interaction.response.send_message("🎯 Mug-War Tournament is now **ACTIVE**! Let the chaos begin.")
+    try:
+        guild_id = str(interaction.guild_id)
+        tournament_mode["active"] = True
+        if "game_numbers" not in tournament_mode:
+            tournament_mode["game_numbers"] = {}
+        tournament_mode["game_numbers"][guild_id] = 0
 
+        await interaction.response.send_message("🎯 Mug-War Tournament is now **ACTIVE**! Let the chaos begin.")
+    except Exception as e:
+        import traceback
+        error_details = "".join(traceback.format_exception_only(type(e), e))
+        print(f"[ERROR] mugwar_on crashed: {e}")
+        if not interaction.response.is_done():
+            await interaction.response.send_message(
+                f"❌ MugWar On crashed:\n```{error_details}```",
+                ephemeral=True
+            )
 
 @bot.tree.command(name="mugwar_off", description="End the current tournament and show final results")
 async def mugwar_off(interaction: discord.Interaction):
-    global tournament_mode
+    try:
+        guild_id = str(interaction.guild_id)
+        tournament_mode["active"] = False
+        if "game_numbers" in tournament_mode and guild_id in tournament_mode["game_numbers"]:
+            tournament_mode["game_numbers"][guild_id] = 0
 
-    guild_id = str(interaction.guild_id)
+        tourney = get_tourney_wins()
+        if not tourney or all(v == 0 for v in tourney.values()):
+            await interaction.response.send_message("📉 MugWar ended, but no one scored a win.", ephemeral=False)
+            return
 
-    # End tournament and reset game number only for this server
-    tournament_mode["active"] = False
-    tournament_mode["game_numbers"][guild_id] = 0  # reset the counter for this guild
+        sorted_winners = sorted(tourney.items(), key=lambda x: x[1], reverse=True)
 
-    tourney = get_tourney_wins()
+        top3_text = ""
+        full_ranking_text = ""
+        for i, (uid, wins) in enumerate(sorted_winners, start=1):
+            try:
+                user = await bot.fetch_user(int(uid))
+                name = user.mention
+            except:
+                name = f"<@{uid}>"
 
-    if not tourney or all(v == 0 for v in tourney.values()):
-        await interaction.response.send_message("📉 MugWar ended, but no one scored a win.", ephemeral=False)
-        return
+            line = f"{i}. {name} — {wins} MugWar win(s)\n"
+            if i == 1:
+                line = f"🥇 {name} — {wins} MugWar win(s)\n"
+            elif i == 2:
+                line = f"🥈 {name} — {wins} MugWar win(s)\n"
+            elif i == 3:
+                line = f"🥉 {name} — {wins} MugWar win(s)\n"
 
-    sorted_winners = sorted(tourney.items(), key=lambda x: x[1], reverse=True)
+            if i <= 3:
+                top3_text += line
+            full_ranking_text += line
 
-    top3_text = ""
-    full_ranking_text = ""
+        await interaction.response.send_message(embed=discord.Embed(
+            title="🏆 Top 3 MugWar Champs",
+            description=top3_text if top3_text else "No winners recorded.",
+            color=discord.Color.green()
+        ))
 
-    for i, (uid, wins) in enumerate(sorted_winners, start=1):
-        try:
-            user = await bot.fetch_user(int(uid))
-            name = user.mention
-        except:
-            name = f"<@{uid}>"
+        await interaction.channel.send(embed=discord.Embed(
+            title="📊 MugWar Tournament Results",
+            description=full_ranking_text,
+            color=discord.Color.blurple()
+        ))
 
-        line = f"{i}. {name} — {wins} MugWar win(s)\n"
+        user_credits["tourney_wins"] = {}
+        save_credits()
 
-        if i == 1:
-            line = f"🥇 {name} — {wins} MugWar win(s)\n"
-        elif i == 2:
-            line = f"🥈 {name} — {wins} MugWar win(s)\n"
-        elif i == 3:
-            line = f"🥉 {name} — {wins} MugWar win(s)\n"
+        await interaction.channel.send(
+            "✅ MugWar is officially over. Legends were made, most likely sheer dumb luck. 😏"
+        )
+    except Exception as e:
+        import traceback
+        error_details = "".join(traceback.format_exception_only(type(e), e))
+        print(f"[ERROR] mugwar_off crashed: {e}")
+        if not interaction.response.is_done():
+            await interaction.response.send_message(
+                f"❌ MugWar Off crashed:\n```{error_details}```",
+                ephemeral=True
+            )
 
-        top3_text += line if i <= 3 else ""
-        full_ranking_text += line
-
-    await interaction.response.send_message(embed=discord.Embed(
-        title="🏆 Top 3 MugWar Champs",
-        description=top3_text if top3_text else "No winners recorded.",
-        color=discord.Color.green()
-    ))
-
-    await interaction.channel.send(embed=discord.Embed(
-        title="📊 MugWar Tournament Results",
-        description=full_ranking_text,
-        color=discord.Color.blurple()
-    ))
-
-    # Reset wins data after showing results
-    user_credits["tourney_wins"] = {}
-    save_credits()
-
-    await interaction.channel.send(
-    "✅ MugWar is officially over. Legends were made, most likely sheer dumb luck. 😏\n"
-    "Join us today at 10 AM PT, 25 July - 10k VU creds up for grabs! Don’t miss out. 👀🔥"
-)
 @bot.tree.command(name="submit_banter", description="Submit your own banter line for Mug-Off")
 @app_commands.describe(banter="Enter your Mug-Off banter line")
 async def submit_banter(interaction: discord.Interaction, banter: str):
