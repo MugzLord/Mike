@@ -232,11 +232,12 @@ async def run_mugoff(channel, guild_id):
         roll = random.randint(0, 10)
         lines = []
 
-        # Clapback miss (no elimination)
-        if roll == 0:
+        # --- Clapback Miss (no elimination) ---
+        if roll == 0 and len(sessions[guild_id]["players"]) > 0:
             target = random.choice(sessions[guild_id]["players"])
-            line = random.choice(one_liners).replace("[player]", f"**{target[1]}**")
-            lines.append(f"💬 {line}")
+            name = target[1] if isinstance(target, tuple) else "Someone"
+            line = random.choice(clapback_miss).replace("[player]", name)
+            lines.append(f"🫠 {line}")
 
         # Self kill
         elif roll == 1 and len(sessions[guild_id]["players"]) > 1:
