@@ -673,7 +673,7 @@ async def mugwar_off(interaction: discord.Interaction):
         description=(
             "Legends were made, most likely sheer dumb luck. 😏\n"
             "🏆 Winners, don’t get comfy. Drop @MikeyMoon a message on VU to claim "
-            "your shiny prizes before they mysteriously vanish like VU relationships after one photostream post."
+            "your shiny prizes before they mysteriously vanish like VU relationships after one photo collab post."
         ),
         color=discord.Color.dark_green()
     ))
