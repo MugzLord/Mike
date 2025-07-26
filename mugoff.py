@@ -417,7 +417,7 @@ async def collect_reactions(interaction, join_message, guild_id):
 
 
 def get_tourney_wins():
-    return user_credits.setdefault("tourney_wins", {})nooo
+    return user_credits.setdefault("tourney_wins", {})
 
 def add_tourney_win(user_id):
     wins = get_tourney_wins()
