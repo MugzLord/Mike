@@ -647,7 +647,7 @@
     "[player] tried to roast others with a recycled meme. Flame turned inward. Gone."
  ],
   "revival": [
-       "Back like a noob who doesn't know how to whisper yet.",
+    "Back like a noob who doesn't know how to whisper yet.",
     "Came back stronger - and yes, still not reading the room rules.",
     "Revived like I just discovered the 'Go Live' button by mistake.",
     "They said 'I'm new here'... and I said 'me too'. Surprise revival!"
@@ -811,7 +811,60 @@
     "[player] flexed mid-mug-off and still made it out alive. Unheard of.",
     "[player] mugged the mugs and left the drama group chat on read."
  
-  ]
+],
+  "clapback_miss" = [
+    "[name] slipped past that like a blurry 'still loading' selfie on Discover.",
+    "[name] dodged it smoother than a volunteer dodging DMs.",
+    "[name] survived that hit like a spammy 'shop me' post still getting picked.",
+    "[name] escaped cleaner than a copycat deleting evidence.",
+    "[name] ducked out faster than someone untagging themselves from a flop post.",
+    "[name] swerved like a volunteer avoiding fair picks.",
+    "[name] survived like a ghost_flexer still flexing with no receipts.",
+    "[name] dodged it like someone faking busy when you ask for creds back.",
+    "[name] slipped through like an untagged mesh thief on Discover.",
+    "[name] moved quicker than a 'cgz' comment from someone you don’t know.",
+    "[name] survived like that one cringy edit still trending on Discover.",
+    "[name] dodged harder than someone ignoring L4L comments.",
+    "[name] escaped like a volunteer pretending they didn't see your post.",
+    "[name] survived that like Discover tea pages avoiding lawsuits.",
+    "[name] swerved like a host saying 'next rotation' for the 50th time.",
+    "[name] ducked out slicker than someone ghosting after begging for a gift.",
+    "[name] made it out like a bad edit surviving volunteer picks.",
+    "[name] survived cleaner than a pity pick holding a feature.",
+    "[name] dodged that like Discover dodges actual talent.",
+    "[name] slipped away like a flop post quietly deleted.",
+    "[name] survived like a backup account creeping on main feed.",
+    "[name] moved like an untagged hater in your comments.",
+    "[name] dodged that harder than a Discover feed ignoring captions.",
+    "[name] slipped past like a volunteer picking their friends again.",
+    "[name] escaped smoother than someone unbothered in the comments.",
+    "[name] survived like a Live Room with one viewer refusing to die.",
+    "[name] ducked it like a volunteer hiding behind 'algorithms'.",
+    "[name] moved quicker than someone deleting a flop collage.",
+    "[name] dodged that cleaner than a fake couple on Discover.",
+    "[name] survived that like a cursed 'pls gift me' comment.",
+    "[name] swerved like someone blocking after starting drama.",
+    "[name] dodged that like Discover ignoring your best photo.",
+    "[name] survived like a desperate L4L comment left on read.",
+    "[name] slipped away smoother than someone cropping out their ex.",
+    "[name] escaped like a feature dodging the talent pool.",
+    "[name] survived that like a cringe tag living rent free on Discover.",
+    "[name] dodged it like a tea page deleting receipts.",
+    "[name] moved slicker than a fake edit sliding into features.",
+    "[name] survived like a Discover post with no likes still standing.",
+    "[name] swerved like someone claiming 'it’s just a vibe' after flopping.",
+    "[name] dodged it harder than a volunteer avoiding fairness.",
+    "[name] escaped like an alt account creeping unnoticed.",
+    "[name] survived like a feed drama queen never logging off.",
+    "[name] slipped away like a pity-pick clinging to relevance.",
+    "[name] dodged it like someone 'forgetting' to tag the creator.",
+    "[name] survived that like a half-baked edit getting free promo.",
+    "[name] swerved like someone deleting stories mid-drag.",
+    "[name] ducked out like a volunteer ignoring unknowns.",
+    "[name] survived like a flop post with fake 'cgz' comments.",
+    "[name] dodged it like Discover skipping your entire gallery."
+]
+
 }
 
 
