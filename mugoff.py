@@ -466,7 +466,7 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
         add_tourney_win(champ[0], guild_id)
 
 
-        tourney_wins = get_tourney_wins()
+        tourney_wins = get_tourney_wins(guild_id)   # ✅ Fetch wins for the current server
         wins = tourney_wins.get(str(champ[0]), 0)
         extra_line = f"\n**Tournament Wins:** {wins} 🏆"
     else:
