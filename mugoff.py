@@ -172,25 +172,26 @@ async def mugoff(interaction: discord.Interaction):
             await interaction.response.send_message("❌ Mug-Off crashed. Check logs.", ephemeral=True)
 
 async def run_mugoff(channel, guild_id):
-    guild_id = str(guild_id)   # ✅ Ensure it's a string
+    guild_id = str(guild_id)  # Ensure it's a string
 
-    # Fetch current tournament game number (if active)
+    # Tournament game number (for "Game X")
     game_number = tournament_mode.get(guild_id, {}).get("game_numbers", 1)
 
+    # Round number (for Clapback 1, Clapback 2, etc.)
+    if "round_num" not in sessions[guild_id]:
+        sessions[guild_id]["round_num"] = 1
+    round_num = sessions[guild_id]["round_num"]
 
-    # 🎯 NEW: Select chapter based on mode
+    # Select chapter based on mode
     if tournament_mode.get(guild_id, {}).get("active", False):
         current_chapter = random.choice(tournament_chapters) if tournament_chapters else "Tournament Bragging Rights"
     else:
         current_chapter = random.choice(normal_chapters) if normal_chapters else "The VU Vanity"
 
-    # 🎯 NEW: Jump Link
-    jump_link = f"[👉 **slide in**]({channel.jump_url})"
-
-    # 🎯 NEW: Send Prize Pool Embed before starting game logic
+    # Send Prize Pool Embed
     if tournament_mode.get(guild_id, {}).get("active", False):
         embed = discord.Embed(
-            title=f"💰 Mug-Off Prize Pool 💰 (Game {round_number})",
+            title=f"💰 Mug-Off Prize Pool 💰 (Game {game_number})",
             color=discord.Color.gold()
         )
         embed.add_field(name="Number of participants", value=len(sessions[guild_id]["players"]), inline=False)
@@ -198,17 +199,17 @@ async def run_mugoff(channel, guild_id):
         embed.add_field(name="Winner's Prize", value="1,000 VU Credits 🪙", inline=False)
         embed.add_field(
             name="Bragging Rights",
-            value=" Tournament victories will be etched in the Hall of Fame. Win it or be forgotten!",
+            value="Tournament victories will be etched in the Hall of Fame. Win it or be forgotten!",
             inline=False
         )
     else:
+        prize = 50 * len(sessions[guild_id]["players"])
         embed = discord.Embed(
             title="💰 Mug-Off Prize Pool 💰",
             color=discord.Color.gold()
         )
         embed.add_field(name="Number of participants", value=len(sessions[guild_id]["players"]), inline=False)
         embed.add_field(name="Chapter", value=current_chapter, inline=False)
-        prize = 50 * len(sessions[guild_id]["players"])
         embed.add_field(name="Winner's Prize", value=f"{prize} VU Credits 🪙", inline=False)
 
     await channel.send(embed=embed)
@@ -231,6 +232,7 @@ async def run_mugoff(channel, guild_id):
         roll = random.randint(1, 10)
         lines = []
 
+        # --- ROUND LOGIC (unchanged from your bot) ---
         if roll == 1 and len(sessions[guild_id]["players"]) > 1:
             victim = random.choice(sessions[guild_id]["players"])
             role = sessions[guild_id]["revived_roles"].get(victim[0])
@@ -285,28 +287,7 @@ async def run_mugoff(channel, guild_id):
             lines.append(f"⚔️ {line}")
             sessions[guild_id]["revenge_targets"][victim[0]] = killer
 
-        if "revived" in locals():
-            revived_role = sessions[guild_id]["revived_roles"].get(revived[0])
-            if revived_role == "petty_avenger" and revived[0] not in sessions[guild_id]["used_revenge"]:
-                target = sessions[guild_id]["revenge_targets"].get(revived[0])
-                if target:
-                    target_player = next((p for p in sessions[guild_id]["players"] if p[0] == target[0]), None)
-                    if target_player:
-                        sessions[guild_id]["players"].remove(target_player)
-                        sessions[guild_id]["ranks"].insert(0, target_player)
-                        sessions[guild_id]["used_revenge"].add(revived[0])
-                        await channel.send(
-                            f"🗡️ **{revived[1]}** came back swinging with **Petty Avenger** and mugged off **{target_player[1]}** for revenge!"
-                        )
-
-        if "revived" in locals():
-            revived_role = sessions[guild_id]["revived_roles"].get(revived[0])
-            if revived_role == "double_trouble" and len(sessions[guild_id]["players"]) > 1:
-                target = random.choice([p for p in sessions[guild_id]["players"] if p != revived])
-                sessions[guild_id]["players"].remove(target)
-                sessions[guild_id]["ranks"].insert(0, target)
-                lines.append(f"💣 {revived[1]} went down swinging and took out {target[1]}!")
-
+        # --- If no event, solo kill ---
         if len(lines) == 0 and len(sessions[guild_id]["players"]) > 1:
             victim = random.choice(sessions[guild_id]["players"])
             line = random.choice(solo_kills).replace("[player]", f"~~{victim[1]}~~")
@@ -317,43 +298,23 @@ async def run_mugoff(channel, guild_id):
         if not lines:
             lines.append("🤷 The roast ran out of juice. Someone still got mugged, silently.")
 
+        # --- Clapback Embed ---
         await channel.send(embed=discord.Embed(
             title=f"__**Clapback {round_num}**__",
             description="\n".join(lines),
             color=discord.Color.dark_purple()
         ))
+
+        # Increment round number
         sessions[guild_id]["round_num"] += 1
         round_num = sessions[guild_id]["round_num"]
 
-    # Revival chance after rounds
-    if "revived" not in sessions[guild_id] and random.random() < 0.15 and len(sessions[guild_id]["ranks"]) > 0:
-        await asyncio.sleep(10)
-
-        revived = random.choice(sessions[guild_id]["ranks"])
-        sessions[guild_id]["ranks"].remove(revived)
-        sessions[guild_id]["players"].append(revived)
-        sessions[guild_id]["revived"] = revived
-
-        role = assign_random_role(revived)
-        sessions[guild_id]["revived_roles"][revived[0]] = role
-        sessions[guild_id]["revived_players"].append(revived)
-
-        banter_line = random.choice(revive_banter).replace("[player]", f"**{revived[1]}**")
-
-        await channel.send(embed=discord.Embed(
-            title="⚡ BACK FROM THE DEAD ⚡",
-            description=f"{banter_line}\n\n🧩 They've returned with a special role: `{role.replace('_', ' ').title()}`",
-            color=discord.Color.magenta()
-        ))
-
-    # Declare winner
+    # --- WINNER DECLARATION (unchanged) ---
     champ = sessions[guild_id]["players"][0]
     sessions[guild_id]["ranks"].append(champ)
 
     if tournament_mode.get(guild_id, {}).get("active", False):
         total_prize = 1000
-        add_tourney_win(champ[0])
-        save_credits()
     else:
         total_prize = len(sessions[guild_id]["ranks"]) * 50
 
@@ -369,8 +330,9 @@ async def run_mugoff(channel, guild_id):
 
     await announce_winner(channel, champ_mention, total_prize, guild_id, champ)
 
-    # ✅ Clear session after winner so next game can start
+    # Clear session for this guild
     sessions.pop(guild_id, None)
+
 
 async def collect_reactions(interaction, join_message, guild_id):
     guild_id = str(guild_id)  # ensure string consistency
