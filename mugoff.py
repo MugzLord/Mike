@@ -173,9 +173,9 @@ async def mugoff(interaction: discord.Interaction):
 
 async def run_mugoff(channel, guild_id):
     # Track round number across revivals
-    if "round_num" not in sessions[guild_id]:
-        sessions[guild_id]["round_num"] = 1
-    round_num = sessions[guild_id]["round_num"]
+    # Fetch current tournament game number (if active)
+    game_number = tournament_mode.get(guild_id, {}).get("game_numbers", 1)
+
 
     # 🎯 NEW: Select chapter based on mode
     if tournament_mode.get(guild_id, {}).get("active", False):
@@ -189,7 +189,7 @@ async def run_mugoff(channel, guild_id):
     # 🎯 NEW: Send Prize Pool Embed before starting game logic
     if tournament_mode.get(guild_id, {}).get("active", False):
         embed = discord.Embed(
-            title=f"💰 Mug-Off Prize Pool 💰 (Game {round_num})",
+            title=f"💰 Mug-Off Prize Pool 💰 (Game {round_number})",
             color=discord.Color.gold()
         )
         embed.add_field(name="Number of participants", value=len(sessions[guild_id]["players"]), inline=False)
@@ -450,7 +450,7 @@ async def collect_reactions(interaction, join_message, guild_id):
         sessions[guild_id]["running"] = False
         return
 
-    await interaction.channel.send(f"✅ Players locked in. Let’s mug ‘em off!{game_text}")
+    await interaction.channel.send(f"✅ Players locked in. Let’s mug ‘em off!{game_number}")
     await asyncio.sleep(5)
 
     sessions[guild_id]["original_players"] = sessions[guild_id]["players"].copy()
