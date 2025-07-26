@@ -225,15 +225,16 @@ async def run_mugoff(channel, guild_id):
     twokill_pool = two_kills.copy(); random.shuffle(twokill_pool)
     selfkill_pool = self_kills.copy(); random.shuffle(selfkill_pool)
 
-        while len(sessions[guild_id]["players"]) > 1:
+    while len(sessions[guild_id]["players"]) > 1:
         await asyncio.sleep(delay)
         delay += 5
 
         roll = random.randint(1, 10)
         lines = []
 
-        # --- ROUND LOGIC (same as yours) ---
+        # --- ROUND LOGIC ---
         if roll == 1 and len(sessions[guild_id]["players"]) > 1:
+            # Self kill
             victim = random.choice(sessions[guild_id]["players"])
             role = sessions[guild_id]["revived_roles"].get(victim[0])
 
@@ -246,6 +247,7 @@ async def run_mugoff(channel, guild_id):
             sessions[guild_id]["ranks"].insert(0, victim)
             lines.append(f"💥 {line}")
 
+            # Double Trouble extra kill
             if role == "double_trouble" and len(sessions[guild_id]["players"]) > 1:
                 target = random.choice(sessions[guild_id]["players"])
                 sessions[guild_id]["players"].remove(target)
@@ -253,8 +255,10 @@ async def run_mugoff(channel, guild_id):
                 lines.append(f"💣 {victim[1]} went down swinging and took out {target[1]}!")
 
         elif roll <= 4 and len(sessions[guild_id]["players"]) > 2:
+            # Two kills
             killer = random.choice(sessions[guild_id]["players"])
             victims = random.sample([p for p in sessions[guild_id]["players"] if p != killer], 2)
+
             line = random.choice(two_kills).replace("[killer]", f"**{killer[1]}**") \
                                            .replace("[victim1]", f"~~{victims[0][1]}~~") \
                                            .replace("[victim2]", f"~~{victims[1][1]}~~")
@@ -265,6 +269,7 @@ async def run_mugoff(channel, guild_id):
             lines.append(f"🔪 {line}")
 
         elif roll <= 6 and len(sessions[guild_id]["players"]) > 2:
+            # One kill
             killer = random.choice(sessions[guild_id]["players"])
             victim = random.choice([p for p in sessions[guild_id]["players"] if p != killer])
             role = sessions[guild_id]["revived_roles"].get(victim[0])
@@ -280,19 +285,22 @@ async def run_mugoff(channel, guild_id):
                 await channel.send(f"🫥 {victim[1]} ghosted the mug-off with **Spectral Camouflage**!")
                 continue
 
-            line = random.choice(one_kills).replace("[killer]", f"**{killer[1]}**").replace("[victim]", f"~~{victim[1]}~~")
+            line = random.choice(one_kills).replace("[killer]", f"**{killer[1]}**") \
+                                           .replace("[victim]", f"~~{victim[1]}~~")
             sessions[guild_id]["players"].remove(victim)
             sessions[guild_id]["ranks"].insert(0, victim)
+
             lines.append(f"⚔️ {line}")
             sessions[guild_id]["revenge_targets"][victim[0]] = killer
 
-        # --- If no event, solo kill ---
-        if len(lines) == 0 and len(sessions[guild_id]["players"]) > 1:
-            victim = random.choice(sessions[guild_id]["players"])
-            line = random.choice(solo_kills).replace("[player]", f"~~{victim[1]}~~")
-            sessions[guild_id]["players"].remove(victim)
-            sessions[guild_id]["ranks"].insert(0, victim)
-            lines.append(f"☠️ {line}")
+        else:
+            # --- If no event, solo kill ---
+            if len(sessions[guild_id]["players"]) > 1:
+                victim = random.choice(sessions[guild_id]["players"])
+                line = random.choice(solo_kills).replace("[player]", f"~~{victim[1]}~~")
+                sessions[guild_id]["players"].remove(victim)
+                sessions[guild_id]["ranks"].insert(0, victim)
+                lines.append(f"☠️ {line}")
 
         if not lines:
             lines.append("🤷 The roast ran out of juice. Someone still got mugged, silently.")
@@ -304,32 +312,43 @@ async def run_mugoff(channel, guild_id):
             color=discord.Color.dark_purple()
         ))
 
-        # ✅ Revival chance after every 2 games or randomly in tournament
+        # --- Revival Logic (1st revival chance) ---
         if random.random() < 0.2 and len(sessions[guild_id]["ranks"]) > 0:
             num_revives = random.randint(1, 3)
-            revived_players = random.sample(sessions[guild_id]["ranks"], min(num_revives, len(sessions[guild_id]["ranks"])))
+            revived_players = random.sample(
+                sessions[guild_id]["ranks"],
+                min(num_revives, len(sessions[guild_id]["ranks"]))
+            )
 
             for revived in revived_players:
                 sessions[guild_id]["ranks"].remove(revived)
                 sessions[guild_id]["players"].append(revived)
+
+            banter_line = random.choice(revive_banter).replace(
+                "[player]", ", ".join([p[1] for p in revived_players])
+            )
 
             await channel.send(embed=discord.Embed(
                 title="⚡ BACK FROM THE DEAD ⚡",
-                description=f"{len(revived_players)} player(s) just clawed their way back into the fight! 🔥",
+                description=f"{banter_line}",
                 color=discord.Color.magenta()
             ))
 
-        # ✅ Second revival (to make games longer)
+        # --- Revival Logic (2nd revival chance for longer game) ---
         if random.random() < 0.15 and len(sessions[guild_id]["ranks"]) > 0:
             num_revives = random.randint(1, 3)
-            revived_players = random.sample(sessions[guild_id]["ranks"], min(num_revives, len(sessions[guild_id]["ranks"])))
+            revived_players = random.sample(
+                sessions[guild_id]["ranks"],
+                min(num_revives, len(sessions[guild_id]["ranks"]))
+            )
 
             for revived in revived_players:
                 sessions[guild_id]["ranks"].remove(revived)
                 sessions[guild_id]["players"].append(revived)
 
-            # Use revive_banter lines randomly
-            banter_line = random.choice(revive_banter).replace("[player]", ", ".join([p[1] for p in revived_players]))
+            banter_line = random.choice(revive_banter).replace(
+                "[player]", ", ".join([p[1] for p in revived_players])
+            )
 
             await channel.send(embed=discord.Embed(
                 title="🧟 RISE OF THE DELULUS 🧟",
