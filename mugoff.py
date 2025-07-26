@@ -172,7 +172,8 @@ async def mugoff(interaction: discord.Interaction):
             await interaction.response.send_message("❌ Mug-Off crashed. Check logs.", ephemeral=True)
 
 async def run_mugoff(channel, guild_id):
-    # Track round number across revivals
+    guild_id = str(guild_id)   # ✅ Ensure it's a string
+
     # Fetch current tournament game number (if active)
     game_number = tournament_mode.get(guild_id, {}).get("game_numbers", 1)
 
@@ -372,11 +373,12 @@ async def run_mugoff(channel, guild_id):
     sessions.pop(guild_id, None)
 
 async def collect_reactions(interaction, join_message, guild_id):
+    guild_id = str(guild_id)  # ensure string consistency
     end_time = discord.utils.utcnow().timestamp() + JOIN_DURATION
     warned_30 = False
     warned_15 = False
 
-    # ✅ Build game_text only for tournaments in this server
+    # Tournament game text
     if tournament_mode.get(guild_id, {}).get("active", False):
         game_text = f" (Game {tournament_mode[guild_id]['game_numbers']})"
     else:
@@ -385,62 +387,51 @@ async def collect_reactions(interaction, join_message, guild_id):
     countdown_teasers = random.sample(one_liners, 2)
 
     def check(reaction, user):
-        # ✅ Make sure the reaction is only from this server's join message
         return (
-            reaction.message.id == join_message.id and
-            str(reaction.emoji) == "⚔️" and
-            not user.bot and
-            reaction.message.guild.id == int(guild_id)   # ✅ Only same server
+            reaction.message.id == join_message.id
+            and str(reaction.emoji) == "⚔️"
+            and not user.bot
+            and str(reaction.message.guild.id) == guild_id
         )
 
     while discord.utils.utcnow().timestamp() < end_time:
         remaining = int(end_time - discord.utils.utcnow().timestamp())
         try:
             reaction, user = await bot.wait_for("reaction_add", timeout=2, check=check)
-            # Add players only for this server
+
+            # Add players for this server only
             if not any(uid == user.id for uid, _ in sessions[guild_id]["players"]):
                 sessions[guild_id]["players"].append((user.id, user.display_name))
+                print(f"[JOIN] {user.display_name} joined the game on guild {guild_id}")
+
         except asyncio.TimeoutError:
             pass
-      
-        # 30-second warning
+
+        # 30s warning
         if not warned_30 and 15 < remaining <= 30 and len(sessions[guild_id]["players"]) >= 2:
             warned_30 = True
-            title = "⏱ 30 Seconds Left!"
-            if tournament_mode.get(guild_id, {}).get("active", False):
-                title += f" {game_text}"
-
+            title = f"⏱ 30 Seconds Left!{game_text}"
             jump_url = join_message.jump_url
-
-            # Jump link at bottom
             description = f"{countdown_teasers[0]}\n\n⬇️ **Slide in here:**\n{jump_url}"
-
             await interaction.channel.send(embed=discord.Embed(
                 title=title,
                 description=description,
                 color=discord.Color.orange()
             ))
 
-        # 15-second warning
+        # 15s warning
         if not warned_15 and remaining <= 15 and len(sessions[guild_id]["players"]) >= 2:
             warned_15 = True
-            title = "⏱ 15 Seconds Remaining!"
-            if tournament_mode.get(guild_id, {}).get("active", False):
-                title += f" {game_text}"
-
+            title = f"⏱ 15 Seconds Remaining!{game_text}"
             jump_url = join_message.jump_url
-
-            # Jump link at bottom
             description = f"{countdown_teasers[1]}\n\n⬇️ **Slide in here:**\n{jump_url}"
-
             await interaction.channel.send(embed=discord.Embed(
                 title=title,
                 description=description,
                 color=discord.Color.red()
             ))
 
-
-    # If not enough players in this server
+    # Cancel if not enough players
     if len(sessions[guild_id]["players"]) <= 1:
         await interaction.channel.send(embed=discord.Embed(
             title="🪞 Not Enough Mugs to Rinse",
@@ -450,17 +441,18 @@ async def collect_reactions(interaction, join_message, guild_id):
         sessions[guild_id]["running"] = False
         return
 
-    await interaction.channel.send(f"✅ Players locked in. Let’s mug ‘em off!{game_number}")
+    await interaction.channel.send(f"✅ Players locked in. Let’s mug ‘em off!{game_text}")
     await asyncio.sleep(5)
 
+    # Save original players and start game
     sessions[guild_id]["original_players"] = sessions[guild_id]["players"].copy()
 
     try:
-        # Run the game only for this server
         await run_mugoff(interaction.channel, guild_id)
     except Exception as e:
         await interaction.channel.send(f"❌ Mug-Off crashed: `{e}`")
         print(f"[Mug-Off Error] {e}")
+
 
 def get_tourney_wins():
     return user_credits.setdefault("tourney_wins", {})
