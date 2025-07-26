@@ -416,11 +416,14 @@ async def collect_reactions(interaction, join_message, guild_id):
         print(f"[Mug-Off Error] {e}")
 
 
-def get_tourney_wins():
-    return user_credits.setdefault("tourney_wins", {})
+def get_tourney_wins(guild_id=None):
+    all_wins = user_credits.setdefault("tourney_wins", {})
+    if guild_id:
+        return all_wins.setdefault(str(guild_id), {})   # ✅ server-specific
+    return all_wins
 
-def add_tourney_win(user_id):
-    wins = get_tourney_wins()
+def add_tourney_win(user_id, guild_id):
+    wins = get_tourney_wins(guild_id)   # ✅ get wins for this server
     wins[str(user_id)] = wins.get(str(user_id), 0) + 1
 
 # ✅ Place this just below:
@@ -460,7 +463,8 @@ async def register_tourney_win(channel, champ, guild_id):
 async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
     if tournament_mode.get(guild_id, {}).get("active", False):
         total_prize = 1000  # fixed prize
-        add_tourney_win(champ[0])
+        add_tourney_win(champ[0], guild_id)
+
 
         tourney_wins = get_tourney_wins()
         wins = tourney_wins.get(str(champ[0]), 0)
@@ -624,7 +628,8 @@ async def mugwar_off(interaction: discord.Interaction):
     tournament_mode[guild_id]["active"] = False
 
     # Retrieve tournament wins
-    tourney = get_tourney_wins()
+    tourney = get_tourney_wins(guild_id)
+
 
     if not tourney:
         await interaction.response.send_message("No games played in this tournament.", ephemeral=True)
