@@ -239,8 +239,18 @@ async def run_mugoff(channel, guild_id):
             line = random.choice(clapback_miss).replace("[player]", name)
             lines.append(f"🫠 {line}")
 
+            # 🔥 After the miss, immediately do an elimination
+            # Pick a victim (not the same as target to keep variety if possible)
+            eligible = [p for p in sessions[guild_id]["players"] if p != target]
+            victim = random.choice(eligible if eligible else sessions[guild_id]["players"])
+
+            sessions[guild_id]["players"].remove(victim)
+            sessions[guild_id]["ranks"].insert(0, victim)
+            lines.append(f"☠️ ~~{victim[1]}~~ couldn't escape the mug-off!")
+
+
         # Self kill
-        elif roll == 1 and len(sessions[guild_id]["players"]) > 1:
+        elif roll <= 4 and len(sessions[guild_id]["players"]) >= 2:
             victim = random.choice(sessions[guild_id]["players"])
             role = sessions[guild_id]["revived_roles"].get(victim[0])
 
@@ -260,7 +270,7 @@ async def run_mugoff(channel, guild_id):
                 lines.append(f"💣 {victim[1]} went down swinging and took out {target[1]}!")
 
         # Two kills
-        elif roll <= 4 and len(sessions[guild_id]["players"]) > 2:
+        elif roll <= 4 and len(sessions[guild_id]["players"]) >= 2:
             killer = random.choice(sessions[guild_id]["players"])
             victims = random.sample([p for p in sessions[guild_id]["players"] if p != killer], 2)
             line = random.choice(two_kills).replace("[killer]", f"**{killer[1]}**") \
@@ -273,7 +283,7 @@ async def run_mugoff(channel, guild_id):
             lines.append(f"🔪 {line}")
 
         # One kill
-        elif roll <= 6 and len(sessions[guild_id]["players"]) > 2:
+        elif roll <= 4 and len(sessions[guild_id]["players"]) >= 2:
             killer = random.choice(sessions[guild_id]["players"])
             victim = random.choice([p for p in sessions[guild_id]["players"] if p != killer])
             role = sessions[guild_id]["revived_roles"].get(victim[0])
@@ -330,10 +340,7 @@ async def run_mugoff(channel, guild_id):
             sessions[guild_id]["ranks"].insert(0, victim)
             lines.append(f"☠️ {line}")
 
-        # No lines? Add filler
-        if not lines:
-            lines.append("🤷 The roast ran out of juice. Someone still got mugged, silently.")
-
+       
         # Clapback embed
         await channel.send(embed=discord.Embed(
             title=f"__**Clapback {round_num}**__",
@@ -354,7 +361,7 @@ async def run_mugoff(channel, guild_id):
     if tournament_mode.get(guild_id, {}).get("active", False):
         total_prize = 1000
     else:
-        total_prize = len(sessions[guild_id]["ranks"]) * 50
+        total_prize = l
 
     global_credits = get_global_credits()
     server_credits = get_server_credits(guild_id)
