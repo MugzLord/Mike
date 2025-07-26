@@ -429,7 +429,7 @@ def add_tourney_win(user_id, guild_id):
 # ✅ Place this just below:
 async def register_tourney_win(channel, champ, guild_id):
     if tournament_mode["active"]:
-        add_tourney_win(champ[0])
+        add_tourney_win(champ[0], guild_id)   # ✅ Pass the guild_id
         save_credits()
 
     # Mention the winner if possible
@@ -684,10 +684,8 @@ async def mugwar_off(interaction: discord.Interaction):
         save_tourney_wins(tourney)
 
 
-    await interaction.response.send_message("✅ MugWar Tournament ended!", ephemeral=True)
+    await interaction.followup.send("✅ MugWar Tournament ended!", ephemeral=True)
    
-import json
-
 @bot.tree.command(name="submit_banter", description="Submit your own banter line for Mug-Off")
 @app_commands.describe(banter="Enter your Mug-Off banter line")
 async def submit_banter(interaction: discord.Interaction, banter: str):
