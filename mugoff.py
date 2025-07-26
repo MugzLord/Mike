@@ -225,14 +225,14 @@ async def run_mugoff(channel, guild_id):
     twokill_pool = two_kills.copy(); random.shuffle(twokill_pool)
     selfkill_pool = self_kills.copy(); random.shuffle(selfkill_pool)
 
-    while len(sessions[guild_id]["players"]) > 1:
+        while len(sessions[guild_id]["players"]) > 1:
         await asyncio.sleep(delay)
         delay += 5
 
         roll = random.randint(1, 10)
         lines = []
 
-        # --- ROUND LOGIC (unchanged from your bot) ---
+        # --- ROUND LOGIC (same as yours) ---
         if roll == 1 and len(sessions[guild_id]["players"]) > 1:
             victim = random.choice(sessions[guild_id]["players"])
             role = sessions[guild_id]["revived_roles"].get(victim[0])
@@ -283,7 +283,6 @@ async def run_mugoff(channel, guild_id):
             line = random.choice(one_kills).replace("[killer]", f"**{killer[1]}**").replace("[victim]", f"~~{victim[1]}~~")
             sessions[guild_id]["players"].remove(victim)
             sessions[guild_id]["ranks"].insert(0, victim)
-
             lines.append(f"⚔️ {line}")
             sessions[guild_id]["revenge_targets"][victim[0]] = killer
 
@@ -305,9 +304,43 @@ async def run_mugoff(channel, guild_id):
             color=discord.Color.dark_purple()
         ))
 
+        # ✅ Revival chance after every 2 games or randomly in tournament
+        if random.random() < 0.2 and len(sessions[guild_id]["ranks"]) > 0:
+            num_revives = random.randint(1, 3)
+            revived_players = random.sample(sessions[guild_id]["ranks"], min(num_revives, len(sessions[guild_id]["ranks"])))
+
+            for revived in revived_players:
+                sessions[guild_id]["ranks"].remove(revived)
+                sessions[guild_id]["players"].append(revived)
+
+            await channel.send(embed=discord.Embed(
+                title="⚡ BACK FROM THE DEAD ⚡",
+                description=f"{len(revived_players)} player(s) just clawed their way back into the fight! 🔥",
+                color=discord.Color.magenta()
+            ))
+
+        # ✅ Second revival (to make games longer)
+        if random.random() < 0.15 and len(sessions[guild_id]["ranks"]) > 0:
+            num_revives = random.randint(1, 3)
+            revived_players = random.sample(sessions[guild_id]["ranks"], min(num_revives, len(sessions[guild_id]["ranks"])))
+
+            for revived in revived_players:
+                sessions[guild_id]["ranks"].remove(revived)
+                sessions[guild_id]["players"].append(revived)
+
+            # Use revive_banter lines randomly
+            banter_line = random.choice(revive_banter).replace("[player]", ", ".join([p[1] for p in revived_players]))
+
+            await channel.send(embed=discord.Embed(
+                title="🧟 RISE OF THE DELULUS 🧟",
+                description=f"{banter_line}",
+                color=discord.Color.red()
+            ))
+
         # Increment round number
         sessions[guild_id]["round_num"] += 1
         round_num = sessions[guild_id]["round_num"]
+
 
     # --- WINNER DECLARATION (unchanged) ---
     champ = sessions[guild_id]["players"][0]
