@@ -601,33 +601,21 @@ async def delulumeter(interaction: discord.Interaction):
 
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
 async def mugwar_on(interaction: discord.Interaction):
-    try:
-        guild_id = str(interaction.guild_id)
+    guild_id = str(interaction.guild.id)
 
-        # Initialize tournament for this guild only
-        tournament_mode[guild_id] = {
-            "active": True,
-            "game_numbers": 0
-        }
+    # Initialize tournament for this guild only
+    tournament_mode[guild_id] = {
+        "active": True,
+        "game_numbers": 0
+    }
 
-        await interaction.response.send_message(
-            "🎯 Mug-War Tournament is now **ACTIVE**! Let the chaos begin."
-        )
-
-    except Exception as e:
-        import traceback
-        error_details = "".join(traceback.format_exception_only(type(e), e))
-        print(f"[ERROR] mugwar_on crashed: {e}")
-        if not interaction.response.is_done():
-            await interaction.response.send_message(
-                f"❌ MugWar On crashed:\n```{error_details}```",
-                ephemeral=True
-            )
-
+    await interaction.response.send_message(
+        "🎯 Mug-War Tournament is now **ACTIVE**! Let the chaos begin."
+    )
 
 @bot.tree.command(name="mugwar_off", description="End the current MugWar Tournament")
 async def mugwar_off(interaction: discord.Interaction):
-    guild_id = interaction.guild.id
+    guild_id = str(interaction.guild.id)
 
     if not tournament_mode.get(guild_id, {}).get("active", False):
         await interaction.response.send_message("⚠️ No active tournament to end!", ephemeral=True)
@@ -691,6 +679,8 @@ async def mugwar_off(interaction: discord.Interaction):
 
     await interaction.response.send_message("✅ MugWar Tournament ended!", ephemeral=True)
    
+import json
+
 @bot.tree.command(name="submit_banter", description="Submit your own banter line for Mug-Off")
 @app_commands.describe(banter="Enter your Mug-Off banter line")
 async def submit_banter(interaction: discord.Interaction, banter: str):
@@ -699,9 +689,19 @@ async def submit_banter(interaction: discord.Interaction, banter: str):
         return
 
     try:
-        with open("submitted_banter.txt", "a", encoding="utf-8") as f:
-            f.write(f"{banter}\n")
-        await interaction.response.send_message("✅ Cheers! Your banter’s been lobbed into the chaos pile for review.", ephemeral=True)
+        # Load existing JSON
+        with open("submitted_banter.json", "r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        # Save to the default "solo_kill" list (you can change category manually later)
+        data["solo_kill"].append(banter)
+
+        # Write back to JSON
+        with open("submitted_banter.json", "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=4)
+
+        await interaction.response.send_message("✅ Cheers! Your banter’s been submitted for review.", ephemeral=True)
+
     except Exception as e:
         await interaction.response.send_message("⚠️ Couldn’t save your banter. Blame the tech gremlins.", ephemeral=True)
         print(f"[ERROR] Banter submit: {e}")
