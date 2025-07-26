@@ -417,7 +417,7 @@ async def collect_reactions(interaction, join_message, guild_id):
 
 
 def get_tourney_wins():
-    return user_credits.setdefault("tourney_wins", {})
+    return user_credits.setdefault("tourney_wins", {})nooo
 
 def add_tourney_win(user_id):
     wins = get_tourney_wins()
@@ -673,9 +673,11 @@ async def mugwar_off(interaction: discord.Interaction):
         color=discord.Color.dark_green()
     ))
 
-    # Reset tournament wins
-    tourney.clear()
-    save_tourney_wins(tourney)
+    # ✅ Only clear wins if this server actually had a tournament
+    if tournament_mode.get(guild_id, {}).get("active", False) is False:
+        tourney.clear()
+        save_tourney_wins(tourney)
+
 
     await interaction.response.send_message("✅ MugWar Tournament ended!", ephemeral=True)
    
