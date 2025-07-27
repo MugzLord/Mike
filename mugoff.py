@@ -233,9 +233,10 @@ async def run_mugoff(channel, guild_id):
     twokill_pool = two_kills.copy(); random.shuffle(twokill_pool)
     selfkill_pool = self_kills.copy(); random.shuffle(selfkill_pool)
     
-    clapback_count += 1
+    clapback_count = 0
     
     while len(sessions[guild_id]["players"]) > 1:
+        clapback_count += 1
         await asyncio.sleep(delay)
         delay += 5
 
