@@ -359,7 +359,7 @@ async def run_mugoff(channel, guild_id):
 
         # --- Send the Clapback embed ---
         await channel.send(embed=discord.Embed(
-            title=f"__**Clapback {round_num}**__",
+            title=f"⚔️ **Clapback {round_num}**",
             description="\n".join(lines),
             color=discord.Color.dark_purple()
         ))
