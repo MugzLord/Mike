@@ -198,7 +198,7 @@ async def run_mugoff(channel, guild_id):
         )
         embed.add_field(name="Headcount", value=len(sessions[guild_id]["players"]), inline=False)
         embed.add_field(name="Chapter", value=current_chapter, inline=False)
-        embed.add_field(name="Winner's Prize", value="1,000 VU Credits 🪙", inline=False)
+        embed.add_field(name="Winner's Prize", value="500 VU Credits 🪙", inline=False)
         embed.add_field(
             name="Bragging Rights",
             value="Tournament victories will be etched in the Hall of Fame. Win it or be forgotten!",
