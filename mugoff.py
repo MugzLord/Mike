@@ -224,13 +224,22 @@ async def run_mugoff(channel, guild_id):
     onekill_pool = one_kills.copy(); random.shuffle(onekill_pool)
     twokill_pool = two_kills.copy(); random.shuffle(twokill_pool)
     selfkill_pool = self_kills.copy(); random.shuffle(selfkill_pool)
+   
+
+
+
+    solo_pool = solo_kills.copy(); random.shuffle(solo_pool)
+    onekill_pool = one_kills.copy(); random.shuffle(onekill_pool)
+    twokill_pool = two_kills.copy(); random.shuffle(twokill_pool)
+    selfkill_pool = self_kills.copy(); random.shuffle(selfkill_pool)
 
     while len(sessions[guild_id]["players"]) > 1:
+        clapback_count += 1
         await asyncio.sleep(delay)
         delay += 5
 
         roll = random.randint(0, 10)
-        lines = []
+        line = random.choice(clapbackmiss_pool).replace("[player]", name)
 
         # --- Clapback Miss ---
         if roll == 0 and len(sessions[guild_id]["players"]) > 0:
@@ -309,7 +318,7 @@ async def run_mugoff(channel, guild_id):
             sessions[guild_id]["revenge_targets"][victim[0]] = killer
 
         # --- Revival: Back from the Dead (2 players) ---
-        elif roll == 7 and len(sessions[guild_id]["ranks"]) >= 2:
+        elif roll == 7 and clapback_count > 2 and len(sessions[guild_id]["ranks"]) >= 2:
             revived = random.sample(sessions[guild_id]["ranks"], 2)
             for p in revived:
                 sessions[guild_id]["ranks"].remove(p)
@@ -322,7 +331,7 @@ async def run_mugoff(channel, guild_id):
             ))
 
         # --- Revival: Rise of the Delulus (1-3 players) ---
-        elif roll == 8 and len(sessions[guild_id]["ranks"]) >= 1:
+        elif roll == 8 and clapback_count > 2 and len(sessions[guild_id]["ranks"]) >= 1:
             num_to_revive = random.randint(1, min(3, len(sessions[guild_id]["ranks"])))
             revived = random.sample(sessions[guild_id]["ranks"], num_to_revive)
             for p in revived:
