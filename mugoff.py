@@ -241,7 +241,7 @@ async def run_mugoff(channel, guild_id):
         delay += 5
 
         roll = random.randint(0, 10)
-        line = random.choice(clapbackmiss_pool).replace("[player]", name)
+        line = random.choice(clapback_miss).replace("[player]", name)
 
         # --- Clapback Miss ---
         if roll == 0 and len(sessions[guild_id]["players"]) > 0:
