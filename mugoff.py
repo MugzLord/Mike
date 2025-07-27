@@ -373,7 +373,7 @@ async def run_mugoff(channel, guild_id):
     sessions[guild_id]["ranks"].append(champ)
 
     if tournament_mode.get(guild_id, {}).get("active", False):
-        total_prize = 1000
+        total_prize = 500
     else:
         total_prize = 1
 
@@ -521,7 +521,7 @@ async def register_tourney_win(channel, champ, guild_id):
 
 async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
     if tournament_mode.get(guild_id, {}).get("active", False):
-        total_prize = 1000  # fixed prize
+        total_prize = 500  # fixed prize
         add_tourney_win(champ[0], guild_id)
 
 
@@ -718,7 +718,7 @@ async def mugwar_off(interaction: discord.Interaction):
     for user_id, wins in sorted(tourney.items(), key=lambda x: x[1], reverse=True):
         member = interaction.guild.get_member(int(user_id))
         if member:
-            credits = wins * 1000
+            credits = wins * 500
             results_embed.add_field(
                 name=f"{member.display_name}",
                 value=f"{wins} MugWar win(s) — **{credits} credits**",
