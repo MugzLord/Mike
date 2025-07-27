@@ -375,7 +375,7 @@ async def run_mugoff(channel, guild_id):
     if tournament_mode.get(guild_id, {}).get("active", False):
         total_prize = 1000
     else:
-        total_prize = l
+        total_prize = 1
 
     global_credits = get_global_credits()
     server_credits = get_server_credits(guild_id)
