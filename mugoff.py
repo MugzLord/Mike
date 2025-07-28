@@ -282,7 +282,8 @@ async def run_mugoff(channel, guild_id):
             victims = random.sample([p for p in sessions[guild_id]["players"] if p != killer], 2)
             line = random.choice(two_kills).replace("[killer]", f"**{killer[1]}**") \
                                           .replace("[victim1]", f"~~{victims[0][1]}~~") \
-                                          .replace("[victim2]", f"~~{victims[1][1]}~~")
+                                          .replace("[victim2]", f"~~{victims[1][1]}~~") \
+                                          .replace("[victim]", f"~~{victims[0][1]}~~")  
             for v in victims:
                 sessions[guild_id]["players"].remove(v)
                 sessions[guild_id]["ranks"].insert(0, v)
@@ -309,7 +310,9 @@ async def run_mugoff(channel, guild_id):
     
             # Actual one kill
             line = random.choice(one_kills).replace("[killer]", f"**{killer[1]}**") \
-                                           .replace("[victim1]", f"~~{victim[1]}~~")
+                                           .replace("[victim1]", f"~~{victim[1]}~~") \
+                                           .replace("[victim]", f"~~{victim[1]}~~")
+            
             sessions[guild_id]["players"].remove(victim)
             sessions[guild_id]["ranks"].insert(0, victim)
             lines.append(f"☠️ {line}")
