@@ -63,6 +63,7 @@ winner_burns = banter["winner_burns"]
 clapback_miss = banter["clapback_miss"]
 bragging_rights = banter["bragging_rights"]
 join_prompt = banter["join_prompt"]
+players_locked = banter["players_locked"]
 
 revived_roles = {}
 
@@ -472,8 +473,16 @@ async def collect_reactions(interaction, join_message, guild_id):
         sessions[guild_id]["running"] = False
         return
 
-    await interaction.channel.send(f"✅ Players locked in. Let’s mug ‘em off!{game_text}")
+    # Pick a random players_locked line
+    locked_line = random.choice(banter["players_locked"])
+    
+    # Send the locked-in message
+    await interaction.channel.send(
+        f"{locked_line} {game_text}"
+    )
+    
     await asyncio.sleep(5)
+
 
     # Save original players and start game
     sessions[guild_id]["original_players"] = sessions[guild_id]["players"].copy()
