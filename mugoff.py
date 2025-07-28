@@ -9,8 +9,6 @@ import os
 TOKEN = os.getenv("DISCORD_TOKEN")
 WIN_FILE = "wins.json"
 CHAPTER_FILE = "chapters.json"   # <<-- Add this
-bragging_rights = data["bragging_rights"]
-
 
 
 tournament_mode = {}
@@ -63,7 +61,7 @@ one_liners = banter["one_liners"]
 revive_banter = banter["revive_banter"]
 winner_burns = banter["winner_burns"]
 clapback_miss = banter["clapback_miss"]
-bragging_rights = data["Bragging_rights"]
+bragging_rights = banter["Bragging_rights"]
 
 
 revived_roles = {}
