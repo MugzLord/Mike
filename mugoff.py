@@ -62,7 +62,7 @@ revive_banter = banter["revive_banter"]
 winner_burns = banter["winner_burns"]
 clapback_miss = banter["clapback_miss"]
 bragging_rights = banter["bragging_rights"]
-
+join_prompt = banter["join_prompt"]
 
 revived_roles = {}
 
@@ -157,11 +157,15 @@ async def mugoff(interaction: discord.Interaction):
             "used_revenge": set()
         }
 
+        # Pick a random join line first
+        join_prompt = random.choice(banter["join_prompt"])
+        
         # Start message
         await interaction.response.send_message(
-            f"💀 **MUG-OFF IS LIVE!{game_text}** 💀\n"
-            "React with ⚔️ to join - you’ve got 60 seconds."
+            f"💀 **MUG-OFF IS LIVE! {game_text}** 💀\n"
+            f"{join_prompt}"
         )
+
 
         join_message = await interaction.original_response()
         await asyncio.sleep(1)
