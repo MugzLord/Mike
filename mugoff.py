@@ -9,6 +9,9 @@ import os
 TOKEN = os.getenv("DISCORD_TOKEN")
 WIN_FILE = "wins.json"
 CHAPTER_FILE = "chapters.json"   # <<-- Add this
+bragging_rights = data["bragging_rights"]
+
+
 
 tournament_mode = {}
 
