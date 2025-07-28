@@ -60,6 +60,7 @@ one_liners = banter["one_liners"]
 revive_banter = banter["revive_banter"]
 winner_burns = banter["winner_burns"]
 clapback_miss = banter["clapback_miss"]
+bragging_rights = data["Bragging_rights"]
 
 
 revived_roles = {}
@@ -201,7 +202,7 @@ async def run_mugoff(channel, guild_id):
         embed.add_field(name="Winner's Prize", value="500 VU Credits 🪙", inline=False)
         embed.add_field(
             name="Bragging Rights",
-            value="Tournament victories will be etched in the Hall of Fame. Win it or be forgotten!",
+            value=random.choice(bragging_rights),
             inline=False
         )
     else:
