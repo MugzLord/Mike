@@ -10,7 +10,6 @@ TOKEN = os.getenv("DISCORD_TOKEN")
 WIN_FILE = "wins.json"
 CHAPTER_FILE = "chapters.json"   # <<-- Add this
 
-
 tournament_mode = {}
 
 if os.path.exists(WIN_FILE):
