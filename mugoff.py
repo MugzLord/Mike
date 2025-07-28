@@ -61,7 +61,7 @@ one_liners = banter["one_liners"]
 revive_banter = banter["revive_banter"]
 winner_burns = banter["winner_burns"]
 clapback_miss = banter["clapback_miss"]
-bragging_rights = banter["Bragging_rights"]
+bragging_rights = banter["bragging_rights"]
 
 
 revived_roles = {}
