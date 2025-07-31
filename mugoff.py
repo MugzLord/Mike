@@ -204,7 +204,7 @@ async def run_mugoff(channel, guild_id):
         )
         embed.add_field(name="Headcount", value=len(sessions[guild_id]["players"]), inline=False)
         embed.add_field(name="Chapter", value=current_chapter, inline=False)
-        embed.add_field(name="Winner's Prize", value="500 VU Credits 🪙", inline=False)
+        embed.add_field(name="Winner's Prize", value="1000 VU Creds 🪙", inline=False)
         embed.add_field(
             name="Bragging Rights",
             value=random.choice(bragging_rights),
@@ -218,7 +218,7 @@ async def run_mugoff(channel, guild_id):
         )
         embed.add_field(name="Number of participants", value=len(sessions[guild_id]["players"]), inline=False)
         embed.add_field(name="Chapter", value=current_chapter, inline=False)
-        embed.add_field(name="Winner's Prize", value=f"{prize} VU Credits 🪙", inline=False)
+        embed.add_field(name="Winner's Prize", value=f"{prize} VU Creds 🪙", inline=False)
 
     await channel.send(embed=embed)
 
@@ -245,12 +245,25 @@ async def run_mugoff(channel, guild_id):
     
     while len(sessions[guild_id]["players"]) > 1:
         clapback_count += 1
-        await asyncio.sleep(delay)
-        delay += 5
+    
+        if len(sessions[guild_id]["players"]) < 5:
+            await asyncio.sleep(2)  # delay only when <5 players
+    
         lines = []
-    
-        roll = random.randint(0, 10)
-    
+
+        # Decide how many clapbacks per round
+        if len(sessions[guild_id]["players"]) >= 9:
+            clapbacks_this_round = random.randint(2, 3)  # 2-3 clapbacks when 9+ players
+        else:
+            clapbacks_this_round = 1  # normal pace
+        
+        for _ in range(clapbacks_this_round):
+            if len(sessions[guild_id]["players"]) <= 1:
+                break  # Stop if game is almost over
+        
+            roll = random.randint(0, 10)
+        
+            
         # --- Clapback Miss ---
         if roll == 0 and len(sessions[guild_id]["players"]) > 0:
             target = random.choice(sessions[guild_id]["players"])
