@@ -216,31 +216,23 @@ async def run_mugoff(channel, guild_id):
             title="💰 Mug-Off Prize Pool 💰",
             color=discord.Color.gold()
         )
-        embed.add_field(name="Number of participants", value=len(sessions[guild_id]["players"]), inline=False)
+        embed.add_field(name="Headcount", value=len(sessions[guild_id]["players"]), inline=False)
         embed.add_field(name="Chapter", value=current_chapter, inline=False)
-        embed.add_field(name="Winner's Prize", value=f"{prize} VU Creds 🪙", inline=False)
+        embed.add_field(name="Winner's Prize", value=f"{prize} Creds 🪙", inline=False)
 
     await channel.send(embed=embed)
 
     delay = 3  # Start with 3 seconds
 
     # Shuffle pools once
+    miss_pool = clapback_miss.copy(); random.shuffle(miss_pool)
     one_liner_pool = one_liners.copy(); random.shuffle(one_liner_pool)
     revive_pool = revive_banter.copy(); random.shuffle(revive_pool)
-
     solo_pool = solo_kills.copy(); random.shuffle(solo_pool)
     onekill_pool = one_kills.copy(); random.shuffle(onekill_pool)
     twokill_pool = two_kills.copy(); random.shuffle(twokill_pool)
     selfkill_pool = self_kills.copy(); random.shuffle(selfkill_pool)
-   
 
-
-
-    solo_pool = solo_kills.copy(); random.shuffle(solo_pool)
-    onekill_pool = one_kills.copy(); random.shuffle(onekill_pool)
-    twokill_pool = two_kills.copy(); random.shuffle(twokill_pool)
-    selfkill_pool = self_kills.copy(); random.shuffle(selfkill_pool)
-    
     clapback_count = 0  # initialize before loop
     
     while len(sessions[guild_id]["players"]) > 1:
@@ -266,6 +258,8 @@ async def run_mugoff(channel, guild_id):
             
         # --- Clapback Miss ---
         if roll == 0 and len(sessions[guild_id]["players"]) > 0:
+            if not miss_pool:
+                miss_pool = clapback_miss.copy(); random.shuffle(miss_pool)
             target = random.choice(sessions[guild_id]["players"])
             name = target[1] if isinstance(target, tuple) else str(target)
             line = random.choice(clapback_miss).replace("[player]", name).replace("[name]", name)
@@ -273,9 +267,11 @@ async def run_mugoff(channel, guild_id):
     
         # --- Self Kill ---
         elif roll == 1 and len(sessions[guild_id]["players"]) >= 2:
+            if not selfkill_pool:
+                    selfkill_pool = self_kills.copy(); random.shuffle(selfkill_pool)
             victim = random.choice(sessions[guild_id]["players"])
             role = sessions[guild_id]["revived_roles"].get(victim[0])
-    
+        
             # Spectral Camouflage check
             if role == "spectral_camouflage" and random.random() < 0.5:
                 await channel.send(f"👻 {victim[1]} ghosted the mug-off with **Spectral Camouflage**!")
@@ -310,6 +306,8 @@ async def run_mugoff(channel, guild_id):
     
         # --- One Kill ---
         elif 5 <= roll <= 6 and len(sessions[guild_id]["players"]) >= 2:
+            if not onekill_pool:
+                    onekill_pool = one_kills.copy(); random.shuffle(onekill_pool)
             killer = random.choice(sessions[guild_id]["players"])
             victim = random.choice([p for p in sessions[guild_id]["players"] if p != killer])
             role = sessions[guild_id]["revived_roles"].get(victim[0])
@@ -396,7 +394,7 @@ async def run_mugoff(channel, guild_id):
     sessions[guild_id]["ranks"].append(champ)
 
     if tournament_mode.get(guild_id, {}).get("active", False):
-        total_prize = 500
+        total_prize = 1000
     else:
         total_prize = 1
 
