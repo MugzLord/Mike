@@ -413,39 +413,45 @@ async def run_mugoff(channel, guild_id):
     # --- Delay before Winner Declaration ---
     await asyncio.sleep(2)  # suspense delay before announcing the winner
 
-    # --- WINNER DECLARATION (unchanged) ---
+       # --- WINNER DECLARATION ---
     champ = sessions[guild_id]["players"][0]
     sessions[guild_id]["ranks"].append(champ)
-
+    
     if tournament_mode.get(guild_id, {}).get("active", False):
         total_prize = 1000
     else:
         total_prize = 1
-
+    
     global_credits = get_global_credits()
     server_credits = get_server_credits(guild_id)
-
     global_credits[str(champ[0])] = global_credits.get(str(champ[0]), 0) + total_prize
     server_credits[str(champ[0])] = server_credits.get(str(champ[0]), 0) + total_prize
     save_credits()
-
+    
     member = discord.utils.get(channel.guild.members, display_name=champ[1])
     champ_mention = member.mention if member else champ[1]
-
+    
     await announce_winner(channel, champ_mention, total_prize, guild_id, champ)
-
-    # NEW: Show full standings
-    standings = []
-    for idx, player in enumerate(reversed(sessions[guild_id]["ranks"]), start=1):
-        standings.append(f"**{idx}. {player[1]}**")
     
-    await channel.send(embed=discord.Embed(
-        title="👑 Crown Holder 👑",
-        description="\n".join(standings),
-        color=discord.Color.gold()
-    ))
+    # --- CROWN HOLDER (Tournament Mode only) ---
+    if tournament_mode.get(guild_id, {}).get("active", False):
+        crown_lines = []
+        for player_id, wins in tourney_wins.items():
+            if wins > 0:  # Skip players with no wins
+                member = channel.guild.get_member(int(player_id))
+                name = member.display_name if member else f"Player {player_id}"
+                crown_lines.append(f"**{name}** - {wins} win{'s' if wins > 1 else ''}")
     
+        if crown_lines:
+            await channel.send(embed=discord.Embed(
+                title="👑 Crown Holder 👑",
+                description="\n".join(crown_lines),
+                color=discord.Color.purple()
+            ))
+    
+    # --- Clear session ---
     sessions.pop(guild_id, None)
+
 
 async def collect_reactions(interaction, join_message, guild_id):
     guild_id = str(guild_id)  # ensure string consistency
@@ -836,6 +842,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
