@@ -257,7 +257,7 @@ async def run_mugoff(channel, guild_id):
             roll = random.randint(0, 10)
             # Small pause between each clapback
             if clapbacks_this_round > 1:
-                await asyncio.sleep(2)
+                await asyncio.sleep(3)
                 
             
         # --- Clapback Miss ---
@@ -816,5 +816,6 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
