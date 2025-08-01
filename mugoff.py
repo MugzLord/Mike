@@ -442,11 +442,6 @@ async def run_mugoff(channel, guild_id):
                 name = member.display_name if member else f"Player {player_id}"
                 crown_lines.append(f"**{name}** - {wins} win{'s' if wins > 1 else ''}")
     
-        if crown_lines:
-            await channel.send(embed=discord.Embed(
-                title="👑 Crown Holder 👑",
-                description="\n".join(crown_lines),
-                color=discord.Color.purple()
             ))
     
     # --- Clear session ---
@@ -605,6 +600,23 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
         description=f"{champ_mention} 🎉\n\n**Reward:** {total_prize} 💸{extra_line}",
         color=discord.Color.green()
     ))
+    # --- Crown Holder (Tournament Mode only) ---
+    if tournament_mode.get(guild_id, {}).get("active", False):
+        tourney_wins = get_tourney_wins(guild_id)
+        crown_lines = []
+    
+        for player_id, wins in tourney_wins.items():
+            if wins > 0:  # Only players with wins
+                member = channel.guild.get_member(int(player_id))
+                name = member.display_name if member else f"Player {player_id}"
+                crown_lines.append(f"**{name}** - {wins} win{'s' if wins > 1 else ''}")
+    
+        if crown_lines:
+            await channel.send(embed=discord.Embed(
+                title="👑 Crown Holder 👑",
+                description="\n".join(crown_lines),
+                color=discord.Color.purple()
+            ))
 
     # Only show Top Rinsers in normal games
     if not tournament_mode.get(guild_id, {}).get("active", False):
@@ -842,6 +854,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
