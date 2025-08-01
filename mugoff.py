@@ -162,7 +162,7 @@ async def mugoff(interaction: discord.Interaction):
         
         # Start message
         await interaction.response.send_message(
-            f"💀 **MUG-OFF IS LIVE! {game_text}** 💀\n"
+            f"💀 **MUG-OFF Test! {game_text}** 💀\n"
             f"{join_prompt}"
         )
 
@@ -204,7 +204,7 @@ async def run_mugoff(channel, guild_id):
         )
         embed.add_field(name="Headcount", value=len(sessions[guild_id]["players"]), inline=False)
         embed.add_field(name="Chapter", value=current_chapter, inline=False)
-        embed.add_field(name="Winner's Prize", value="1000 VU Creds 🪙", inline=False)
+        embed.add_field(name="Winner's Prize", value="1000 thank yous 😂", inline=False)
         embed.add_field(
             name="Bragging Rights",
             value=random.choice(bragging_rights),
@@ -218,7 +218,7 @@ async def run_mugoff(channel, guild_id):
         )
         embed.add_field(name="Headcount", value=len(sessions[guild_id]["players"]), inline=False)
         embed.add_field(name="Chapter", value=current_chapter, inline=False)
-        embed.add_field(name="Winner's Prize", value=f"{prize} Creds 🪙", inline=False)
+        embed.add_field(name="Winner's Prize", value=f"{prize} thank yous 😂", inline=False)
 
     await channel.send(embed=embed)
 
