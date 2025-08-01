@@ -442,8 +442,7 @@ async def run_mugoff(channel, guild_id):
                 name = member.display_name if member else f"Player {player_id}"
                 crown_lines.append(f"**{name}** - {wins} win{'s' if wins > 1 else ''}")
     
-            ))
-    
+        
     # --- Clear session ---
     sessions.pop(guild_id, None)
 
@@ -854,6 +853,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
