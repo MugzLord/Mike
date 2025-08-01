@@ -395,7 +395,7 @@ async def run_mugoff(channel, guild_id):
     # --- WINNER BURN before winner declaration ---
     champ = sessions[guild_id]["players"][0]  # get winner first
     
-    await asyncio.sleep(2)  # suspense delay before burn
+    await asyncio.sleep(3)  # suspense delay before burn
     
     burn_line = random.choice(winner_burns)
     
@@ -410,7 +410,8 @@ async def run_mugoff(channel, guild_id):
         description=burn_line,
         color=discord.Color.orange()
     ))
-
+    # --- Delay before Winner Declaration ---
+    await asyncio.sleep(2)  # suspense delay before announcing the winner
 
     # --- WINNER DECLARATION (unchanged) ---
     champ = sessions[guild_id]["players"][0]
@@ -433,9 +434,18 @@ async def run_mugoff(channel, guild_id):
 
     await announce_winner(channel, champ_mention, total_prize, guild_id, champ)
 
-    # Clear session for this guild
+    # NEW: Show full standings
+    standings = []
+    for idx, player in enumerate(reversed(sessions[guild_id]["ranks"]), start=1):
+        standings.append(f"**{idx}. {player[1]}**")
+    
+    await channel.send(embed=discord.Embed(
+        title="👑 Crown Holder 👑",
+        description="\n".join(standings),
+        color=discord.Color.gold()
+    ))
+    
     sessions.pop(guild_id, None)
-
 
 async def collect_reactions(interaction, join_message, guild_id):
     guild_id = str(guild_id)  # ensure string consistency
@@ -826,6 +836,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
