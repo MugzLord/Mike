@@ -254,7 +254,10 @@ async def run_mugoff(channel, guild_id):
                 break  # Stop if game is almost over
         
             roll = random.randint(0, 10)
-        
+            # Small pause between each clapback
+            if clapbacks_this_round > 1:
+                await asyncio.sleep(2)
+                
             
         # --- Clapback Miss ---
         if roll == 0 and len(sessions[guild_id]["players"]) > 0:
@@ -387,6 +390,15 @@ async def run_mugoff(channel, guild_id):
 
         sessions[guild_id]["round_num"] += 1
         round_num = sessions[guild_id]["round_num"]
+
+    # --- WINNER BURN before winner declaration ---
+    await asyncio.sleep(2)  # suspense delay before burn
+    burn_line = random.choice(winner_burns).replace("[winner]", sessions[guild_id]["players"][0][1])
+    await channel.send(embed=discord.Embed(
+        title="🔥 Final Roast 🔥",
+        description=f"{burn_line}",
+        color=discord.Color.orange()
+    ))
 
 
     # --- WINNER DECLARATION (unchanged) ---
@@ -803,3 +815,4 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
