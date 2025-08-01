@@ -604,7 +604,7 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
         crown_data = get_tourney_wins(guild_id)  # <-- renamed to avoid conflicts
         crown_lines = []
     
-        for player_id, wins in tourney_wins.items():
+        for player_id, wins in crown_data.items():
             if wins > 0:  # Only players with wins
                 member = channel.guild.get_member(int(player_id))
                 name = member.display_name if member else f"Player {player_id}"
@@ -853,6 +853,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
