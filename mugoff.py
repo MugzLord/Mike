@@ -393,11 +393,21 @@ async def run_mugoff(channel, guild_id):
         round_num = sessions[guild_id]["round_num"]
 
     # --- WINNER BURN before winner declaration ---
+    champ = sessions[guild_id]["players"][0]  # get winner first
+    
     await asyncio.sleep(2)  # suspense delay before burn
-    burn_line = random.choice(winner_burns).replace("[winner]", sessions[guild_id]["players"][0][1])
+    
+    burn_line = random.choice(winner_burns)
+    
+    # Replace placeholder safely
+    if "[player]" in burn_line:
+        burn_line = burn_line.replace("[player]", champ[1])
+    else:
+        burn_line = f"{champ[1]} {burn_line}"  # fallback if placeholder missing
+    
     await channel.send(embed=discord.Embed(
-        title="🔥 Final Roast 🔥",
-        description=f"{burn_line}",
+        title="😂 Last Laugh 😂",
+        description=burn_line,
         color=discord.Color.orange()
     ))
 
@@ -816,6 +826,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
