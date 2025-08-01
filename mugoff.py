@@ -63,6 +63,7 @@ clapback_miss = banter["clapback_miss"]
 bragging_rights = banter["bragging_rights"]
 join_prompt = banter["join_prompt"]
 players_locked = banter["players_locked"]
+Winner_burns = banter["winner_burns"]
 
 revived_roles = {}
 
@@ -815,4 +816,5 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
