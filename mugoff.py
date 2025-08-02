@@ -219,7 +219,7 @@ async def run_mugoff(channel, guild_id):
         )
         embed.add_field(name="Headcount", value=len(sessions[guild_id]["players"]), inline=False)
         embed.add_field(name="Chapter", value=current_chapter, inline=False)
-        embed.add_field(name="Winner's Prize", value=f"{prize} thank yous 😂", inline=False)
+        embed.add_field(name="Winner's Prize", value=f"{prize} Thank Yous 🫶😁", inline=False)
 
     await channel.send(embed=embed)
 
@@ -278,7 +278,7 @@ async def run_mugoff(channel, guild_id):
         
             # Spectral Camouflage check
             if role == "spectral_camouflage" and random.random() < 0.5:
-                await channel.send(f"👻 {victim[1]} ghosted the mug-off with **Spectral Camouflage**!")
+                await channel.send(f"🤯 {victim[1]} ghosted the mug-off with **Spectral Camouflage**!")
                 continue
     
             # Delulu Shield immunity check
@@ -293,7 +293,7 @@ async def run_mugoff(channel, guild_id):
             line = random.choice(self_kills).replace("[player]", f"~~{victim[1]}~~")
             sessions[guild_id]["players"].remove(victim)
             sessions[guild_id]["ranks"].insert(0, victim)
-            lines.append(f"☠️ {line}")
+            lines.append(f"🔪 {line}")
     
         # --- Two Kills ---
         elif 2 <= roll <= 4 and len(sessions[guild_id]["players"]) >= 3:
@@ -306,7 +306,7 @@ async def run_mugoff(channel, guild_id):
             for v in victims:
                 sessions[guild_id]["players"].remove(v)
                 sessions[guild_id]["ranks"].insert(0, v)
-            lines.append(f"☠️☠️ {line}")
+            lines.append(f"💀🪦 {line}")
     
         # --- One Kill ---
         elif 5 <= roll <= 6 and len(sessions[guild_id]["players"]) >= 2:
@@ -791,7 +791,7 @@ async def mugwar_off(interaction: discord.Interaction):
             credits = wins * 1000
             results_embed.add_field(
                 name=f"{member.display_name}",
-                value=f"{wins} MugWar win(s) — **{credits} credits**",
+                value=f"{wins} MugWar win(s) — **{credits} Thank Yous 🫶😁 **",
                 inline=False
             )
     await interaction.channel.send(embed=results_embed)
@@ -844,6 +844,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
