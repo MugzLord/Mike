@@ -510,10 +510,22 @@ async def collect_reactions(interaction, join_message, guild_id):
     # Pick a random players_locked line
     locked_line = random.choice(banter["players_locked"])
     
+    # Choose one random player from the joined players
+    random_player = random.choice(sessions[guild_id]["players"])[1]
+    
+    # Replace the placeholder if it exists, fallback if it doesn't
+    if "[player]" in locked_line:
+        locked_line = locked_line.replace("[player]", random_player)
+    else:
+        # Append the player name at the end if no placeholder
+        locked_line = f"{locked_line} {random_player}"
+    
     # Send the locked-in message
     await interaction.channel.send(
         f"{locked_line} {game_text}"
     )
+
+
     
     await asyncio.sleep(5)
 
@@ -844,6 +856,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
