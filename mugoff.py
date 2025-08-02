@@ -508,18 +508,18 @@ async def collect_reactions(interaction, join_message, guild_id):
         return
 
     # Pick a random players_locked line from JSON
-locked_line = random.choice(banter["players_locked"])
-
-# Choose one random player from the joined players
-random_player = random.choice(sessions[guild_id]["players"])[1]
-
-# Replace placeholder if it's in the JSON
-locked_line = locked_line.replace("[player]", f"**{random_player}**")
-
-# Send the locked-in message
-await interaction.channel.send(
-    f"{locked_line} {game_text}"
-)
+    locked_line = random.choice(banter["players_locked"])
+    
+    # Choose one random player from the joined players
+    random_player = random.choice(sessions[guild_id]["players"])[1]
+    
+    # Replace placeholder if it's in the JSON
+    locked_line = locked_line.replace("[player]", f"**{random_player}**")
+    
+    # Send the locked-in message
+    await interaction.channel.send(
+        f"{locked_line} {game_text}"
+    )
 
 
 
@@ -853,6 +853,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
