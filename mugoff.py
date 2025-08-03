@@ -11,6 +11,8 @@ WIN_FILE = "wins.json"
 CHAPTER_FILE = "chapters.json"   # <<-- Add this
 
 tournament_mode = {}
+dark_mode = {}  # server-specific toggles for Dark Edition
+
 
 if os.path.exists(WIN_FILE):
     with open(WIN_FILE, "r") as f:
@@ -196,6 +198,12 @@ async def run_mugoff(channel, guild_id):
     else:
         current_chapter = random.choice(normal_chapters) if normal_chapters else "The VU Vanity"
 
+    # Select banter source (normal or dark edition)
+    if dark_mode.get(guild_id, {}).get("active", False):
+        banter_source = banter_adult  # Dark Edition
+    else:
+        banter_source = banter  # Normal Edition
+    
     # Send Prize Pool Embed
     if tournament_mode.get(guild_id, {}).get("active", False):
         embed = discord.Embed(
@@ -224,14 +232,14 @@ async def run_mugoff(channel, guild_id):
 
     delay = 3  # Start with 3 seconds
 
-    # Shuffle pools once
-    miss_pool = clapback_miss.copy(); random.shuffle(miss_pool)
-    one_liner_pool = one_liners.copy(); random.shuffle(one_liner_pool)
-    revive_pool = revive_banter.copy(); random.shuffle(revive_pool)
-    solo_pool = solo_kills.copy(); random.shuffle(solo_pool)
-    onekill_pool = one_kills.copy(); random.shuffle(onekill_pool)
-    twokill_pool = two_kills.copy(); random.shuffle(twokill_pool)
-    selfkill_pool = self_kills.copy(); random.shuffle(selfkill_pool)
+     # Shuffle pools once based on banter source
+    miss_pool = banter_source["clapback_miss"].copy(); random.shuffle(miss_pool)
+    one_liner_pool = banter_source["one_liners"].copy(); random.shuffle(one_liner_pool)
+    revive_pool = banter_source["revive_banter"].copy(); random.shuffle(revive_pool)
+    solo_pool = banter_source["solo_kills"].copy(); random.shuffle(solo_pool)
+    onekill_pool = banter_source["one_kills"].copy(); random.shuffle(onekill_pool)
+    twokill_pool = banter_source["two_kills"].copy(); random.shuffle(twokill_pool)
+    selfkill_pool = banter_source["self_kills"].copy(); random.shuffle(selfkill_pool)
 
     clapback_count = 0  # initialize before loop
     
@@ -241,12 +249,14 @@ async def run_mugoff(channel, guild_id):
         if len(sessions[guild_id]["players"]) < 5:
             await asyncio.sleep(5)  # delay only when <5 players
     
+        lines = []
+
         # Decide how many clapbacks per round
         if len(sessions[guild_id]["players"]) >= 9:
             clapbacks_this_round = random.randint(2, 3)  # 2-3 clapbacks when 9+ players
         else:
             clapbacks_this_round = 1  # normal pace
-    
+
         # ✅ Add hard elimination limit
         max_eliminations = 3
         eliminations_this_round = 0
@@ -255,188 +265,133 @@ async def run_mugoff(channel, guild_id):
         for _ in range(clapbacks_this_round):
             if len(sessions[guild_id]["players"]) <= 1:
                 break  # Stop if game is almost over
-    
+
             roll = random.randint(0, 10)
-            # Small pause between each clapback
             if clapbacks_this_round > 1:
                 await asyncio.sleep(5)
-                    
+
             # --- Clapback Miss ---
             if roll == 0 and len(sessions[guild_id]["players"]) > 0:
                 if not miss_pool:
-                    miss_pool = clapback_miss.copy(); random.shuffle(miss_pool)
+                    miss_pool = banter_source["clapback_miss"].copy(); random.shuffle(miss_pool)
                 target = random.choice(sessions[guild_id]["players"])
                 name = target[1] if isinstance(target, tuple) else str(target)
-                line = random.choice(clapback_miss).replace("[player]", name).replace("[name]", name)
+                line = random.choice(miss_pool).replace("[player]", name).replace("[name]", name)
                 lines.append(f"🤡 {line}")
-    
+
             # --- Self Kill ---
             elif roll == 1 and len(sessions[guild_id]["players"]) >= 2:
                 if not selfkill_pool:
-                    selfkill_pool = self_kills.copy(); random.shuffle(selfkill_pool)
+                    selfkill_pool = banter_source["self_kills"].copy(); random.shuffle(selfkill_pool)
                 victim = random.choice(sessions[guild_id]["players"])
                 role = sessions[guild_id]["revived_roles"].get(victim[0])
-            
-                # Spectral Camouflage check
+
                 if role == "spectral_camouflage" and random.random() < 0.5:
                     lines.append(f"👻 {victim[1]} ghosted the mug-off with **Spectral Camouflage**!")
                     continue
-    
-                # Delulu Shield immunity check
+
                 if role == "delulu_shield":
                     remaining = sessions[guild_id]["immunity_rounds"].get(victim[0], 0)
                     if remaining > 0:
                         sessions[guild_id]["immunity_rounds"][victim[0]] = remaining - 1
                         lines.append(f"🛡️ {victim[1]} dodged the mug with **Delulu Shield**!")
                         continue
-    
-                # Actual self-kill
-                line = random.choice(self_kills).replace("[player]", f"~~{victim[1]}~~")
+
+                line = random.choice(selfkill_pool).replace("[player]", f"~~{victim[1]}~~")
                 sessions[guild_id]["players"].remove(victim)
                 sessions[guild_id]["ranks"].insert(0, victim)
                 lines.append(f"🔪 {line}")
-    
+
             # --- Two Kills ---
             elif 2 <= roll <= 4 and len(sessions[guild_id]["players"]) >= 3:
                 killer = random.choice(sessions[guild_id]["players"])
                 victims = random.sample([p for p in sessions[guild_id]["players"] if p != killer], 2)
-                line = random.choice(two_kills).replace("[killer]", f"**{killer[1]}**") \
-                                            .replace("[victim1]", f"~~{victims[0][1]}~~") \
-                                            .replace("[victim2]", f"~~{victims[1][1]}~~") \
-                                            .replace("[victim]", f"~~{victims[0][1]}~~")  
+                line = random.choice(twokill_pool).replace("[killer]", f"**{killer[1]}**") \
+                    .replace("[victim1]", f"~~{victims[0][1]}~~") \
+                    .replace("[victim2]", f"~~{victims[1][1]}~~") \
+                    .replace("[victim]", f"~~{victims[0][1]}~~")
                 for v in victims:
                     sessions[guild_id]["players"].remove(v)
                     sessions[guild_id]["ranks"].insert(0, v)
                 lines.append(f"💀🪦 {line}")
-    
+
             # --- One Kill ---
             elif 5 <= roll <= 6 and len(sessions[guild_id]["players"]) >= 2:
                 if not onekill_pool:
-                    onekill_pool = one_kills.copy(); random.shuffle(onekill_pool)
+                    onekill_pool = banter_source["one_kills"].copy(); random.shuffle(onekill_pool)
                 killer = random.choice(sessions[guild_id]["players"])
                 victim = random.choice([p for p in sessions[guild_id]["players"] if p != killer])
                 role = sessions[guild_id]["revived_roles"].get(victim[0])
-    
-                # Delulu Shield check
+
                 if role == "delulu_shield":
                     remaining = sessions[guild_id]["immunity_rounds"].get(victim[0], 0)
                     if remaining > 0:
                         sessions[guild_id]["immunity_rounds"][victim[0]] = remaining - 1
                         lines.append(f"🛡️ {victim[1]} dodged the mug with **Delulu Shield**!")
                         continue
-    
-                # Spectral Camouflage check
+
                 if role == "spectral_camouflage" and random.random() < 0.5:
                     lines.append(f"👻 {victim[1]} ghosted the mug-off with **Spectral Camouflage**!")
                     continue
-    
-                # Actual one kill
-                line = random.choice(one_kills).replace("[killer]", f"**{killer[1]}**") \
-                                            .replace("[victim1]", f"~~{victim[1]}~~") \
-                                            .replace("[victim]", f"~~{victim[1]}~~")
+
+                line = random.choice(onekill_pool).replace("[killer]", f"**{killer[1]}**") \
+                    .replace("[victim1]", f"~~{victim[1]}~~") \
+                    .replace("[victim]", f"~~{victim[1]}~~")
                 sessions[guild_id]["players"].remove(victim)
                 sessions[guild_id]["ranks"].insert(0, victim)
                 lines.append(f"☠️ {line}")
-    
-            # --- Revival: Back from the Dead (2 players) ---
-            elif roll == 7 and len(sessions[guild_id]["ranks"]) >= 2:
-                revived = random.sample(sessions[guild_id]["ranks"], 2)
-                for p in revived:
-                    sessions[guild_id]["ranks"].remove(p)
-                    sessions[guild_id]["players"].append(p)
-    
-                names = ", ".join([f"**{p[1]}**" for p in revived])
-                banter = random.choice(revive_banter)
-                banter_line = banter.replace("[player]", names) if "[player]" in banter else f"{names} {banter}"
-    
-                # Revives remain separate embeds
-                await channel.send(embed=discord.Embed(
-                    title="💧 BACK FROM THE DEAD 💧",
-                    description=f"{banter_line}\n\nThey're back in the game! 🔥",
-                    color=discord.Color.magenta()
-                ))
-    
-            # --- Revival: Rise of the Delulus (1–3 players) ---
-            elif roll == 8 and len(sessions[guild_id]["ranks"]) >= 1:
-                num_to_revive = random.randint(1, min(3, len(sessions[guild_id]["ranks"])))
-                revived = random.sample(sessions[guild_id]["ranks"], num_to_revive)
-                for p in revived:
-                    sessions[guild_id]["ranks"].remove(p)
-                    sessions[guild_id]["players"].append(p)
-    
-                names = ", ".join([f"**{p[1]}**" for p in revived])
-                banter = random.choice(revive_banter)
-                banter_line = banter.replace("[player]", names) if "[player]" in banter else f"{names} {banter}"
-    
-                await channel.send(embed=discord.Embed(
-                    title="💧 RISE OF THE DELULUS 💧",
-                    description=f"{banter_line}\n\nChaos grows stronger! ⚡",
-                    color=discord.Color.red()
-                ))
-    
+
             # --- Solo Kill Fallback ---
             elif len(sessions[guild_id]["players"]) > 1:
                 victim = random.choice(sessions[guild_id]["players"])
-                line = random.choice(solo_kills).replace("[player]", f"~~{victim[1]}~~")
+                line = random.choice(solo_pool).replace("[player]", f"~~{victim[1]}~~")
                 sessions[guild_id]["players"].remove(victim)
                 sessions[guild_id]["ranks"].insert(0, victim)
                 lines.append(f"☠️ {line}")
-    
-        # ✅ Send grouped clapback embed after processing the round
+
+        # Send the Clapback embed
         if lines:
             await channel.send(embed=discord.Embed(
                 title=f"⚔️ Clapback {clapback_count}",
                 description="\n".join(lines),
                 color=discord.Color.dark_purple()
             ))
-    
+
         sessions[guild_id]["round_num"] += 1
         round_num = sessions[guild_id]["round_num"]
 
-
-    # --- WINNER BURN before winner declaration ---
+    # Winner burn and final announcement stay the same
     champ = sessions[guild_id]["players"][0]  # get winner first
-    
-    await asyncio.sleep(5)  # suspense delay before burn
-    
-    burn_line = random.choice(winner_burns)
-    
-    # Replace placeholder safely
-    if "[player]" in burn_line:
-        burn_line = burn_line.replace("[player]", champ[1])
-    else:
-        burn_line = f"{champ[1]} {burn_line}"  # fallback if placeholder missing
-    
+    await asyncio.sleep(5)
+    burn_line = random.choice(winner_burns).replace("[player]", champ[1])
+
     await channel.send(embed=discord.Embed(
         title="😂 Last Laugh 😂",
         description=burn_line,
         color=discord.Color.orange()
     ))
-    # --- Delay before Winner Declaration ---
-    await asyncio.sleep(5)  # suspense delay before announcing the winner
 
-       # --- WINNER DECLARATION ---
+    await asyncio.sleep(5)
+
     champ = sessions[guild_id]["players"][0]
     sessions[guild_id]["ranks"].append(champ)
-    
+
     if tournament_mode.get(guild_id, {}).get("active", False):
         total_prize = 1000
     else:
         total_prize = 1
-    
+
     global_credits = get_global_credits()
     server_credits = get_server_credits(guild_id)
     global_credits[str(champ[0])] = global_credits.get(str(champ[0]), 0) + total_prize
     server_credits[str(champ[0])] = server_credits.get(str(champ[0]), 0) + total_prize
     save_credits()
-    
+
     member = discord.utils.get(channel.guild.members, display_name=champ[1])
     champ_mention = member.mention if member else champ[1]
-    
+
     await announce_winner(channel, champ_mention, total_prize, guild_id, champ)
-   
-          
-    # --- Clear session ---
+
     sessions.pop(guild_id, None)
 
 
@@ -869,6 +824,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
