@@ -40,7 +40,6 @@ else:
     normal_chapters = []
     tournament_chapters = []
 
-
 intents = discord.Intents.default()
 intents.message_content = True
 intents.members = True
@@ -867,6 +866,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
