@@ -248,6 +248,11 @@ async def run_mugoff(channel, guild_id):
             clapbacks_this_round = random.randint(2, 3)  # 2-3 clapbacks when 9+ players
         else:
             clapbacks_this_round = 1  # normal pace
+
+        # ✅ Add hard elimination limit
+        max_eliminations = 3
+        eliminations_this_round = 0
+            
         
         for _ in range(clapbacks_this_round):
             if len(sessions[guild_id]["players"]) <= 1:
@@ -866,6 +871,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
