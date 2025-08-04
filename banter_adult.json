@@ -342,7 +342,7 @@
     "60 seconds left… get in now or stay the weak one outside. Hit ⚔️",
     
   ], 
-  "revival": [
+  "revive_banter": [
     "[player] dragged themselves back in, dripping with rage. 😈",
     "The floor shook and [player] crawled out of the shadows. 🔥",
     "[player] clawed their way up from the mess they made. 🩸",
@@ -426,6 +426,43 @@
     "[victim1] and [victim2] faded under [killer]'s gaze - no words, no second round. 🌑",
     "[killer] devoured [victim1] and [victim2] without even losing breath. 🔥",
     "[victim1] and [victim2] gave in easy - [killer] just watched them unravel. 😏",
-  ]
+  
+  ],
+  "bragging_rights": [
+    "[player] didn’t just win — they made the whole room submit. 🖤",
+    "Every gasp, every fall, belonged to [player]. And they liked it. 🔥",
+    "[player] walked out dripping in sin and satisfaction. 🌑",
+    "[player] took the crown like a collar — tight, earned, deserved. 🩸",
+    "Bodies dropped, but [player] stayed — throbbing with power. 💦",
+    "[player] didn't dominate the game. They seduced it into surrender. 😈",
+    "No survivors, just [player] panting victory into the silence. 🔇",
+    "[player] bent the rules over and broke them slowly. 🔪",
+    "They begged for mercy — [player] gave them a taste instead. 👅",
+    "[player] didn’t win fair, they won deep, raw, and final. 🌫️",
+    "The crown isn’t on [player]'s head — it’s under their heel. 👠",
+    "[player] left behind moans and trauma. One of those on purpose. 🖤",
+    "[player] held eye contact while the rest fell. That's how you finish. 👁️",
+    "The game didn’t end. It climaxed — because [player] said so. 💀",
+    "[player] whispered their win, and the room trembled. 🌬️",
+    "Nobody clapped. They just gasped. [player] calls that obedience. 🫦",
+    "[player] didn’t walk out — they slinked, knowing what they did. 😏",
+    "This wasn’t strategy — [player] just knows how to make pain feel good. 🔥",
+    "[player] made chaos beg for round two. And denied it. 🩸",
+    "It’s not a win. It’s a lasting mark. [player] went in deep. 🔗",
+    "Everyone got wrecked — [player] didn’t even muss their hair. 💅",
+    "[player] walked through fire and made it purr. 🔥",
+    "The crown slipped on easy — like it missed [player]'s touch. 🖤",
+    "[player] didn’t dominate the feed. They left it dripping. 💦",
+    "Silence followed [player]. Not fear. Reverence. And a little lust. 👀",
+    "[player] broke more than egos. And they enjoyed every crack. 🔨",
+    "They whispered ‘mine’ — and the crown obeyed. 🔒",
+    "What [player] did wasn’t a win. It was a ritual. 💋",
+    "[player] stayed standing — with the scent of scorched pride on them. 🩸",
+    "Even the shadows moaned when [player] took over. 🌑"
+]
+
+  
+
+  
    
 }
