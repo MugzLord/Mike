@@ -56,7 +56,7 @@ with open("banter.json") as f:
 solo_kills = banter["solo_kills"]
 two_kills = banter["two_kills"]
 one_kill = banter["one_kill"]
-self_kills = banter["self_kill"]
+self_kill = banter["self_kill"]
 one_liners = banter["one_liners"]
 revive_banter = banter["revive_banter"]
 winner_burns = banter["winner_burns"]
@@ -248,7 +248,7 @@ async def run_mugoff(channel, guild_id):
     solo_pool = banter_source["solo_kills"].copy(); random.shuffle(solo_pool)
     one_kill_pool = banter_source["one_kill"].copy(); random.shuffle(one_kill_pool)
     two_kills_pool = banter_source["two_kills"].copy(); random.shuffle(two_kills_pool)
-    self_kill_pool = banter_source["self_kills"].copy(); random.shuffle(self_kill_pool)
+    self_kill_pool = banter_source["self_kill"].copy(); random.shuffle(self_kill_pool)
 
     clapback_count = 0  # initialize before loop
     
@@ -291,7 +291,7 @@ async def run_mugoff(channel, guild_id):
             # --- Self Kill ---
             elif roll == 1 and len(sessions[guild_id]["players"]) >= 2:
                 if not selfkill_pool:
-                    selfkill_pool = banter_source["self_kills"].copy(); random.shuffle(selfkill_pool)
+                    self_kill_pool = banter_source["self_kill"].copy(); random.shuffle(selfkill_pool)
                 victim = random.choice(sessions[guild_id]["players"])
                 role = sessions[guild_id]["revived_roles"].get(victim[0])
 
@@ -327,7 +327,7 @@ async def run_mugoff(channel, guild_id):
             # --- One Kill ---
             elif 5 <= roll <= 6 and len(sessions[guild_id]["players"]) >= 2:
                 if not onekill_pool:
-                    onekill_pool = banter_source["one_kill"].copy(); random.shuffle(onekill_pool)
+                    one_kill_pool = banter_source["one_kill"].copy(); random.shuffle(one_kill_pool)
                 killer = random.choice(sessions[guild_id]["players"])
                 victim = random.choice([p for p in sessions[guild_id]["players"] if p != killer])
                 role = sessions[guild_id]["revived_roles"].get(victim[0])
@@ -343,7 +343,7 @@ async def run_mugoff(channel, guild_id):
                     lines.append(f"👻 {victim[1]} ghosted the mug-off with **Spectral Camouflage**!")
                     continue
 
-                line = random.choice(onekill_pool).replace("[killer]", f"**{killer[1]}**") \
+                line = random.choice(one_kill_pool).replace("[killer]", f"**{killer[1]}**") \
                     .replace("[victim1]", f"~~{victim[1]}~~") \
                     .replace("[victim]", f"~~{victim[1]}~~")
                 sessions[guild_id]["players"].remove(victim)
@@ -850,6 +850,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
