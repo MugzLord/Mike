@@ -116,11 +116,20 @@ def save_credits():
 @bot.event
 async def on_ready():
     print(f"✅ Logged in as {bot.user}")
+
+    # 🔥 Load banter files here
+    global banter, banter_adult
+    with open("banter.json", "r", encoding="utf-8") as f:
+        banter = json.load(f)
+    with open("banter_adult.json", "r", encoding="utf-8") as f:
+        banter_adult = json.load(f)
+
     try:
-        synced = await bot.tree.sync()  # 🔹 Global sync (remove guild)
+        synced = await bot.tree.sync()
         print(f"✅ Synced {len(synced)} commands globally.")
     except Exception as e:
         print(f"❌ Failed to sync commands: {e}")
+
 
 @bot.tree.command(name="mugoff", description="Start a Mug-Off")
 async def mugoff(interaction: discord.Interaction):
@@ -697,6 +706,37 @@ async def delulumeter(interaction: discord.Interaction):
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
     print(f"DEBUG tournament_mode: {tournament_mode}")
+@bot.tree.command(name="dark", description="Toggle Dark Edition banter on or off")
+async def dark(interaction: discord.Interaction, mode: str):
+    guild_id = str(interaction.guild_id)
+
+    if guild_id not in dark_mode:
+        dark_mode[guild_id] = {"active": False}
+
+    if mode.lower() == "on":
+        dark_mode[guild_id]["active"] = True
+        await interaction.response.send_message("🖤 Dark Edition is now ON. Prepare for chaos.")
+    elif mode.lower() == "off":
+        dark_mode[guild_id]["active"] = False
+        await interaction.response.send_message("🕊️ Dark Edition is now OFF. Back to polite mugging.")
+    else:
+        await interaction.response.send_message("Use `/dark on` or `/dark off` to toggle it.")
+        
+@bot.tree.command(name="dark", description="Toggle Dark Edition banter on or off")
+async def dark(interaction: discord.Interaction, mode: str):
+    guild_id = str(interaction.guild_id)
+
+    if guild_id not in dark_mode:
+        dark_mode[guild_id] = {"active": False}
+
+    if mode.lower() == "on":
+        dark_mode[guild_id]["active"] = True
+        await interaction.response.send_message("🖤 Dark Edition is now ON. Prepare for chaos.")
+    elif mode.lower() == "off":
+        dark_mode[guild_id]["active"] = False
+        await interaction.response.send_message("🕊️ Dark Edition is now OFF. Back to polite mugging.")
+    else:
+        await interaction.response.send_message("Use `/dark on` or `/dark off` to toggle it.")
 
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
 async def mugwar_on(interaction: discord.Interaction):
@@ -824,6 +864,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
