@@ -41,7 +41,6 @@
     "✅ [player] is marked. We can all smell the fear. 🩸",
     "✅ The trap snapped shut, [player] isn't walking out. 🪤"
   ],
-
   "solo_kills": [
     "[killer] stripped [victim] of dignity, layer by layer. 🖤",
     "[victim] was left bare, no pride, no chance, thanks to [killer]. 🔪",
@@ -83,7 +82,6 @@
     "[victim] fell apart, [killer] made sure of it. 🫢",
     "[killer] left [victim] naked in the ruins. 🌑"
   ],
-
   "one_kill" = [
     "[killer] finished [victim] off quicker than they expected. 🔥",
     "[victim] got taken out hard - and they barely made a sound. 🩸",
@@ -126,9 +124,7 @@
     "[killer] ran it smooth - [victim] never stood a chance. 😈",
     "[victim] disappeared mid-scene, [killer] barely touched them. 🌫️",
     "[killer] peeled back [victim]'s pride like it was planned. 🖤"
-]
-
-
+  ],
   "self_kills": [
     "[player] tripped into the void, poetic really. 🌑",
     "[player] couldn't handle the heat and collapsed. 💦",
@@ -170,7 +166,6 @@
     "[player] crumbled and nobody caught them. 🌑",
     "[player] slipped away without a sound. 🔇"
   ],
-
   "winner_burns": [
     "[player] is the last one standing, but it feels... wrong. 🌑",
     "[player] survived, but their soul's still bleeding. 🩸",
@@ -212,7 +207,6 @@
     "[player] stands alone, but the room still feels full. 👁️",
     "[player] survived the Mug-Off, but lost their soul. 🌑"
   ],
-
   "one_liners": [
     "This is just banter, not beef - Lucis made us do it. 🔥😉",
     "No feelings were harmed - Lucis' hotness just unlocked our villain era. 😈",
@@ -255,9 +249,7 @@
     "Don't @ us - Lucis gave us permission to be a menace. 😇😈",
     "If it stings, blame Lucis' influence - not our intention. 🔥🖤",
     "Final warning: it's satire, sass, and Lucis' fault. Proceed unbothered. 😎"
-],
-
-
+  ],
   "clapback_miss": [
     "[player] opened their mouth and… nothing. Weak. 😈",
     "[player] tried to bite, but it was more of a lick. 😏",
@@ -299,8 +291,7 @@
     "[player] went soft when it mattered most. 🩸",
     "[player]'s miss just killed the mood. ❄️",
     "[player] tried to finish strong and barely touched it. 😈"
-], 
-
+  ], 
   "join_prompt": [
     "60 seconds left... step into the dark or stay trembling outside. Hit ⚔️ to join",
     "60 seconds and the gates will slam shut. If you're coming in, hit ⚔️",
@@ -342,8 +333,7 @@
     "60 seconds left. Show us you can handle it. Hit ⚔️",
     "60 seconds – step forward or stay scared. Hit ⚔️",
     "60 seconds left… get in now or stay the weak one outside. Hit ⚔️"
-], 
-
+  ], 
   "revivals": [
     "[player] dragged themselves back in, dripping with rage. 😈",
     "The floor shook and [player] crawled out of the shadows. 🔥",
@@ -385,8 +375,7 @@
     "[player] came back and no one is safe anymore. 👁️",
     "[player] is here again, and it won't end well. 🌑",
     "[player] came back swinging like they were born for it. 🔥"
-],
-
+  ],
   "two_kills" = [
     "[killer] took down [victim1] and [victim2] like a guilty secret that slipped too loud. 🔥",
     "[victim1] and [victim2] got played like a slow jam - and [killer] hit every note. 😈",
@@ -428,7 +417,7 @@
     "[victim1] and [victim2] faded under [killer]'s gaze - no words, no second round. 🌑",
     "[killer] devoured [victim1] and [victim2] without even losing breath. 🔥",
     "[victim1] and [victim2] gave in easy - [killer] just watched them unravel. 😏"
-]
-
-
-}
+  ]
+  
+  
+  }
