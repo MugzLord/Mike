@@ -290,8 +290,8 @@ async def run_mugoff(channel, guild_id):
 
             # --- Self Kill ---
             elif roll == 1 and len(sessions[guild_id]["players"]) >= 2:
-                if not selfkill_pool:
-                    self_kill_pool = banter_source["self_kill"].copy(); random.shuffle(selfkill_pool)
+                if not self_kill_pool:
+                    self_kill_pool = banter_source["self_kill"].copy(); random.shuffle(self_kill_pool)
                 victim = random.choice(sessions[guild_id]["players"])
                 role = sessions[guild_id]["revived_roles"].get(victim[0])
 
@@ -306,7 +306,7 @@ async def run_mugoff(channel, guild_id):
                         lines.append(f"🛡️ {victim[1]} dodged the mug with **Delulu Shield**!")
                         continue
 
-                line = random.choice(selfkill_pool).replace("[player]", f"~~{victim[1]}~~")
+                line = random.choice(self_kill_pool).replace("[player]", f"~~{victim[1]}~~")
                 sessions[guild_id]["players"].remove(victim)
                 sessions[guild_id]["ranks"].insert(0, victim)
                 lines.append(f"🔪 {line}")
@@ -850,6 +850,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
