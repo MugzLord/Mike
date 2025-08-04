@@ -706,21 +706,7 @@ async def delulumeter(interaction: discord.Interaction):
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
     print(f"DEBUG tournament_mode: {tournament_mode}")
-@bot.tree.command(name="dark", description="Toggle Dark Edition banter on or off")
-async def dark(interaction: discord.Interaction, mode: str):
-    guild_id = str(interaction.guild_id)
 
-    if guild_id not in dark_mode:
-        dark_mode[guild_id] = {"active": False}
-
-    if mode.lower() == "on":
-        dark_mode[guild_id]["active"] = True
-        await interaction.response.send_message("🖤 Dark Edition is now ON. Prepare for chaos.")
-    elif mode.lower() == "off":
-        dark_mode[guild_id]["active"] = False
-        await interaction.response.send_message("🕊️ Dark Edition is now OFF. Back to polite mugging.")
-    else:
-        await interaction.response.send_message("Use `/dark on` or `/dark off` to toggle it.")
         
 @bot.tree.command(name="dark", description="Toggle Dark Edition banter on or off")
 async def dark(interaction: discord.Interaction, mode: str):
@@ -864,6 +850,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
