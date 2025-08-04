@@ -54,9 +54,9 @@ with open("banter.json") as f:
     banter = json.load(f)
 
 solo_kills = banter["solo_kills"]
-two_kills = banter["twokills"]
-one_kills = banter["onekill"]
-self_kills = banter["self"]
+two_kills = banter["two_kills"]
+one_kills = banter["one_kill"]
+self_kills = banter["self_kill"]
 one_liners = banter["one_liners"]
 revive_banter = banter["revive_banter"]
 winner_burns = banter["winner_burns"]
@@ -64,7 +64,7 @@ clapback_miss = banter["clapback_miss"]
 bragging_rights = banter["bragging_rights"]
 join_prompt = banter["join_prompt"]
 players_locked = banter["players_locked"]
-Winner_burns = banter["winner_burns"]
+
 
 revived_roles = {}
 
@@ -850,6 +850,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
