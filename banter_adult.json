@@ -84,7 +84,7 @@
     "[killer] left [victim] naked in the ruins. 🌑",
     
   ],
-  "one_kill" = [
+  "one_kill": [
     "[killer] finished [victim] off quicker than they expected. 🔥",
     "[victim] got taken out hard - and they barely made a sound. 🩸",
     "[killer] made [victim] disappear with a grin and zero hesitation. 😈",
@@ -128,7 +128,7 @@
     "[killer] peeled back [victim]'s pride like it was planned. 🖤",
   
   ],
-  "self_kills": [
+  "self_kill": [
     "[player] tripped into the void, poetic really. 🌑",
     "[player] couldn't handle the heat and collapsed. 💦",
     "[player] tore themselves apart before anyone else could. 🖤",
@@ -385,7 +385,7 @@
     "[player] came back swinging like they were born for it. 🔥",
     
   ],
-  "two_kills" = [
+  "two_kills": [
     "[killer] took down [victim1] and [victim2] like a guilty secret that slipped too loud. 🔥",
     "[victim1] and [victim2] got played like a slow jam - and [killer] hit every note. 😈",
     "[killer] handled [victim1] and [victim2] like a memory you pretend didn't happen. 🌑",
