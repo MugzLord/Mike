@@ -55,7 +55,7 @@ with open("banter.json") as f:
 
 solo_kills = banter["solo_kills"]
 two_kills = banter["two_kills"]
-one_kills = banter["one_kill"]
+one_kill = banter["one_kill"]
 self_kills = banter["self_kill"]
 one_liners = banter["one_liners"]
 revive_banter = banter["revive_banter"]
@@ -246,8 +246,8 @@ async def run_mugoff(channel, guild_id):
     one_liner_pool = banter_source["one_liners"].copy(); random.shuffle(one_liner_pool)
     revive_pool = banter_source["revive_banter"].copy(); random.shuffle(revive_pool)
     solo_pool = banter_source["solo_kills"].copy(); random.shuffle(solo_pool)
-    onekill_pool = banter_source["one_kills"].copy(); random.shuffle(onekill_pool)
-    twokill_pool = banter_source["two_kills"].copy(); random.shuffle(twokill_pool)
+    onekill_pool = banter_source["one_kill"].copy(); random.shuffle(onekill_pool)
+    twokill_pool = banter_source["two_kills"].copy(); random.shuffle(twokills_pool)
     selfkill_pool = banter_source["self_kills"].copy(); random.shuffle(selfkill_pool)
 
     clapback_count = 0  # initialize before loop
@@ -327,7 +327,7 @@ async def run_mugoff(channel, guild_id):
             # --- One Kill ---
             elif 5 <= roll <= 6 and len(sessions[guild_id]["players"]) >= 2:
                 if not onekill_pool:
-                    onekill_pool = banter_source["one_kills"].copy(); random.shuffle(onekill_pool)
+                    onekill_pool = banter_source["one_kill"].copy(); random.shuffle(onekill_pool)
                 killer = random.choice(sessions[guild_id]["players"])
                 victim = random.choice([p for p in sessions[guild_id]["players"] if p != killer])
                 role = sessions[guild_id]["revived_roles"].get(victim[0])
@@ -850,6 +850,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
