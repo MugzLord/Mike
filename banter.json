@@ -68,7 +68,7 @@
     "[player] you're literally proof engagement bait doesn't work. 🪦"
     
   ],
-  "twokills": [
+  "two_kills": [
     "[killer] obliterated [victim1] and [victim2] while they begged votes on WOC posts no one even saw. 🪦",
     "[killer] wiped [victim1] and [victim2] clean like two overpriced Top Edit templates. 🖌️",
     "[killer] deleted [victim1] and [victim2] faster than their WOC fame faded. ⏳",
@@ -134,7 +134,7 @@
     "[killer] silenced [victim1] and [victim2], elite duo mugging. 👏"
    
   ],
-  "onekill": [
+  "one_kill": [
     "[killer] hunted [victim] for whispering too loud. Gone now.",
     "[killer] mugged [victim] off the slot like stale room decor.",
     "[killer] snatched [victim] mid brag. No witnesses.",
@@ -197,7 +197,7 @@
     "[killer] whispered [victim] out the party. Final hush."
    
   ],
-  "self": [
+  "self_kill": [
     "[player] commented L4L on their own post. Full Mug-Off, no revival. ☠️",
     "[player] is basically their own Shop Me spammer now. Might as well gift themselves too. 🎁",
     "[player] went C4C? Bro, I'm crying 4 clout at this point. 😭",
@@ -762,6 +762,7 @@
 
 
 }
+
 
 
 
