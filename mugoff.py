@@ -50,8 +50,13 @@ bot = commands.Bot(command_prefix="!", intents=intents)
 sessions = {}
 JOIN_DURATION = 60
 
-with open("banter.json") as f:
+guild_id = ctx.guild.id
+dark_mode = sessions.get(guild_id, {}).get("dark_mode", False)
+banter_file = "banter_adult.json" if dark_mode else "banter.json"
+
+with open(banter_file, "r", encoding="utf-8") as f:
     banter = json.load(f)
+
 
 solo_kills = banter["solo_kills"]
 two_kills = banter["two_kills"]
@@ -708,21 +713,24 @@ async def delulumeter(interaction: discord.Interaction):
     print(f"DEBUG tournament_mode: {tournament_mode}")
 
         
-@bot.tree.command(name="dark", description="Toggle Dark Edition banter on or off")
-async def dark(interaction: discord.Interaction, mode: str):
-    guild_id = str(interaction.guild_id)
+from discord import app_commands
 
-    if guild_id not in dark_mode:
-        dark_mode[guild_id] = {"active": False}
+@bot.command(name="dark_on")
+async def dark_on(ctx):
+    guild_id = ctx.guild.id
+    if guild_id not in sessions:
+        sessions[guild_id] = {}
+    sessions[guild_id]["dark_mode"] = True
+    await ctx.send("🌑 **Dark Edition is now ON.** Mug-Off just got spicy.")
 
-    if mode.lower() == "on":
-        dark_mode[guild_id]["active"] = True
-        await interaction.response.send_message("🖤 Dark Edition is now ON. Prepare for chaos.")
-    elif mode.lower() == "off":
-        dark_mode[guild_id]["active"] = False
-        await interaction.response.send_message("🕊️ Dark Edition is now OFF. Back to polite mugging.")
-    else:
-        await interaction.response.send_message("Use `/dark on` or `/dark off` to toggle it.")
+@bot.command(name="dark_off")
+async def dark_off(ctx):
+    guild_id = ctx.guild.id
+    if guild_id not in sessions:
+        sessions[guild_id] = {}
+    sessions[guild_id]["dark_mode"] = False
+    await ctx.send("☀️ Dark Edition is now OFF. Back to classic Mug-Off.")
+
 
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
 async def mugwar_on(interaction: discord.Interaction):
@@ -850,6 +858,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
