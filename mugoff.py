@@ -53,7 +53,7 @@ JOIN_DURATION = 60
 with open("banter.json") as f:
     banter = json.load(f)
 
-solo_kill = banter["solo_kills"]
+solo_kills = banter["solo_kills"]
 two_kills = banter["two_kills"]
 one_kills = banter["one_kill"]
 self_kill = banter["self_kill"]
@@ -850,6 +850,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
