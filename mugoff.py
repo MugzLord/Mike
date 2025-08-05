@@ -790,7 +790,7 @@ async def mugwar_off(interaction: discord.Interaction):
             credits = wins * 1000
             results_embed.add_field(
                 name=f"{member.display_name}",
-                value=f"{wins} MugWar win(s) — **{credits} VU Creds 🫶😁 **",
+                value=f"{wins} MugWar win(s) — **{credits} VU Creds **",
                 inline=False
             )
     await interaction.channel.send(embed=results_embed)
@@ -856,6 +856,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
