@@ -173,7 +173,7 @@ async def mugoff(interaction: discord.Interaction):
         
         # Start message
         await interaction.response.send_message(
-            f"💀 **MUG-OFF Test! {game_text}** 💀\n"
+            f"💀 **MUG-OFF Time! {game_text}** 💀\n"
             f"{join_prompt}"
         )
 
@@ -245,7 +245,7 @@ async def run_mugoff(channel, guild_id):
     miss_pool = banter_source["clapback_miss"].copy(); random.shuffle(miss_pool)
     one_liner_pool = banter_source["one_liners"].copy(); random.shuffle(one_liner_pool)
     revive_pool = banter_source["revive_banter"].copy(); random.shuffle(revive_pool)
-    solo_pool = banter_source["solo_kill"].copy(); random.shuffle(solo_pool)
+    solo_pool = banter_source["solo_kills"].copy(); random.shuffle(solo_pool)
     one_kill_pool = banter_source["one_kill"].copy(); random.shuffle(one_kill_pool)
     two_kills_pool = banter_source["two_kills"].copy(); random.shuffle(two_kills_pool)
     self_kill_pool = banter_source["self_kill"].copy(); random.shuffle(self_kill_pool)
@@ -833,8 +833,8 @@ async def submit_banter(interaction: discord.Interaction, banter: str):
         with open("submitted_banter.json", "r", encoding="utf-8") as f:
             data = json.load(f)
 
-        # Save to the default "solo_kill" list (you can change category manually later)
-        data["solo_kill"].append(banter)
+        # Save to the default "solo_kills" list (you can change category manually later)
+        data["solo_kills"].append(banter)
 
         # Write back to JSON
         with open("submitted_banter.json", "w", encoding="utf-8") as f:
@@ -850,6 +850,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
