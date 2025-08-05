@@ -555,7 +555,7 @@ async def register_tourney_win(channel, champ, guild_id):
 
 async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
     if tournament_mode.get(guild_id, {}).get("active", False):
-        total_prize = 1000  # fixed prize
+        #total_prize = 1000  # fixed prize
         add_tourney_win(champ[0], guild_id)
 
 
@@ -568,7 +568,7 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
     # Winner Card Embed (unchanged)
     await channel.send(embed=discord.Embed(
         title="💪 __WINNER!__",
-        description=f"{champ_mention} 🎉\n\n**Reward:** {total_prize} 🪙{extra_line}",
+        description=f"{champ_mention} 🎉\n\n**Reward:** {total_prize} 🪙🪙{extra_line}",
         color=discord.Color.green()
     ))
     # --- Crown Holder (Tournament Mode only) ---
@@ -856,6 +856,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
