@@ -50,13 +50,6 @@ bot = commands.Bot(command_prefix="!", intents=intents)
 sessions = {}
 JOIN_DURATION = 60
 
-guild_id = ctx.guild.id
-dark_mode = sessions.get(guild_id, {}).get("dark_mode", False)
-banter_file = "banter_adult.json" if dark_mode else "banter.json"
-
-with open(banter_file, "r", encoding="utf-8") as f:
-    banter = json.load(f)
-
 
 solo_kills = banter["solo_kills"]
 two_kills = banter["two_kills"]
@@ -141,6 +134,17 @@ async def mugoff(interaction: discord.Interaction):
     try:
         guild_id = str(interaction.guild_id)
 
+
+            if guild_id not in sessions:
+                sessions[guild_id] = {}
+        
+            dark_mode = sessions[guild_id].get("dark_mode", False)
+            banter_file = "banter_adult.json" if dark_mode else "banter.json"
+        
+            with open(banter_file, "r", encoding="utf-8") as f:
+                chapter_data = json.load(f)
+
+        
         # ✅ Check if a Mug-Off is already running in this server
         if guild_id in sessions and sessions[guild_id]["running"]:
             # Only block non-tournament mode games
@@ -859,6 +863,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
