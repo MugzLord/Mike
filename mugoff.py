@@ -51,6 +51,20 @@ sessions = {}
 JOIN_DURATION = 60
 
 
+@tree.command(name="dark_on", description="Enable Dark Edition banter.")
+async def dark_on(interaction: discord.Interaction):
+    guild_id = str(interaction.guild_id)
+    dark_mode[guild_id] = True
+    await interaction.response.send_message("✅ Dark Edition enabled. Mug-Off will now use banter_adult.json.", ephemeral=True)
+
+@tree.command(name="dark_off", description="Disable Dark Edition banter.")
+async def dark_off(interaction: discord.Interaction):
+    guild_id = str(interaction.guild_id)
+    dark_mode[guild_id] = False
+    await interaction.response.send_message("☑️ Dark Edition disabled. Back to regular roasting.", ephemeral=True)
+
+
+
 revived_roles = {}
 
 ROLE_CONFIGS = [
@@ -104,7 +118,9 @@ async def on_ready():
 
     # 🔥 Load banter files here
     global banter, banter_adult
-    with open("banter.json", "r", encoding="utf-8") as f:
+    guild_id = str(interaction.guild_id)
+    banter_file = "banter_adult.json" if dark_mode.get(guild_id) else "banter.json"
+    with open(banter_file, "r", encoding="utf-8") as f:
         banter = json.load(f)
     with open("banter_adult.json", "r", encoding="utf-8") as f:
         banter_adult = json.load(f)
@@ -144,6 +160,8 @@ async def mugoff(interaction: discord.Interaction):
         join_prompt = banter["join_prompt"]
         players_locked = banter["players_locked"]
 
+
+        
         
         # ✅ Check if a Mug-Off is already running in this server
         if guild_id in sessions and sessions[guild_id]["running"]:
@@ -734,6 +752,8 @@ async def dark_off(interaction: discord.Interaction):
         sessions[guild_id] = {}
     sessions[guild_id]["dark_mode"] = False
     await interaction.response.send_message("☀️ Dark Edition is now OFF.")
+
+
 
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
 async def mugwar_on(interaction: discord.Interaction):
