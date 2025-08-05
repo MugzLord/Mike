@@ -260,11 +260,16 @@ async def run_mugoff(channel, guild_id):
     
         lines = []
 
-        # Decide how many clapbacks per round
-        if len(sessions[guild_id]["players"]) >= 9:
-            clapbacks_this_round = random.randint(2, 3)  # 2-3 clapbacks when 9+ players
+        if len(sessions[guild_id]["players"]) >= 20:
+            clapbacks_this_round = 3
+            max_eliminations = 7
+        elif len(sessions[guild_id]["players"]) >= 10:
+            clapbacks_this_round = 3
+            max_eliminations = 3
         else:
-            clapbacks_this_round = 1  # normal pace
+            clapbacks_this_round = 2
+            max_eliminations = 2
+
 
         # ✅ Add hard elimination limit
         max_eliminations = 3
@@ -277,7 +282,7 @@ async def run_mugoff(channel, guild_id):
 
             roll = random.randint(0, 10)
             if clapbacks_this_round > 1:
-                await asyncio.sleep(5)
+                await asyncio.sleep(8)
 
             # --- Clapback Miss ---
             if roll == 0 and len(sessions[guild_id]["players"]) > 0:
@@ -361,7 +366,7 @@ async def run_mugoff(channel, guild_id):
         # Send the Clapback embed
         if lines:
             await channel.send(embed=discord.Embed(
-                title=f"⚔️ Clapback {clapback_count}",
+                title=f"🗡️ Clapback {clapback_count}",
                 description="\n".join(lines),
                 color=discord.Color.dark_purple()
             ))
@@ -380,7 +385,7 @@ async def run_mugoff(channel, guild_id):
         color=discord.Color.orange()
     ))
 
-    await asyncio.sleep(5)
+    await asyncio.sleep(8)
 
     champ = sessions[guild_id]["players"][0]
     sessions[guild_id]["ranks"].append(champ)
@@ -491,7 +496,7 @@ async def collect_reactions(interaction, join_message, guild_id):
 
 
     
-    await asyncio.sleep(5)
+    await asyncio.sleep(8)
 
 
     # Save original players and start game
@@ -851,6 +856,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
