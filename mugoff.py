@@ -51,19 +51,6 @@ sessions = {}
 JOIN_DURATION = 60
 
 
-solo_kills = banter["solo_kills"]
-two_kills = banter["two_kills"]
-one_kill = banter["one_kill"]
-self_kill = banter["self_kill"]
-one_liners = banter["one_liners"]
-revive_banter = banter["revive_banter"]
-winner_burns = banter["winner_burns"]
-clapback_miss = banter["clapback_miss"]
-bragging_rights = banter["bragging_rights"]
-join_prompt = banter["join_prompt"]
-players_locked = banter["players_locked"]
-
-
 revived_roles = {}
 
 ROLE_CONFIGS = [
@@ -144,6 +131,21 @@ async def mugoff(interaction: discord.Interaction):
         with open(banter_file, "r", encoding="utf-8") as f:
             chapter_data = json.load(f)
 
+
+        solo_kills = banter["solo_kills"]
+        two_kills = banter["two_kills"]
+        one_kill = banter["one_kill"]
+        self_kill = banter["self_kill"]
+        one_liners = banter["one_liners"]
+        revive_banter = banter["revive_banter"]
+        winner_burns = banter["winner_burns"]
+        clapback_miss = banter["clapback_miss"]
+        bragging_rights = banter["bragging_rights"]
+        join_prompt = banter["join_prompt"]
+        players_locked = banter["players_locked"]
+
+
+        
         
         # ✅ Check if a Mug-Off is already running in this server
         if guild_id in sessions and sessions[guild_id]["running"]:
@@ -863,6 +865,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
