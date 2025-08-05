@@ -50,20 +50,21 @@ bot = commands.Bot(command_prefix="!", intents=intents)
 sessions = {}
 JOIN_DURATION = 60
 
+with open("banter.json") as f:
+    banter = json.load(f)
 
-@tree.command(name="dark_on", description="Enable Dark Edition banter.")
-async def dark_on(interaction: discord.Interaction):
-    guild_id = str(interaction.guild_id)
-    dark_mode[guild_id] = True
-    await interaction.response.send_message("✅ Dark Edition enabled. Mug-Off will now use banter_adult.json.", ephemeral=True)
-
-@tree.command(name="dark_off", description="Disable Dark Edition banter.")
-async def dark_off(interaction: discord.Interaction):
-    guild_id = str(interaction.guild_id)
-    dark_mode[guild_id] = False
-    await interaction.response.send_message("☑️ Dark Edition disabled. Back to regular roasting.", ephemeral=True)
-
-
+solo_kills = banter["solo_kills"]
+two_kills = banter["twokills"]
+one_kills = banter["onekill"]
+self_kills = banter["self"]
+one_liners = banter["one_liners"]
+revive_banter = banter["revive_banter"]
+winner_burns = banter["winner_burns"]
+clapback_miss = banter["clapback_miss"]
+bragging_rights = banter["bragging_rights"]
+join_prompt = banter["join_prompt"]
+players_locked = banter["players_locked"]
+Winner_burns = banter["winner_burns"]
 
 revived_roles = {}
 
@@ -118,9 +119,7 @@ async def on_ready():
 
     # 🔥 Load banter files here
     global banter, banter_adult
-    guild_id = str(interaction.guild_id)
-    banter_file = "banter_adult.json" if dark_mode.get(guild_id) else "banter.json"
-    with open(banter_file, "r", encoding="utf-8") as f:
+    with open("banter.json", "r", encoding="utf-8") as f:
         banter = json.load(f)
     with open("banter_adult.json", "r", encoding="utf-8") as f:
         banter_adult = json.load(f)
@@ -137,32 +136,6 @@ async def mugoff(interaction: discord.Interaction):
     try:
         guild_id = str(interaction.guild_id)
 
-
-        if guild_id not in sessions:
-            sessions[guild_id] = {}
-        
-        dark_mode = sessions[guild_id].get("dark_mode", False)
-        banter_file = "banter_adult.json" if dark_mode else "banter.json"
-        
-        with open(banter_file, "r", encoding="utf-8") as f:
-            chapter_data = json.load(f)
-
-
-        solo_kills = banter["solo_kills"]
-        two_kills = banter["two_kills"]
-        one_kill = banter["one_kill"]
-        self_kill = banter["self_kill"]
-        one_liners = banter["one_liners"]
-        revive_banter = banter["revive_banter"]
-        winner_burns = banter["winner_burns"]
-        clapback_miss = banter["clapback_miss"]
-        bragging_rights = banter["bragging_rights"]
-        join_prompt = banter["join_prompt"]
-        players_locked = banter["players_locked"]
-
-
-        
-        
         # ✅ Check if a Mug-Off is already running in this server
         if guild_id in sessions and sessions[guild_id]["running"]:
             # Only block non-tournament mode games
@@ -273,9 +246,9 @@ async def run_mugoff(channel, guild_id):
     one_liner_pool = banter_source["one_liners"].copy(); random.shuffle(one_liner_pool)
     revive_pool = banter_source["revive_banter"].copy(); random.shuffle(revive_pool)
     solo_pool = banter_source["solo_kills"].copy(); random.shuffle(solo_pool)
-    one_kill_pool = banter_source["one_kill"].copy(); random.shuffle(one_kill_pool)
-    two_kills_pool = banter_source["two_kills"].copy(); random.shuffle(two_kills_pool)
-    self_kill_pool = banter_source["self_kill"].copy(); random.shuffle(self_kill_pool)
+    onekill_pool = banter_source["one_kills"].copy(); random.shuffle(onekill_pool)
+    twokill_pool = banter_source["two_kills"].copy(); random.shuffle(twokill_pool)
+    selfkill_pool = banter_source["self_kills"].copy(); random.shuffle(selfkill_pool)
 
     clapback_count = 0  # initialize before loop
     
@@ -317,8 +290,8 @@ async def run_mugoff(channel, guild_id):
 
             # --- Self Kill ---
             elif roll == 1 and len(sessions[guild_id]["players"]) >= 2:
-                if not self_kill_pool:
-                    self_kill_pool = banter_source["self_kill"].copy(); random.shuffle(self_kill_pool)
+                if not selfkill_pool:
+                    selfkill_pool = banter_source["self_kills"].copy(); random.shuffle(selfkill_pool)
                 victim = random.choice(sessions[guild_id]["players"])
                 role = sessions[guild_id]["revived_roles"].get(victim[0])
 
@@ -333,7 +306,7 @@ async def run_mugoff(channel, guild_id):
                         lines.append(f"🛡️ {victim[1]} dodged the mug with **Delulu Shield**!")
                         continue
 
-                line = random.choice(self_kill_pool).replace("[player]", f"~~{victim[1]}~~")
+                line = random.choice(selfkill_pool).replace("[player]", f"~~{victim[1]}~~")
                 sessions[guild_id]["players"].remove(victim)
                 sessions[guild_id]["ranks"].insert(0, victim)
                 lines.append(f"🔪 {line}")
@@ -342,7 +315,7 @@ async def run_mugoff(channel, guild_id):
             elif 2 <= roll <= 4 and len(sessions[guild_id]["players"]) >= 3:
                 killer = random.choice(sessions[guild_id]["players"])
                 victims = random.sample([p for p in sessions[guild_id]["players"] if p != killer], 2)
-                line = random.choice(two_kills_pool).replace("[killer]", f"**{killer[1]}**") \
+                line = random.choice(twokill_pool).replace("[killer]", f"**{killer[1]}**") \
                     .replace("[victim1]", f"~~{victims[0][1]}~~") \
                     .replace("[victim2]", f"~~{victims[1][1]}~~") \
                     .replace("[victim]", f"~~{victims[0][1]}~~")
@@ -353,8 +326,8 @@ async def run_mugoff(channel, guild_id):
 
             # --- One Kill ---
             elif 5 <= roll <= 6 and len(sessions[guild_id]["players"]) >= 2:
-                if not one_kill_pool:
-                    one_kill_pool = banter_source["one_kill"].copy(); random.shuffle(one_kill_pool)
+                if not onekill_pool:
+                    onekill_pool = banter_source["one_kills"].copy(); random.shuffle(onekill_pool)
                 killer = random.choice(sessions[guild_id]["players"])
                 victim = random.choice([p for p in sessions[guild_id]["players"] if p != killer])
                 role = sessions[guild_id]["revived_roles"].get(victim[0])
@@ -370,7 +343,7 @@ async def run_mugoff(channel, guild_id):
                     lines.append(f"👻 {victim[1]} ghosted the mug-off with **Spectral Camouflage**!")
                     continue
 
-                line = random.choice(one_kill_pool).replace("[killer]", f"**{killer[1]}**") \
+                line = random.choice(onekill_pool).replace("[killer]", f"**{killer[1]}**") \
                     .replace("[victim1]", f"~~{victim[1]}~~") \
                     .replace("[victim]", f"~~{victim[1]}~~")
                 sessions[guild_id]["players"].remove(victim)
@@ -735,25 +708,21 @@ async def delulumeter(interaction: discord.Interaction):
     print(f"DEBUG tournament_mode: {tournament_mode}")
 
         
-from discord import app_commands
+@bot.tree.command(name="dark", description="Toggle Dark Edition banter on or off")
+async def dark(interaction: discord.Interaction, mode: str):
+    guild_id = str(interaction.guild_id)
 
-@bot.tree.command(name="dark_on", description="Enable Dark Edition banter")
-async def dark_on(interaction: discord.Interaction):
-    guild_id = interaction.guild_id
-    if guild_id not in sessions:
-        sessions[guild_id] = {}
-    sessions[guild_id]["dark_mode"] = True
-    await interaction.response.send_message("🌑 Dark Edition is now ON.")
+    if guild_id not in dark_mode:
+        dark_mode[guild_id] = {"active": False}
 
-@bot.tree.command(name="dark_off", description="Disable Dark Edition banter")
-async def dark_off(interaction: discord.Interaction):
-    guild_id = interaction.guild_id
-    if guild_id not in sessions:
-        sessions[guild_id] = {}
-    sessions[guild_id]["dark_mode"] = False
-    await interaction.response.send_message("☀️ Dark Edition is now OFF.")
-
-
+    if mode.lower() == "on":
+        dark_mode[guild_id]["active"] = True
+        await interaction.response.send_message("🖤 Dark Edition is now ON. Prepare for chaos.")
+    elif mode.lower() == "off":
+        dark_mode[guild_id]["active"] = False
+        await interaction.response.send_message("🕊️ Dark Edition is now OFF. Back to polite mugging.")
+    else:
+        await interaction.response.send_message("Use `/dark on` or `/dark off` to toggle it.")
 
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
 async def mugwar_on(interaction: discord.Interaction):
@@ -881,20 +850,6 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
