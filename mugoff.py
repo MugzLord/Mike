@@ -737,7 +737,7 @@ async def mugwar_on(interaction: discord.Interaction):
 
     await interaction.response.send_message(
         #"🎯 Mug-War Tournament is now **ACTIVE**! Let the chaos begin."
-        "Mug-War Test is active! Don’t worry, we’ll remember your L forever. ✅"
+        "Mug-Off Tournament live! Cute won’t cut it — only the cruel win. 👑🔪"
     )
 
 @bot.tree.command(name="mugwar_off", description="End the current MugWar Tournament")
@@ -851,6 +851,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
