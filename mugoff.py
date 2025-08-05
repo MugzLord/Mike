@@ -221,7 +221,7 @@ async def run_mugoff(channel, guild_id):
         )
         embed.add_field(name="Headcount", value=len(sessions[guild_id]["players"]), inline=False)
         embed.add_field(name="Chapter", value=current_chapter, inline=False)
-        embed.add_field(name="Winner's Prize", value="500 VU Creds", inline=False)
+        embed.add_field(name="Winner's Prize", value="VU Creds", inline=False)
         embed.add_field(
             name="Bragging Rights",
             value=random.choice(bragging_rights),
@@ -391,7 +391,7 @@ async def run_mugoff(channel, guild_id):
     sessions[guild_id]["ranks"].append(champ)
 
     if tournament_mode.get(guild_id, {}).get("active", False):
-        total_prize = 500
+        total_prize = 1000
     else:
         total_prize = 1
 
@@ -555,7 +555,7 @@ async def register_tourney_win(channel, champ, guild_id):
 
 async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
     if tournament_mode.get(guild_id, {}).get("active", False):
-        total_prize = 500  # fixed prize
+        total_prize = 1000  # fixed prize
         add_tourney_win(champ[0], guild_id)
 
 
@@ -787,10 +787,10 @@ async def mugwar_off(interaction: discord.Interaction):
     for user_id, wins in sorted(tourney.items(), key=lambda x: x[1], reverse=True):
         member = interaction.guild.get_member(int(user_id))
         if member:
-            credits = wins * 500
+            credits = wins * 1000
             results_embed.add_field(
                 name=f"{member.display_name}",
-                value=f"{wins} MugWar win(s) — **{credits} Thank Yous 🫶😁 **",
+                value=f"{wins} MugWar win(s) — **{credits} VU Creds 🫶😁 **",
                 inline=False
             )
     await interaction.channel.send(embed=results_embed)
@@ -800,7 +800,7 @@ async def mugwar_off(interaction: discord.Interaction):
         title="✅ MugWar is officially over",
         description=(
             "Legends were born… probably by accident, but we move. 😏\n"
-            "🏆 Winners, ping @MikeyMoon on VU to collect your prizes "
+            "🏆 Winners, DM @MikeyMoon on VU to collect your prizes "
             "before they vanish like half your L4L crew after one dry edit."
         ),
         color=discord.Color.dark_green()
@@ -856,6 +856,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
