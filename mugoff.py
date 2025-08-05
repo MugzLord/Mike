@@ -144,8 +144,6 @@ async def mugoff(interaction: discord.Interaction):
         join_prompt = banter["join_prompt"]
         players_locked = banter["players_locked"]
 
-
-        
         
         # ✅ Check if a Mug-Off is already running in this server
         if guild_id in sessions and sessions[guild_id]["running"]:
@@ -737,8 +735,6 @@ async def dark_off(interaction: discord.Interaction):
     sessions[guild_id]["dark_mode"] = False
     await interaction.response.send_message("☀️ Dark Edition is now OFF.")
 
-
-
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
 async def mugwar_on(interaction: discord.Interaction):
     guild_id = str(interaction.guild.id)
@@ -865,6 +861,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
