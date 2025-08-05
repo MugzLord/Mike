@@ -53,10 +53,10 @@ JOIN_DURATION = 60
 with open("banter.json") as f:
     banter = json.load(f)
 
-solo_kills = banter["solo_kills"]
-two_kills = banter["twokills"]
-one_kills = banter["onekill"]
-self_kills = banter["self"]
+solo_kill = banter["solo_kill"]
+two_kills = banter["two_kills"]
+one_kills = banter["one_kill"]
+self_kill = banter["self_kill"]
 one_liners = banter["one_liners"]
 revive_banter = banter["revive_banter"]
 winner_burns = banter["winner_burns"]
@@ -221,7 +221,7 @@ async def run_mugoff(channel, guild_id):
         )
         embed.add_field(name="Headcount", value=len(sessions[guild_id]["players"]), inline=False)
         embed.add_field(name="Chapter", value=current_chapter, inline=False)
-        embed.add_field(name="Winner's Prize", value="1000 thank yous 😂", inline=False)
+        embed.add_field(name="Winner's Prize", value="500 VU Creds", inline=False)
         embed.add_field(
             name="Bragging Rights",
             value=random.choice(bragging_rights),
@@ -235,7 +235,7 @@ async def run_mugoff(channel, guild_id):
         )
         embed.add_field(name="Headcount", value=len(sessions[guild_id]["players"]), inline=False)
         embed.add_field(name="Chapter", value=current_chapter, inline=False)
-        embed.add_field(name="Winner's Prize", value=f"{prize} Thank Yous 🫶😁", inline=False)
+        embed.add_field(name="Winner's Prize", value=f"{prize} VU Creds", inline=False)
 
     await channel.send(embed=embed)
 
@@ -245,10 +245,10 @@ async def run_mugoff(channel, guild_id):
     miss_pool = banter_source["clapback_miss"].copy(); random.shuffle(miss_pool)
     one_liner_pool = banter_source["one_liners"].copy(); random.shuffle(one_liner_pool)
     revive_pool = banter_source["revive_banter"].copy(); random.shuffle(revive_pool)
-    solo_pool = banter_source["solo_kills"].copy(); random.shuffle(solo_pool)
-    onekill_pool = banter_source["one_kills"].copy(); random.shuffle(onekill_pool)
-    twokill_pool = banter_source["two_kills"].copy(); random.shuffle(twokill_pool)
-    selfkill_pool = banter_source["self_kills"].copy(); random.shuffle(selfkill_pool)
+    solo_pool = banter_source["solo_kill"].copy(); random.shuffle(solo_pool)
+    one_kill_pool = banter_source["one_kill"].copy(); random.shuffle(one_kill_pool)
+    two_kills_pool = banter_source["two_kills"].copy(); random.shuffle(two_kills_pool)
+    self_kill_pool = banter_source["self_kill"].copy(); random.shuffle(self_kill_pool)
 
     clapback_count = 0  # initialize before loop
     
@@ -386,7 +386,7 @@ async def run_mugoff(channel, guild_id):
     sessions[guild_id]["ranks"].append(champ)
 
     if tournament_mode.get(guild_id, {}).get("active", False):
-        total_prize = 1000
+        total_prize = 500
     else:
         total_prize = 1
 
@@ -549,7 +549,7 @@ async def register_tourney_win(channel, champ, guild_id):
 
 async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
     if tournament_mode.get(guild_id, {}).get("active", False):
-        total_prize = 1000  # fixed prize
+        total_prize = 500  # fixed prize
         add_tourney_win(champ[0], guild_id)
 
 
@@ -781,7 +781,7 @@ async def mugwar_off(interaction: discord.Interaction):
     for user_id, wins in sorted(tourney.items(), key=lambda x: x[1], reverse=True):
         member = interaction.guild.get_member(int(user_id))
         if member:
-            credits = wins * 1000
+            credits = wins * 500
             results_embed.add_field(
                 name=f"{member.display_name}",
                 value=f"{wins} MugWar win(s) — **{credits} Thank Yous 🫶😁 **",
@@ -850,6 +850,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
