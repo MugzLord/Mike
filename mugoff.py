@@ -135,14 +135,14 @@ async def mugoff(interaction: discord.Interaction):
         guild_id = str(interaction.guild_id)
 
 
-            if guild_id not in sessions:
-                sessions[guild_id] = {}
+        if guild_id not in sessions:
+            sessions[guild_id] = {}
         
-            dark_mode = sessions[guild_id].get("dark_mode", False)
-            banter_file = "banter_adult.json" if dark_mode else "banter.json"
+        dark_mode = sessions[guild_id].get("dark_mode", False)
+        banter_file = "banter_adult.json" if dark_mode else "banter.json"
         
-            with open(banter_file, "r", encoding="utf-8") as f:
-                chapter_data = json.load(f)
+        with open(banter_file, "r", encoding="utf-8") as f:
+            chapter_data = json.load(f)
 
         
         # ✅ Check if a Mug-Off is already running in this server
@@ -863,6 +863,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
