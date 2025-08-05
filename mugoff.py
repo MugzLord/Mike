@@ -320,7 +320,7 @@ async def run_mugoff(channel, guild_id):
             elif 2 <= roll <= 4 and len(sessions[guild_id]["players"]) >= 3:
                 killer = random.choice(sessions[guild_id]["players"])
                 victims = random.sample([p for p in sessions[guild_id]["players"] if p != killer], 2)
-                line = random.choice(twokill_pool).replace("[killer]", f"**{killer[1]}**") \
+                line = random.choice(two_kill_pool).replace("[killer]", f"**{killer[1]}**") \
                     .replace("[victim1]", f"~~{victims[0][1]}~~") \
                     .replace("[victim2]", f"~~{victims[1][1]}~~") \
                     .replace("[victim]", f"~~{victims[0][1]}~~")
@@ -385,7 +385,7 @@ async def run_mugoff(channel, guild_id):
         color=discord.Color.orange()
     ))
 
-    await asyncio.sleep(8)
+    await asyncio.sleep(5)
 
     champ = sessions[guild_id]["players"][0]
     sessions[guild_id]["ranks"].append(champ)
@@ -856,6 +856,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
