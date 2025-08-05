@@ -55,7 +55,7 @@ with open("banter.json") as f:
 
 solo_kills = banter["solo_kills"]
 two_kills = banter["two_kills"]
-one_kills = banter["one_kill"]
+one_kill = banter["one_kill"]
 self_kill = banter["self_kill"]
 one_liners = banter["one_liners"]
 revive_banter = banter["revive_banter"]
@@ -320,7 +320,7 @@ async def run_mugoff(channel, guild_id):
             elif 2 <= roll <= 4 and len(sessions[guild_id]["players"]) >= 3:
                 killer = random.choice(sessions[guild_id]["players"])
                 victims = random.sample([p for p in sessions[guild_id]["players"] if p != killer], 2)
-                line = random.choice(two_kill_pool).replace("[killer]", f"**{killer[1]}**") \
+                line = random.choice(two_kills_pool).replace("[killer]", f"**{killer[1]}**") \
                     .replace("[victim1]", f"~~{victims[0][1]}~~") \
                     .replace("[victim2]", f"~~{victims[1][1]}~~") \
                     .replace("[victim]", f"~~{victims[0][1]}~~")
@@ -856,6 +856,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
