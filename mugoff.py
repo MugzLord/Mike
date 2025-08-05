@@ -715,21 +715,22 @@ async def delulumeter(interaction: discord.Interaction):
         
 from discord import app_commands
 
-@bot.command(name="dark_on")
-async def dark_on(ctx):
-    guild_id = ctx.guild.id
+@bot.tree.command(name="dark_on", description="Enable Dark Edition banter")
+async def dark_on(interaction: discord.Interaction):
+    guild_id = interaction.guild_id
     if guild_id not in sessions:
         sessions[guild_id] = {}
     sessions[guild_id]["dark_mode"] = True
-    await ctx.send("🌑 **Dark Edition is now ON.** Mug-Off just got spicy.")
+    await interaction.response.send_message("🌑 Dark Edition is now ON.")
 
-@bot.command(name="dark_off")
-async def dark_off(ctx):
-    guild_id = ctx.guild.id
+@bot.tree.command(name="dark_off", description="Disable Dark Edition banter")
+async def dark_off(interaction: discord.Interaction):
+    guild_id = interaction.guild_id
     if guild_id not in sessions:
         sessions[guild_id] = {}
     sessions[guild_id]["dark_mode"] = False
-    await ctx.send("☀️ Dark Edition is now OFF. Back to classic Mug-Off.")
+    await interaction.response.send_message("☀️ Dark Edition is now OFF.")
+
 
 
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
@@ -858,6 +859,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
