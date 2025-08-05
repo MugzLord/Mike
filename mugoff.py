@@ -428,6 +428,7 @@ async def collect_reactions(interaction, join_message, guild_id):
 
     while discord.utils.utcnow().timestamp() < end_time:
         remaining = int(end_time - discord.utils.utcnow().timestamp())
+       
         try:
             reaction, user = await bot.wait_for("reaction_add", timeout=2, check=check)
 
@@ -850,6 +851,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
