@@ -155,18 +155,20 @@ async def mugoff(interaction: discord.Interaction):
 
         # ✅ Create session for this server
         sessions[guild_id] = {
-            "players": [],
-            "ranks": [],
-            "running": True,
-            "revived_roles": {},
-            "revived_players": [],
-            "immunity_rounds": {},
-            "revenge_targets": {},
-            "revival_enabled": random.random() < 0.15,
-            "revived_once": False,
-            "original_players": [],
-            "used_revenge": set()
-        }
+        "players": [],
+        "ranks": [],
+        "running": True,
+        "revived_roles": {},
+        "revived_players": [],
+        "immunity_rounds": {},
+        "revenge_targets": {},
+        "revival_enabled": True,
+        "revive_count": 0,
+        "max_revives": random.choices([0, 1, 2], weights=[0.4, 0.4, 0.2])[0],
+        "original_players": [],
+        "used_revenge": set()
+    }
+    
 
         # Pick a random join line first
         join_prompt = random.choice(banter["join_prompt"])
@@ -901,6 +903,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
