@@ -414,11 +414,22 @@ async def run_mugoff(channel, guild_id):
         
             if revival_lines:
                 await channel.send(embed=discord.Embed(
-                    title=f"🧟 REVIVAL #{sessions[guild_id]['revive_count']}",
+                    title=random.choice([
+                        "🧟 Rise from the Dead",
+                        "💀 Back from the Shadow Realm",
+                        "🧬 Mug-Off Mutation",
+                        "🌑 Return of the Rinsed",
+                        "🧃 Too Juicy to Stay Down",
+                        "☠️ Resurrection Rumble",
+                        "🔁 Plot Twist: They're Back",
+                        "🎭 Delulu Reloaded",
+                        "👻 Ghosts Got Game",
+                        "🪦 Woke Up and Chose Violence"
+                    ]),
                     description="\n".join(revival_lines),
                     color=discord.Color.dark_green()
                 ))
-                await asyncio.sleep(8)
+
 
     
     # Winner burn and final announcement stay the same
@@ -903,6 +914,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
