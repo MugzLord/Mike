@@ -800,7 +800,8 @@ async def mugwar_on(interaction: discord.Interaction):
 
     await interaction.response.send_message(
         #"🎯 Mug-War Tournament is now **ACTIVE**! Let the chaos begin."
-        "Mug-Off Tournament live! Cute won’t cut it — only the cruel win. 👑🔪"
+        #"Mug-Off Tournament live! Cute won’t cut it — only the cruel win. 👑🔪"
+        "🧪 Mug-Off Tournament **Test Mode** activated! Let the chaos begin."
     )
 
 @bot.tree.command(name="mugwar_off", description="End the current MugWar Tournament")
@@ -854,27 +855,27 @@ async def mugwar_off(interaction: discord.Interaction):
     await interaction.channel.send(embed=results_embed)
 
     # 3️⃣ Final message
-    await interaction.channel.send(embed=discord.Embed( 
-        title="✅ MugWar is officially over",
-        description=(
-            "Legends were born… probably by accident, but we move. 😏\n"
-            "🏆 Winners, DM @MikeyMoon on VU to collect your prizes "
-            "before they vanish like half your L4L crew after one dry edit."
-        ),
-        color=discord.Color.dark_green()
-    ))
+   # await interaction.channel.send(embed=discord.Embed( 
+     #   title="✅ MugWar is officially over",
+      #  description=(
+       #     "Legends were born… probably by accident, but we move. 😏\n"
+        #    "🏆 Winners, DM @MikeyMoon on VU to collect your prizes "
+        #    "before they vanish like half your L4L crew after one dry edit."
+      #  ),
+      #  color=discord.Color.dark_green()
+ #   ))
 
     #event_link = "https://discord.com/events/1389230859353325669/1400530897937371137/1403467805491200000"  # paste your server event link here
 
-    #await interaction.channel.send(embed=discord.Embed(
-     #   title="✅ MugWar is officially over",
-      #  description=(
-       #     "Test complete! Legends were made - though let’s be honest, it was probably 90% luck and 10% pretending we knew what we were doing. 😏\n\n"
-        #    "🔥 **Thanks for jumping into the test, legends! See you rinsed and ready for the next tournament.**\n"
-         #   f"📅 [Click here to view the next tournament event]({event_link})"
-        #),
-        #color=discord.Color.dark_green()
-  #  ))
+   await interaction.channel.send(embed=discord.Embed(
+        title="✅ MugWar is officially over",
+        description=(
+            "No crowns today, just drama testing. 🧃😏\n\n"
+            "**Appreciate the rinse run, go flex that test win like it's canon. 😉! See you rinsed and ready for the next tournament.**\n"
+            f"📅 [Click here to view the next tournament event]({event_link})"
+        ),
+        color=discord.Color.dark_green()
+    ))
 
 
     # ✅ Only clear wins if this server actually had a tournament
@@ -914,6 +915,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
