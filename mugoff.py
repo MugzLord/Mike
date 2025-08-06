@@ -373,7 +373,52 @@ async def run_mugoff(channel, guild_id):
 
         sessions[guild_id]["round_num"] += 1
         round_num = sessions[guild_id]["round_num"]
+        
+        # ✅ MULTI-REVIVAL LOGIC (based on player count & random max_revives)
+        if (
+            sessions[guild_id]["revive_count"] < sessions[guild_id]["max_revives"] and
+            len(sessions[guild_id]["ranks"]) >= 2
+        ):
+            total_players = len(sessions[guild_id]["original_players"])
+            eliminated_pool = sessions[guild_id]["ranks"][:5]
+        
+            if total_players > 10:
+                revive_count = min(3, len(eliminated_pool))  # Up to 3
+            else:
+                revive_count = min(2, len(eliminated_pool))  # Up to 2
+        
+            revived_list = random.sample(eliminated_pool, k=revive_count)
+            sessions[guild_id]["revive_count"] += 1
+        
+            revival_lines = []
+        
+            for revived in revived_list:
+                if revived not in sessions[guild_id]["players"]:
+                    sessions[guild_id]["players"].append(revived)
+                    sessions[guild_id]["revived_players"].append(revived)
+        
+                    line = random.choice(revive_pool).replace("[player]", f"**{revived[1]}**")
+                    revival_lines.append(f"🧟 {line}")
+        
+                    role = assign_random_role(revived)
+                    sessions[guild_id]["revived_roles"][revived[0]] = role
+        
+                    if role == "delulu_shield":
+                        sessions[guild_id]["immunity_rounds"][revived[0]] = 2
+                    elif role == "petty_avenger":
+                        last_killer = sessions[guild_id].get("last_killer")
+                        if last_killer:
+                            sessions[guild_id]["revenge_targets"][revived[0]] = last_killer
+        
+            if revival_lines:
+                await channel.send(embed=discord.Embed(
+                    title=f"🧟 REVIVAL #{sessions[guild_id]['revive_count']}",
+                    description="\n".join(revival_lines),
+                    color=discord.Color.dark_green()
+                ))
+                await asyncio.sleep(8)
 
+    
     # Winner burn and final announcement stay the same
     champ = sessions[guild_id]["players"][0]  # get winner first
     await asyncio.sleep(5)
@@ -856,6 +901,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
