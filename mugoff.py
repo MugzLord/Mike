@@ -247,6 +247,9 @@ async def run_mugoff(channel, guild_id):
     await channel.send(embed=embed)
 
     delay = 3  # Start with 3 seconds
+    # 💀 Randomise kill emoji for this game
+    kill_emojis = ["🩸", "💀", "🪦", "🔪", "🧨", "👻", "🎯", "🗡️", "💣", "🧤"]
+    kill_emoji = random.choice(kill_emojis)
 
      # Shuffle pools once based on banter source
     miss_pool = banter_source["clapback_miss"].copy(); random.shuffle(miss_pool)
@@ -368,10 +371,16 @@ async def run_mugoff(channel, guild_id):
                 line = random.choice(solo_pool).replace("[player]", f"~~{victim[1]}~~")
                 sessions[guild_id]["players"].remove(victim)
                 sessions[guild_id]["ranks"].insert(0, victim)
-                lines.append(f"☠️ {line}")
+                emoji = random.choice(kill_emojis)
+                players_left = len(sessions[guild_id]["players"])
+                lines.append(f"{emoji} | {line}")
+
 
         # Send the Clapback embed
         if lines:
+            players_left = len(sessions[guild_id]["players"])
+            lines.append(f"\n**Players Left: {players_left}**")
+            
             await channel.send(embed=discord.Embed(
                 title=f"🗡️ Clapback {clapback_count}",
                 description="\n".join(lines),
@@ -382,7 +391,7 @@ async def run_mugoff(channel, guild_id):
         round_num = sessions[guild_id]["round_num"]
         
         # ✅ MULTI-REVIVAL LOGIC (based on player count & random max_revives)
-        if (
+        if round_num > 1 and (
             sessions[guild_id]["revive_count"] < sessions[guild_id]["max_revives"] and
             len(sessions[guild_id]["ranks"]) >= 2
         ):
@@ -876,7 +885,7 @@ async def mugwar_off(interaction: discord.Interaction):
       #  color=discord.Color.dark_green()
  #   ))
 
-    event_link = "https://discord.com/events/1389230859353325669/1400530897937371137/1403467805491200000"  # paste your server event link here
+    event_link = "https://discordapp.com/events/1389230859353325669/1402328966861291531"  # paste your server event link here
     
     # 📣 Send MugWar end message
     await interaction.channel.send(embed=discord.Embed(
@@ -926,6 +935,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
