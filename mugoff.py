@@ -209,7 +209,7 @@ async def run_mugoff(channel, guild_id):
     else:
         current_chapter = random.choice(normal_chapters) if normal_chapters else "The VU Vanity"
 
-    guild_id = str(interaction.guild_id)  # ensure it's a string
+   
     print("DARK MODE DEBUG — guild_id:", guild_id)
     print("DARK MODE DEBUG — current dict:", dark_mode)
 
@@ -926,6 +926,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
