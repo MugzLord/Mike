@@ -865,17 +865,17 @@ async def mugwar_off(interaction: discord.Interaction):
       #  color=discord.Color.dark_green()
  #   ))
 
-    #event_link = "https://discord.com/events/1389230859353325669/1400530897937371137/1403467805491200000"  # paste your server event link here
+    event_link = "https://discord.com/events/1389230859353325669/1400530897937371137/1403467805491200000"  # paste your server event link here
 
-   await interaction.channel.send(embed=discord.Embed(
-        title="✅ MugWar is officially over",
-        description=(
-            "No crowns today, just drama testing. 🧃😏\n\n"
-            "**Appreciate the rinse run, go flex that test win like it's canon. 😉! See you rinsed and ready for the next tournament.**\n"
-            f"📅 [Click here to view the next tournament event]({event_link})"
-        ),
-        color=discord.Color.dark_green()
-    ))
+       await interaction.channel.send(embed=discord.Embed(
+            title="✅ MugWar is officially over",
+            description=(
+                "No crowns today, just drama testing. 🧃😏\n\n"
+                "**Appreciate the rinse run, go flex that test win like it's canon. 😉! See you rinsed and ready for the next tournament.**\n"
+                f"📅 [Click here to view the next tournament event]({event_link})"
+            ),
+            color=discord.Color.dark_green()
+        ))
 
 
     # ✅ Only clear wins if this server actually had a tournament
