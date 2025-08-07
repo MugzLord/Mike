@@ -778,16 +778,18 @@ async def delulumeter(interaction: discord.Interaction):
 
     print(f"DEBUG tournament_mode: {tournament_mode}")
 
-     # Select banter source (normal or dark edition)
-    if dark_mode.get(guild_id, False): #added to trigger dark_on
-   
+    
 @bot.tree.command(name="dark_on", description="Turn on Dark Edition banter")
 async def dark_on(interaction: discord.Interaction):
     guild_id = str(interaction.guild_id)
     dark_mode[guild_id] = True
     print("Dark mode state:", dark_mode)  # optional debug
     await interaction.response.send_message("🌑 Dark Edition is now ON!", ephemeral=True)
-
+# Add the logic here:
+    if dark_mode.get(guild_id, False):
+        banter_source = banter_adult
+    else:
+        banter_source = banter
 
 @bot.tree.command(name="dark_off", description="Turn off Dark Edition banter")
 async def dark_off(interaction: discord.Interaction):
@@ -924,6 +926,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
