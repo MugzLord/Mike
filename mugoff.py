@@ -778,7 +778,9 @@ async def delulumeter(interaction: discord.Interaction):
 
     print(f"DEBUG tournament_mode: {tournament_mode}")
 
-        
+     # Select banter source (normal or dark edition)
+    if dark_mode.get(guild_id, False): #added to trigger dark_on
+   
 @bot.tree.command(name="dark_on", description="Turn on Dark Edition banter")
 async def dark_on(interaction: discord.Interaction):
     guild_id = str(interaction.guild_id)
@@ -922,6 +924,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
