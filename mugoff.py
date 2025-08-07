@@ -866,26 +866,26 @@ async def mugwar_off(interaction: discord.Interaction):
  #   ))
 
     event_link = "https://discord.com/events/1389230859353325669/1400530897937371137/1403467805491200000"  # paste your server event link here
-
-       await interaction.channel.send(embed=discord.Embed(
-            title="✅ MugWar is officially over",
-            description=(
-                "No crowns today, just drama testing. 🧃😏\n\n"
-                "**Appreciate the rinse run, go flex that test win like it's canon. 😉! See you rinsed and ready for the next tournament.**\n"
-                f"📅 [Click here to view the next tournament event]({event_link})"
-            ),
-            color=discord.Color.dark_green()
-        ))
-
-
-    # ✅ Only clear wins if this server actually had a tournament
+    
+    # 📣 Send MugWar end message
+    await interaction.channel.send(embed=discord.Embed(
+        title="✅ MugWar is officially over",
+        description=(
+            "No crowns today, just drama testing. 🧃😏\n\n"
+            "**Appreciate the rinse run, go flex that test win like it's canon. 😉 See you rinsed and ready for the next tournament.**\n"
+            f"📅 [Click here to view the next tournament event]({event_link})"
+        ),
+        color=discord.Color.dark_green()
+    ))
+    
+    # 🧼 Only clear wins if this server actually had a tournament
     if tournament_mode.get(guild_id, {}).get("active", False) is False:
         tourney.clear()
         save_tourney_wins(tourney)
-
-
+    
+    # ✅ Send tournament end confirmation
     await interaction.followup.send("✅ MugWar Tournament ended!", ephemeral=True)
-   
+
 @bot.tree.command(name="submit_banter", description="Submit your own banter line for Mug-Off")
 @app_commands.describe(banter="Enter your Mug-Off banter line")
 async def submit_banter(interaction: discord.Interaction, banter: str):
@@ -915,6 +915,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
