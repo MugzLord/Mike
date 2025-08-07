@@ -209,14 +209,29 @@ async def run_mugoff(channel, guild_id):
     else:
         current_chapter = random.choice(normal_chapters) if normal_chapters else "The VU Vanity"
 
-    print("DARK MODE DEBUG — guild_id:", guild_id)
-    print("DARK MODE DEBUG — current dict:", dark_mode)
-
-    # Select banter source (normal or dark edition)
+    print("==== DARK MODE FINAL DEBUG ====")
+    print("guild_id type:", type(guild_id))
+    print("guild_id value:", guild_id)
+    print("dark_mode dict:", dark_mode)
+    print("All keys in dark_mode:", list(dark_mode.keys()))
+    
+    if guild_id in dark_mode:
+        print("✅ guild_id is in dark_mode")
+    else:
+        print("❌ guild_id is NOT in dark_mode")
+    
     if dark_mode.get(guild_id, False):
+        print("✅ dark_mode is ON for this server")
         banter_source = banter_adult  # Dark Edition
     else:
+        print("❌ dark_mode is OFF or missing")
         banter_source = banter  # Normal Edition
+    
+        # Select banter source (normal or dark edition)
+        if dark_mode.get(guild_id, False):
+            banter_source = banter_adult  # Dark Edition
+        else:
+            banter_source = banter  # Normal Edition
     
     # Send Prize Pool Embed
     if tournament_mode.get(guild_id, {}).get("active", False):
@@ -920,6 +935,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
