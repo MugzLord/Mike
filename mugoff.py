@@ -210,7 +210,7 @@ async def run_mugoff(channel, guild_id):
         current_chapter = random.choice(normal_chapters) if normal_chapters else "The VU Vanity"
 
     # Select banter source (normal or dark edition)
-    if dark_mode.get(guild_id, {}).get("active", False):
+    if dark_mode.get(guild_id, False):
         banter_source = banter_adult  # Dark Edition
     else:
         banter_source = banter  # Normal Edition
@@ -671,6 +671,8 @@ async def helpmate(interaction: discord.Interaction):
         "\n👑 **Tournament Commands**\n"
         "`/mugwar_on` - Start a new MugWar tournament.\n"
         "`/mugwar_off` - End the MugWar and show final results.\n"
+        "`/dark_on` - Dark mode activated.\n"
+        "`/dark_on` - End of Dark mode.\n"
         "\n🧾 **Utility**\n"
         "`/helpmate` - Show this command guide.\n"
     )
@@ -915,6 +917,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
