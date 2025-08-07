@@ -672,7 +672,7 @@ async def helpmate(interaction: discord.Interaction):
         "`/mugwar_on` - Start a new MugWar tournament.\n"
         "`/mugwar_off` - End the MugWar and show final results.\n"
         "`/dark_on` - Dark mode activated.\n"
-        "`/dark_on` - End of Dark mode.\n"
+        "`/dark_off` - End of Dark mode.\n"
         "\n🧾 **Utility**\n"
         "`/helpmate` - Show this command guide.\n"
     )
@@ -774,21 +774,21 @@ async def delulumeter(interaction: discord.Interaction):
     print(f"DEBUG tournament_mode: {tournament_mode}")
 
         
-@bot.tree.command(name="dark", description="Toggle Dark Edition banter on or off")
-async def dark(interaction: discord.Interaction, mode: str):
+@bot.tree.command(name="dark_on", description="Turn on Dark Edition banter")
+async def dark_on(interaction: discord.Interaction):
     guild_id = str(interaction.guild_id)
+    dark_mode[guild_id] = True
+    print("Dark mode state:", dark_mode)  # optional debug
+    await interaction.response.send_message("🌑 Dark Edition is now ON!", ephemeral=True)
 
-    if guild_id not in dark_mode:
-        dark_mode[guild_id] = {"active": False}
 
-    if mode.lower() == "on":
-        dark_mode[guild_id]["active"] = True
-        await interaction.response.send_message("🖤 Dark Edition is now ON. Prepare for chaos.")
-    elif mode.lower() == "off":
-        dark_mode[guild_id]["active"] = False
-        await interaction.response.send_message("🕊️ Dark Edition is now OFF. Back to polite mugging.")
-    else:
-        await interaction.response.send_message("Use `/dark on` or `/dark off` to toggle it.")
+@bot.tree.command(name="dark_off", description="Turn off Dark Edition banter")
+async def dark_off(interaction: discord.Interaction):
+    guild_id = str(interaction.guild_id)
+    dark_mode[guild_id] = False
+    print("Dark mode state:", dark_mode)  # optional debug
+    await interaction.response.send_message("☀️ Back to normal edition!", ephemeral=True)
+
 
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
 async def mugwar_on(interaction: discord.Interaction):
@@ -917,6 +917,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
