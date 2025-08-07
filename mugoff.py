@@ -416,13 +416,13 @@ async def run_mugoff(channel, guild_id):
                     sessions[guild_id]["revived_players"].append(revived)
         
                     line = random.choice(revive_pool).replace("[player]", f"**{revived[1]}**")
-                    revival_lines.append(f"🧟 {line}")
+                    revival_lines.append(f"🧟 {line} *(Role: `{role}`)*")
         
                     role = assign_random_role(revived)
                     sessions[guild_id]["revived_roles"][revived[0]] = role
         
                     if role == "delulu_shield":
-                        sessions[guild_id]["immunity_rounds"][revived[0]] = 2
+                        sessions[guild_id]["immunity_rounds"][revived[0]] = 1
                     elif role == "petty_avenger":
                         last_killer = sessions[guild_id].get("last_killer")
                         if last_killer:
@@ -933,6 +933,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
