@@ -209,17 +209,13 @@ async def run_mugoff(channel, guild_id):
     else:
         current_chapter = random.choice(normal_chapters) if normal_chapters else "The VU Vanity"
 
-   # 💡 DARK MODE DEBUG
-    print("==== DARK MODE FINAL DEBUG ====")
-    print("guild_id type:", type(guild_id))
-    print("guild_id value:", guild_id)
-    print("dark_mode dict:", dark_mode)
-    print("All keys in dark_mode:", list(dark_mode.keys()))
-    
-    if guild_id in dark_mode:
-        print("✅ guild_id is in dark_mode")
-    else:
-        print("❌ guild_id is NOT in dark_mode")
+    print("🔍 Checking DARK MODE")
+    print("• Type of guild_id:", type(guild_id))
+    print("• Value of guild_id:", guild_id)
+    print("• Keys in dark_mode:", list(dark_mode.keys()))
+    print("• dark_mode dict:", dark_mode)
+    print("• Result of dark_mode.get(guild_id):", dark_mode.get(guild_id))
+
     
     # ✅ SINGLE BANISHING BLOCK
     if dark_mode.get(guild_id, False):
@@ -937,6 +933,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
