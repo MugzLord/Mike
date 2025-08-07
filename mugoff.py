@@ -228,6 +228,11 @@ async def run_mugoff(channel, guild_id):
     else:
         print("❌ dark_mode is OFF or missing")
         banter_source = banter  # Normal Edition
+        
+        print("✅ Using dark edition banter!")
+        print("Sample solo kill:", banter_source.get("solo_kill", ["MISSING"])[0])
+        print("Sample one kill:", banter_source.get("one_kill", ["MISSING"])[0])
+        print("Sample revive:", banter_source.get("revive_banter", ["MISSING"])[0])
 
     
     # Send Prize Pool Embed
@@ -932,6 +937,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
