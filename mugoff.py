@@ -239,7 +239,7 @@ async def run_mugoff(channel, guild_id):
         )
         embed.add_field(name="Headcount", value=len(sessions[guild_id]["players"]), inline=False)
         embed.add_field(name="Chapter", value=current_chapter, inline=False)
-        embed.add_field(name="Winner's Prize", value="VU Creds", inline=False)
+        embed.add_field(name="Winner's Prize", value="Thank yous 🫶 ", inline=False)
         embed.add_field(
             name="Bragging Rights",
             value=random.choice(bragging_rights),
@@ -253,7 +253,7 @@ async def run_mugoff(channel, guild_id):
         )
         embed.add_field(name="Headcount", value=len(sessions[guild_id]["players"]), inline=False)
         embed.add_field(name="Chapter", value=current_chapter, inline=False)
-        embed.add_field(name="Winner's Prize", value=f"{prize} VU Creds", inline=False)
+        embed.add_field(name="Winner's Prize", value=f"{prize} Thank yous 🫶", inline=False)
 
     await channel.send(embed=embed)
 
@@ -416,7 +416,9 @@ async def run_mugoff(channel, guild_id):
                     sessions[guild_id]["revived_players"].append(revived)
         
                     line = random.choice(revive_pool).replace("[player]", f"**{revived[1]}**")
-                    revival_lines.append(f"🧟 {line} *(Role: `{role}`)*")
+                    display_role = role if role else "no role"
+                    revival_lines.append(f"🧟 {line} *(Revival Role: `{display_role}`)*")
+
         
                     role = assign_random_role(revived)
                     sessions[guild_id]["revived_roles"][revived[0]] = role
@@ -867,7 +869,7 @@ async def mugwar_off(interaction: discord.Interaction):
             credits = wins * 500
             results_embed.add_field(
                 name=f"{member.display_name}",
-                value=f"{wins} MugWar win(s) — **{credits} VU Creds **",
+                value=f"{wins} MugWar win(s) — **{credits} Thank yous 🫶 **",
                 inline=False
             )
     await interaction.channel.send(embed=results_embed)
@@ -933,6 +935,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
