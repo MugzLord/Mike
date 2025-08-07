@@ -175,7 +175,7 @@ async def mugoff(interaction: discord.Interaction):
         
         # Start message
         await interaction.response.send_message(
-            f"💀 **MUG-OFF Time! {game_text}** 💀\n"
+            f"🎭 **MUG-OFF Time! {game_text}** 🧨\n"
             f"{join_prompt}"
         )
 
@@ -337,7 +337,7 @@ async def run_mugoff(channel, guild_id):
                 for v in victims:
                     sessions[guild_id]["players"].remove(v)
                     sessions[guild_id]["ranks"].insert(0, v)
-                lines.append(f"💀🪦 {line}")
+                lines.append(f"🪦 {line}")
 
             # --- One Kill ---
             elif 5 <= roll <= 6 and len(sessions[guild_id]["players"]) >= 2:
@@ -382,7 +382,7 @@ async def run_mugoff(channel, guild_id):
             lines.append(f"\n**Players Left: {players_left}**")
             
             await channel.send(embed=discord.Embed(
-                title=f"🗡️ Clapback {clapback_count}",
+                title=f"💅 Clapback {clapback_count}",
                 description="\n".join(lines),
                 color=discord.Color.dark_purple()
             ))
@@ -935,6 +935,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
