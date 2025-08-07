@@ -134,7 +134,7 @@ async def on_ready():
 @bot.tree.command(name="mugoff", description="Start a Mug-Off")
 async def mugoff(interaction: discord.Interaction):
     try:
-        guild_id = str(guild_id)
+        guild_id = str(interaction.guild_id)
 
         # ✅ Check if a Mug-Off is already running in this server
         if guild_id in sessions and sessions[guild_id]["running"]:
@@ -926,6 +926,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
