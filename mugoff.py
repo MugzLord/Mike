@@ -274,34 +274,38 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
             )
     
         )    
-        
-        else:
-            prize = 50 * len(sessions[guild_id]["players"])
-            embed = discord.Embed(
-                title="⚔️ Mug-OFF Prize Pool",
-                color=discord.Color.gold()
-            )
-            embed.add_field(
-                name="Headcount",
-                value=len(sessions[guild_id]["players"]),
-                inline=False
-            )
-            embed.add_field(
-                name="Chapter",
-                value=current_chapter,
-                inline=False
-            )
-            embed.add_field(
-                name="Winner's Prize",
-                value=f"{prize} VU Creds",
-                inline=False
-            )
+  # NORMAL EDITION
+    else:
+        prize = 50 * len(sessions[guild_id]["players"])
+        embed = discord.Embed(
+            title="❌ Mug-OFF Prize Pool",
+            description="-",  # 👈 Required to prevent 400 error
+            color=discord.Color.gold()
+        )
+        embed.add_field(
+            name="Headcount",
+            value=len(sessions[guild_id]["players"]),
+            inline=False
+        )
+        embed.add_field(
+            name="Prize",
+            value=f"{prize} VU Creds",
+            inline=False
+        )
+        embed.add_field(
+            name="Bragging Rights",
+            value=random.choice(
+                banter_adult["bragging_rights"] if dark_mode.get(str(guild_id), False) else banter["bragging_rights"]
+            ),
+            inline=False
+        )
     
     await channel.send(embed=discord.Embed(
         description="\n".join(lines),
         color=discord.Color.dark_purple()
     ))
-
+      
+        
 
     delay = 3  # Start with 3 seconds
     # 💀 Randomise kill emoji for this game
@@ -1007,6 +1011,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
