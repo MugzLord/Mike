@@ -535,40 +535,31 @@ async def collect_reactions(interaction, join_message, guild_id):
     while discord.utils.utcnow().timestamp() < end_time:
         remaining = int(end_time - discord.utils.utcnow().timestamp())
     
-        # 🔥 Trigger 30s warning
+        # 30s warning
         if not warned_30 and 15 < remaining <= 30 and len(sessions[guild_id]["players"]) >= 2:
             warned_30 = True
-            title = f"⏰ 30 Seconds Left!{game_text}"
-            jump_url = join_message.jump_url
-            description = f"{random.choice(one_liner_pool)}\n\n🔷 **Slide in here:**\n{jump_url}"
             await interaction.channel.send(embed=discord.Embed(
-                title=title,
-                description=description,
+                title=f"⏰ 30 Seconds Left!{game_text}",
+                description=f"{random.choice(one_liner_pool)}\n\n🔷 **Slide in here:**\n{join_message.jump_url}",
                 color=discord.Color.orange()
             ))
     
-        # 🔥 Trigger 15s warning
+        # 15s warning
         if not warned_15 and remaining <= 15 and len(sessions[guild_id]["players"]) >= 2:
             warned_15 = True
-            title = f"⏰ 15 Seconds Remaining!{game_text}"
-            jump_url = join_message.jump_url
-            description = f"{random.choice(one_liner_pool)}\n\n🔷 **Slide in here:**\n{jump_url}"
             await interaction.channel.send(embed=discord.Embed(
-                title=title,
-                description=description,
+                title=f"⏰ 15 Seconds Remaining!{game_text}",
+                description=f"{random.choice(one_liner_pool)}\n\n🔷 **Slide in here:**\n{join_message.jump_url}",
                 color=discord.Color.red()
             ))
     
         try:
-            reaction, user = await bot.wait_for("reaction_add", timeout=1, check=check)
-    
+            reaction, user = await bot.wait_for("reaction_add", timeout=2, check=check)
             if not any(uid == user.id for uid, _ in sessions[guild_id]["players"]):
                 sessions[guild_id]["players"].append((user.id, user.display_name))
                 print(f"[JOIN] {user.display_name} joined the game on guild {guild_id}")
-    
         except asyncio.TimeoutError:
-            pass  # No reaction this loop, continue to next loop iteration
-
+            pass  # No reaction this loop, continue
 
     # Cancel if not enough players
     if len(sessions[guild_id]["players"]) <= 1:
@@ -954,6 +945,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
