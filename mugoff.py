@@ -13,7 +13,6 @@ CHAPTER_FILE = "chapters.json"   # <<-- Add this
 tournament_mode = {}
 dark_mode = {}  # server-specific toggles for Dark Edition
 
-
 if os.path.exists(WIN_FILE):
     with open(WIN_FILE, "r") as f:
         user_credits = json.load(f)
@@ -1009,6 +1008,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
