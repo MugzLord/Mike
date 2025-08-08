@@ -259,9 +259,10 @@ async def run_mugoff(channel, guild_id):
     left_text = f"{remaining} players left" if random.random() < 0.7 else f"{random_player} left"
     
     # Final line format
-    if line:  # Only add if 'line' has been defined
-        final_line = f"{kill_emojis} {line} | {left_text}"
-        lines.append(final_line)
+    line = line if 'line' in locals() else "..."
+    final_line = f"{kill_emoji} {line} | {left_text}"
+    lines.append(final_line)
+
 
      # Shuffle pools once based on banter source
     miss_pool = banter_source["clapback_miss"].copy(); random.shuffle(miss_pool)
@@ -943,6 +944,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
