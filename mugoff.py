@@ -226,7 +226,23 @@ async def run_mugoff(channel, guild_id):
         banter_source = banter  # Normal Edition
     
     # Send Prize Pool Embed
-    if tournament_mode.get(guild_id, {}).get("active", False):
+    if dark_mode.get(guild_id, False):
+        embed = discord.Embed(
+            title="💀 Prize Pool – Dark Edition",
+            color=discord.Color.dark_magenta()
+        )
+        embed.add_field(
+            name="Headcount",
+            value=len(sessions[guild_id]["players"]),
+            inline=False
+        )
+        embed.add_field(
+            name="Disclaimer",
+            value=random.choice(banter_source["prize_disclaimers"]),
+            inline=False
+        )
+    
+    elif tournament_mode.get(guild_id, {}).get("active", False):
         embed = discord.Embed(
             title=f"💰 Mug-Off Prize Pool 💰 (Game {game_number})",
             color=discord.Color.gold()
@@ -239,16 +255,17 @@ async def run_mugoff(channel, guild_id):
             value=random.choice(bragging_rights),
             inline=False
         )
+    
     else:
         prize = 50 * len(sessions[guild_id]["players"])
         embed = discord.Embed(
-            title="💰 Mug-Off Prize Pool 💰",
+            title="💰 Mug-Off Prize Pool",
             color=discord.Color.gold()
         )
         embed.add_field(name="Headcount", value=len(sessions[guild_id]["players"]), inline=False)
         embed.add_field(name="Chapter", value=current_chapter, inline=False)
         embed.add_field(name="Winner's Prize", value=f"{prize} VU Creds", inline=False)
-
+    
     await channel.send(embed=embed)
 
     delay = 3  # Start with 3 seconds
@@ -546,7 +563,7 @@ async def collect_reactions(interaction, join_message, guild_id):
             warned_30 = True
             title = f"⏱ 30 Seconds Left!{game_text}"
             jump_url = join_message.jump_url
-            description = f"{countdown_teasers[0]}\n\n⬇️ **Slide in here:**\n{jump_url}"
+            description = f"{random.choice(one_liner_pool)}\n\n🔷 **Slide in here:**\n{jump_url}"
             await interaction.channel.send(embed=discord.Embed(
                 title=title,
                 description=description,
@@ -558,7 +575,7 @@ async def collect_reactions(interaction, join_message, guild_id):
             warned_15 = True
             title = f"⏱ 15 Seconds Remaining!{game_text}"
             jump_url = join_message.jump_url
-            description = f"{countdown_teasers[1]}\n\n⬇️ **Slide in here:**\n{jump_url}"
+            description = f"{random.choice(one_liner_pool)}\n\n🔷 **Slide in here:**\n{jump_url}"
             await interaction.channel.send(embed=discord.Embed(
                 title=title,
                 description=description,
@@ -949,6 +966,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
