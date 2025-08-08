@@ -270,7 +270,7 @@ async def run_mugoff(channel, guild_id):
     one_kill_pool = banter_source["one_kill"].copy(); random.shuffle(one_kill_pool)
     two_kills_pool = banter_source["two_kills"].copy(); random.shuffle(two_kills_pool)
     self_kill_pool = banter_source["self_kill"].copy(); random.shuffle(self_kill_pool)
-    kill_emojis_pool = banter_source["kill_emojis"].copy(); random.shuffle(kill_emojis_pool)
+    players_left_pool = banter_source["players_left"].copy(); random.shuffle(players_left_pool)
    
 
     clapback_count = 0  # initialize before loop
@@ -942,6 +942,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
