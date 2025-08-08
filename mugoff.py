@@ -219,81 +219,89 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
     else:
         banter_source = banter  # Normal Edition
     
-    # Send Prize Pool Embed
-    # Select Prize Pool Embed
+    # DARK EDITION
     if dark_mode.get(str(guild_id), False):
         embed = discord.Embed(
             title="💀 Prize Pool – Dark Edition",
+            description="—",  # ← Set description here directly
             color=discord.Color.dark_magenta()
         )
-        embed.description = "—"  # a visible dash
-
         embed.add_field(
             name="Headcount",
             value=len(sessions[guild_id]["players"]),
             inline=False
         )
-        
         embed.add_field(
             name="Disclaimer",
             value=random.choice(banter_source["prize_disclaimers"]),
             inline=False
         )
     
+    # TOURNAMENT MODE
     elif tournament_mode.get(guild_id, {}).get("active", False):
         embed = discord.Embed(
-            title=f"⚔️ Mug-OFF Prize Pool 💰 (Game {game_number})",
+            title=f"❌ Mug-OFF Prize Pool 💰 (Game {game_number})",
+            description="—",  # ← Set description here directly
             color=discord.Color.gold()
         )
-        embed.description = "—"  # a visible dash
-
         embed.add_field(
             name="Headcount",
             value=len(sessions[guild_id]["players"]),
             inline=False
         )
-        
         embed.add_field(
             name="Chapter",
             value=current_chapter,
             inline=False
         )
-        
         embed.add_field(
             name="Winner's Prize",
             value="VU Creds",
             inline=False
         )
-        
-        embed.add_field(
-            name="Bragging Rights",
-            value=random.choice(
-                banter_adult["bragging_rights"] if dark_mode.get(str(guild_id), False) else banter["bragging_rights"]
-            )
-
-        )
     
-    else:
-        prize = 50 * len(sessions[guild_id]["players"])
-        embed = discord.Embed(
-            title="⚔️ Mug-OFF Prize Pool",
-            color=discord.Color.gold()
-        )
-        embed.add_field(
-            name="Headcount",
-            value=len(sessions[guild_id]["players"]),
-            inline=False
-        )
-        embed.add_field(
-            name="Chapter",
-            value=current_chapter,
-            inline=False
-        )
-        embed.add_field(
-            name="Winner's Prize",
-            value=f"{prize} VU Creds",
-            inline=False
-        )
+            
+            embed.add_field(
+                name="Chapter",
+                value=current_chapter,
+                inline=False
+            )
+            
+            embed.add_field(
+                name="Winner's Prize",
+                value="VU Creds",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="Bragging Rights",
+                value=random.choice(
+                    banter_adult["bragging_rights"] if dark_mode.get(str(guild_id), False) else banter["bragging_rights"]
+                )
+    
+            )
+        
+        else:
+            prize = 50 * len(sessions[guild_id]["players"])
+            embed = discord.Embed(
+                title="⚔️ Mug-OFF Prize Pool",
+                color=discord.Color.gold()
+            )
+            embed.add_field(
+                name="Headcount",
+                value=len(sessions[guild_id]["players"]),
+                inline=False
+            )
+            embed.add_field(
+                name="Chapter",
+                value=current_chapter,
+                inline=False
+            )
+            embed.add_field(
+                name="Winner's Prize",
+                value=f"{prize} VU Creds",
+                inline=False
+            )
     
     await channel.send(embed=discord.Embed(
         description="\n".join(lines),
@@ -1005,6 +1013,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
