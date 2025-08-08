@@ -140,7 +140,8 @@ async def mugoff(interaction: discord.Interaction):
         if tournament_mode.get(guild_id, {}).get("active", False) or dark_mode.get(str(guild_id), False):
             if "game_numbers" not in tournament_mode.get(guild_id, {}):
                 tournament_mode[guild_id] = tournament_mode.get(guild_id, {})
-                tournament_mode[guild_id]["game_numbers"] = 1
+                tournament_mode[guild_id]["game_numbers"] = 0  # Start from 0
+            tournament_mode[guild_id]["game_numbers"] += 1     # Always increment first
             game_number = tournament_mode[guild_id]["game_numbers"]
             game_text = f" (Game {game_number})"
         else:
@@ -575,7 +576,6 @@ async def collect_reactions(interaction, join_message, guild_id):
     banter_source = banter_adult if dark_mode.get(str(guild_id), False) else banter
     countdown_teasers = random.sample(banter_source["one_liners"], 2)
 
-
     def check(reaction, user):
         print(f"[DEBUG] Reaction from {user.display_name}: emoji={reaction.emoji}, message_id={reaction.message.id}, expected={join_message.id}")
         return (
@@ -641,8 +641,13 @@ async def collect_reactions(interaction, join_message, guild_id):
     sessions[guild_id]["original_players"] = sessions[guild_id]["players"].copy()
 
     try:
-        print(f"[DEBUG] Starting Mug-Off with players: {sessions[guild_id]['players']}")
-        await run_mugoff(interaction.channel, guild_id)
+    print(f"[DEBUG] Starting Mug-Off with players: {sessions[guild_id]['players']}")
+
+    game_number = tournament_mode.get(guild_id, {}).get("game_numbers", 0)
+    game_text = f"(Game {game_number})"
+
+    await run_mugoff(interaction.channel, guild_id, game_text, game_number)
+
     except Exception as e:
         await interaction.channel.send(f"❌ Mug-OFF crashed: `{e}`")
         print(f"[Mug-OFF Error] {e}")
@@ -992,6 +997,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
