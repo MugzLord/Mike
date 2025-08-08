@@ -222,10 +222,11 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
     # DARK EDITION
     if dark_mode.get(str(guild_id), False):
         embed = discord.Embed(
-            title="💀 Prize Pool – Dark Edition",
-            description="—",  # ← Set description here directly
-            color=discord.Color.dark_magenta()
-        )
+        title="💀 Prize Pool – Dark Edition",
+        description="-",  # 👈 this must be inside the Embed constructor
+        color=discord.Color.dark_magenta()
+    )
+
         embed.add_field(
             name="Headcount",
             value=len(sessions[guild_id]["players"]),
@@ -240,10 +241,11 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
     # TOURNAMENT MODE
     elif tournament_mode.get(guild_id, {}).get("active", False):
         embed = discord.Embed(
-            title=f"❌ Mug-OFF Prize Pool 💰 (Game {game_number})",
-            description="—",  # ← Set description here directly
-            color=discord.Color.gold()
-        )
+        title=f"❌ Mug-OFF Prize Pool 💰 (Game {game_number})",
+        description="-",
+        color=discord.Color.gold()
+    )
+
         embed.add_field(
             name="Headcount",
             value=len(sessions[guild_id]["players"]),
@@ -259,14 +261,7 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
             value="VU Creds",
             inline=False
         )
-    
-                  
-        embed.add_field(
-            name="Winner's Prize",
-            value="VU Creds",
-            inline=False
-        )
-            
+                 
         embed.add_field(
             name="Bragging Rights",
             value=random.choice(
@@ -1011,6 +1006,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
