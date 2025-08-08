@@ -202,10 +202,6 @@ async def mugoff(interaction: discord.Interaction):
             await interaction.response.send_message("❌ Mug-Off crashed. Check logs.", ephemeral=True)
 
 async def run_mugoff(channel, guild_id):
-    if len(sessions[guild_id]['players']) <= 1:
-        await channel.send('❌ Not enough players joined. Mug-Off cancelled.')
-        sessions[guild_id]['running'] = False
-        return
     guild_id = str(guild_id)  # Ensure it's a string
 
     # Tournament game number (for "Game X")
@@ -377,8 +373,7 @@ async def run_mugoff(channel, guild_id):
         if lines:
             await channel.send(embed=discord.Embed(
                 title=f"⚔️ Clapback {clapback_count}",
-                description="
-".join(lines) or "\u200b",
+                description="n".join(lines) or "\u200b",
                 color=discord.Color.dark_purple()
             ))
 
@@ -595,8 +590,7 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
         if crown_lines:
             await channel.send(embed=discord.Embed(
                 title="👑 Crown Holder 👑",
-                description="
-".join(crown_lines) or "\u200b",
+                description="n".join(crown_lines) or "\u200b",
                 color=discord.Color.purple()
             ))
 
@@ -873,38 +867,19 @@ except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
 
 
+# TOURNAMENT REWARD START
+# if is_tourney:
+#     await channel.send(embed=discord.Embed(title='🏆 Tournament Reward', description=f'{champ[1]} wins 1000 credits!', color=discord.Color.gold()))
+#     ... add top 3 champs and all winners embed here
+# TOURNAMENT REWARD END
 
 
+# DARK MODE WINNER BURN
+# if is_dark:
+#     burn_line = random.choice(banter_source.get('winner_burns', ['They won.'])).replace('[player]', champ[1])
+# else:
+#     burn_line = random.choice(banter.get('winner_burns', ['[player] takes the crown.'])).replace('[player]', champ[1])
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+# PLAYERS LEFT LINE
+# line += '\n' + random.choice(banter_source.get('players_left', [])).replace('[x]', eliminated_name)
