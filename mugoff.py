@@ -176,8 +176,10 @@ async def mugoff(interaction: discord.Interaction):
     }
     
 
-        # Pick a random join line first
-        join_prompt = random.choice(banter["join_prompt"])
+        join_prompt = random.choice(
+        banter_adult["join_prompt"] if dark_mode.get(str(guild_id), False) else banter["join_prompt"]
+    )
+
         
         # Start message
         await interaction.response.send_message(
@@ -946,6 +948,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
