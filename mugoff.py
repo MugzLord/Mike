@@ -141,12 +141,11 @@ async def mugoff(interaction: discord.Interaction):
             if "game_numbers" not in tournament_mode.get(guild_id, {}):
                 tournament_mode[guild_id] = tournament_mode.get(guild_id, {})
                 tournament_mode[guild_id]["game_numbers"] = 1
-            else:
-                tournament_mode[guild_id]["game_numbers"] += 1
             game_number = tournament_mode[guild_id]["game_numbers"]
             game_text = f" (Game {game_number})"
         else:
             game_text = ""
+
 
         # ✅ Create session for this server
         sessions[guild_id] = {
@@ -201,19 +200,6 @@ async def run_mugoff(channel, guild_id):
     guild_id = str(guild_id)  # Ensure it's a string
     clapback_count = 0  # ✅ Prevents unbound error
     lines = []  # ✅ Prevent 'lines' reference error
-
-    # Tournament game number (for "Game X")
-    if tournament_mode.get(guild_id, {}).get("active", False) or dark_mode.get(str(guild_id), False):
-        if "game_numbers" not in tournament_mode.get(guild_id, {}):
-            tournament_mode[guild_id] = tournament_mode.get(guild_id, {})
-            tournament_mode[guild_id]["game_numbers"] = 1
-        else:
-            tournament_mode[guild_id]["game_numbers"] += 1
-    
-        game_number = tournament_mode[guild_id]["game_numbers"]
-        game_text = f"(Game {game_number})"
-    else:
-        game_text = ""
 
     # Round number (for Clapback 1, Clapback 2, etc.)
     if "round_num" not in sessions[guild_id]:
@@ -1013,6 +999,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
