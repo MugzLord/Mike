@@ -274,8 +274,10 @@ async def run_mugoff(channel, guild_id):
         )
         embed.add_field(
             name="Bragging Rights",
-            value=random.choice(bragging_rights),
-            inline=False
+            value=random.choice(
+                banter_adult["bragging_rights"] if dark_mode.get(str(guild_id), False) else banter["bragging_rights"]
+            )
+
         )
     
     else:
@@ -728,7 +730,7 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
         color=discord.Color.green()
     ))
     # --- Crown Holder (Tournament Mode only) ---
-    if tournament_mode.get(guild_id, {}).get("active", False):
+    if tournament_mode.get(guild_id, {}).get("active", False) or dark_mode.get(str(guild_id), False):
         crown_data = get_tourney_wins(guild_id)  # <-- renamed to avoid conflicts
         crown_lines = []
     
@@ -1011,6 +1013,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
