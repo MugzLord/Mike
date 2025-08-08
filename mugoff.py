@@ -181,7 +181,12 @@ async def mugoff(interaction: discord.Interaction):
         await join_message.add_reaction("⚔️")
 
         # Call collector
+        # Call collector
         await collect_reactions(interaction, join_message, guild_id)
+        
+        # ✅ START THE GAME AFTER JOIN TIME
+        await asyncio.sleep(60)
+        await run_mugoff(interaction.channel, guild_id)
 
     except Exception as e:
         print(f"[ERROR] mugoff crashed: {e}")
@@ -946,6 +951,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
