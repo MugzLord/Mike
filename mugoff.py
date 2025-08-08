@@ -198,7 +198,17 @@ async def run_mugoff(channel, guild_id):
     guild_id = str(guild_id)  # Ensure it's a string
 
     # Tournament game number (for "Game X")
-    game_number = tournament_mode.get(guild_id, {}).get("game_numbers", 1)
+    if tournament_mode.get(guild_id, {}).get("active", False) or dark_mode.get(str(guild_id), False):
+        if "game_numbers" not in tournament_mode.get(guild_id, {}):
+            tournament_mode[guild_id] = tournament_mode.get(guild_id, {})
+            tournament_mode[guild_id]["game_numbers"] = 1
+        else:
+            tournament_mode[guild_id]["game_numbers"] += 1
+    
+        game_number = tournament_mode[guild_id]["game_numbers"]
+        game_text = f"(Game {game_number})"
+    else:
+        game_text = ""
 
     # Round number (for Clapback 1, Clapback 2, etc.)
     if "round_num" not in sessions[guild_id]:
@@ -220,6 +230,7 @@ async def run_mugoff(channel, guild_id):
         banter_source = banter  # Normal Edition
     
     # Send Prize Pool Embed
+    # Select Prize Pool Embed
     if dark_mode.get(str(guild_id), False):
         embed = discord.Embed(
             title="💀 Prize Pool – Dark Edition",
@@ -238,12 +249,24 @@ async def run_mugoff(channel, guild_id):
     
     elif tournament_mode.get(guild_id, {}).get("active", False):
         embed = discord.Embed(
-            title=f"💰 Mug-Off Prize Pool 💰 (Game {game_number})",
+            title=f"⚔️ Mug-OFF Prize Pool 💰 (Game {game_number})",
             color=discord.Color.gold()
         )
-        embed.add_field(name="Headcount", value=len(sessions[guild_id]["players"]), inline=False)
-        embed.add_field(name="Chapter", value=current_chapter, inline=False)
-        embed.add_field(name="Winner's Prize", value="VU Creds", inline=False)
+        embed.add_field(
+            name="Headcount",
+            value=len(sessions[guild_id]["players"]),
+            inline=False
+        )
+        embed.add_field(
+            name="Chapter",
+            value=current_chapter,
+            inline=False
+        )
+        embed.add_field(
+            name="Winner's Prize",
+            value="VU Creds",
+            inline=False
+        )
         embed.add_field(
             name="Bragging Rights",
             value=random.choice(bragging_rights),
@@ -253,14 +276,31 @@ async def run_mugoff(channel, guild_id):
     else:
         prize = 50 * len(sessions[guild_id]["players"])
         embed = discord.Embed(
-            title="💰 Mug-Off Prize Pool",
+            title="⚔️ Mug-OFF Prize Pool",
             color=discord.Color.gold()
         )
-        embed.add_field(name="Headcount", value=len(sessions[guild_id]["players"]), inline=False)
-        embed.add_field(name="Chapter", value=current_chapter, inline=False)
-        embed.add_field(name="Winner's Prize", value=f"{prize} VU Creds", inline=False)
+        embed.add_field(
+            name="Headcount",
+            value=len(sessions[guild_id]["players"]),
+            inline=False
+        )
+        embed.add_field(
+            name="Chapter",
+            value=current_chapter,
+            inline=False
+        )
+        embed.add_field(
+            name="Winner's Prize",
+            value=f"{prize} VU Creds",
+            inline=False
+        )
     
-    await channel.send(embed=embed)
+    await channel.send(embed=discord.Embed(
+        title=f"💥 Clapback {clapback_count} {game_text}",
+        description="\n".join(lines),
+        color=discord.Color.dark_purple()
+    ))
+
 
     delay = 3  # Start with 3 seconds
     # 💀 Randomise kill emoji for this game
@@ -482,34 +522,51 @@ async def run_mugoff(channel, guild_id):
 
     
     # Winner burn and final announcement stay the same
-    champ = sessions[guild_id]["players"][0]  # get winner first
+    # Winner burn and final announcement
+    champ = sessions[guild_id]["players"][0]  # get winner
     await asyncio.sleep(5)
+    
     burn_line = random.choice(banter_source["winner_burns"]).replace("[player]", champ[1])
-
+    
+    # Show Game number only in Tournament or Dark Mode
+    if tournament_mode.get(guild_id, {}).get("active", False) or dark_mode.get(str(guild_id), False):
+        game_number = tournament_mode[guild_id]["game_numbers"]
+        game_text = f"(Game {game_number})"
+    else:
+        game_text = ""
+    
+    # Embed colour
+    embed_colour = discord.Color.dark_magenta() if dark_mode.get(str(guild_id), False) else discord.Color.orange()
+    
+    # Send winner announcement
     await channel.send(embed=discord.Embed(
-        title="😂 Last Laugh 😂",
+        title=f"👑 Last Laugh {game_text}",
         description=burn_line,
-        color=discord.Color.orange()
+        color=embed_colour
     ))
-
+    
     await asyncio.sleep(5)
-
+    
     champ = sessions[guild_id]["players"][0]
     sessions[guild_id]["ranks"].append(champ)
-
+    
+    # Set prize amount
     if tournament_mode.get(guild_id, {}).get("active", False):
         total_prize = 500
     else:
         total_prize = 1
-
+    
+    # Award credits
     global_credits = get_global_credits()
     server_credits = get_server_credits(guild_id)
+    
     global_credits[str(champ[0])] = global_credits.get(str(champ[0]), 0) + total_prize
     server_credits[str(champ[0])] = server_credits.get(str(champ[0]), 0) + total_prize
     save_credits()
-
+    
     member = discord.utils.get(channel.guild.members, display_name=champ[1])
     champ_mention = member.mention if member else champ[1]
+
 
     await announce_winner(channel, champ_mention, total_prize, guild_id, champ)
 
@@ -585,7 +642,7 @@ async def collect_reactions(interaction, join_message, guild_id):
         return
 
     # Pick a random players_locked line from JSON
-    locked_line = random.choice(banter["players_locked"])
+    locked_line = random.choice(banter_source["players_locked"])
     random_player = random.choice(sessions[guild_id]["players"])[1]
     locked_line = locked_line.replace("[player]", f"**{random_player}**")
     
@@ -949,6 +1006,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
