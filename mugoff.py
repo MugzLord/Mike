@@ -528,7 +528,9 @@ async def collect_reactions(interaction, join_message, guild_id):
     else:
         game_text = ""
 
-    countdown_teasers = random.sample(one_liners, 2)
+    banter_source = banter_adult if dark_mode.get(str(guild_id), False) else banter
+    countdown_teasers = random.sample(banter_source["one_liners"], 2)
+
 
     def check(reaction, user):
         print(f"[DEBUG] Reaction from {user.display_name}: emoji={reaction.emoji}, message_id={reaction.message.id}, expected={join_message.id}")
@@ -947,6 +949,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
