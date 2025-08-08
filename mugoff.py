@@ -451,21 +451,24 @@ async def run_mugoff(channel, guild_id):
         
             if revival_lines:
                 await channel.send(embed=discord.Embed(
-                    title=random.choice(banter_source.get("revive_titles", [
-                        "🧟 Rise from the Dead",
-                        "💀 Back from the Shadow Realm",
-                        "🧬 Mug-Off Mutation",
-                        "🌑 Return of the Rinsed",
-                        "🧃 Too Juicy to Stay Down",
-                        "☠️ Resurrection Rumble",
-                        "🔁 Plot Twist: They're Back",
-                        "🎭 Delulu Reloaded",
-                        "👻 Ghosts Got Game",
-                        "🪦 Woke Up and Chose Violence"
-                    ]),
+                    title=random.choice(
+                        banter_source.get("revive_titles", [
+                            "🧟 Rise from the Dead",
+                            "💀 Back from the Shadow Realm",
+                            "🧬 Mug-Off Mutation",
+                            "🌑 Return of the Rinsed",
+                            "🧃 Too Juicy to Stay Down",
+                            "☠️ Resurrection Rumble",
+                            "🔁 Plot Twist: They're Back",
+                            "🎭 Delulu Reloaded",
+                            "👻 Ghosts Got Game",
+                            "🪦 Woke Up and Chose Violence"
+                        ])
+                    ),
                     description="\n".join(revival_lines),
                     color=discord.Color.dark_green()
                 ))
+
     
     # Winner burn and final announcement stay the same
     champ = sessions[guild_id]["players"][0]  # get winner first
@@ -946,6 +949,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
