@@ -295,9 +295,10 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
         )
     
     await channel.send(embed=discord.Embed(
-        description="\n".join(lines),
+        description="\n".join(lines) or "\u200b",
         color=discord.Color.dark_purple()
     ))
+
       
         
 
@@ -539,7 +540,7 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
     # Send winner announcement
     await channel.send(embed=discord.Embed(
         title=f"👑 Last Laugh {game_text}",
-        description=burn_line,
+        description=burn_line or "\u200b",
         color=embed_colour
     ))
     
@@ -700,7 +701,7 @@ async def register_tourney_win(channel, champ, guild_id):
 
     await channel.send(embed=discord.Embed(
         title=flair["title"],
-        description=final_burn,
+        description=burn_line or "\u200b",
         color=flair["color"]
     ))
 
@@ -738,7 +739,7 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
         if crown_lines:
             await channel.send(embed=discord.Embed(
                 title="👑 Crown Holder 👑",
-                description="\n".join(crown_lines),
+                description="\n".join(crown_lines) or "\u200b",
                 color=discord.Color.purple()
             ))
 
@@ -751,7 +752,7 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
         )
         await channel.send(embed=discord.Embed(
             title="🔥 Top Rinsers 👌",
-            description=top_text,
+            description=top_text or "\u200b",
             color=discord.Color.orange()
         ))
       
@@ -1009,6 +1010,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
