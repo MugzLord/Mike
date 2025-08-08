@@ -788,24 +788,18 @@ async def delulumeter(interaction: discord.Interaction):
     print(f"DEBUG tournament_mode: {tournament_mode}")
 
     
-@bot.tree.command(name="dark_on", description="Turn on Dark Edition banter")
-async def dark_on(interaction: discord.Interaction):
+@bot.tree.command(name="dark", description="Toggle Dark Edition on/off")
+async def dark(interaction: discord.Interaction):
     guild_id = str(interaction.guild_id)
-    dark_mode[guild_id] = True
-    print("Dark mode state:", dark_mode)  # optional debug
-    await interaction.response.send_message("🌑 Dark Edition is now ON!", ephemeral=True)
-# Add the logic here:
-    if dark_mode.get(guild_id, False):
-        banter_source = banter_adult
-    else:
-        banter_source = banter
 
-@bot.tree.command(name="dark_off", description="Turn off Dark Edition banter")
-async def dark_off(interaction: discord.Interaction):
-    guild_id = str(interaction.guild_id)
-    dark_mode[guild_id] = False
-    print("Dark mode state:", dark_mode)  # optional debug
-    await interaction.response.send_message("☀️ Back to normal edition!", ephemeral=True)
+    # Toggle dark mode
+    current = dark_mode.get(guild_id, False)
+    dark_mode[guild_id] = not current
+
+    if dark_mode[guild_id]:
+        await interaction.response.send_message("🌑 Dark Mode is now **ON** for this server.")
+    else:
+        await interaction.response.send_message("☀️ Dark Mode is now **OFF** for this server.")
 
 
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
@@ -935,6 +929,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
