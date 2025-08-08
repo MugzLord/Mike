@@ -226,7 +226,7 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
             title="💀 Prize Pool – Dark Edition",
             color=discord.Color.dark_magenta()
         )
-        embed.description = "‎"
+        embed.description = "—"  # a visible dash
 
         embed.add_field(
             name="Headcount",
@@ -245,7 +245,7 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
             title=f"⚔️ Mug-OFF Prize Pool 💰 (Game {game_number})",
             color=discord.Color.gold()
         )
-        embed.description = "‎"
+        embed.description = "—"  # a visible dash
 
         embed.add_field(
             name="Headcount",
@@ -1005,6 +1005,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
