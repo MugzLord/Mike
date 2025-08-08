@@ -281,7 +281,7 @@ async def run_mugoff(channel, guild_id):
 
      # Shuffle pools once based on banter source
     miss_pool = banter_source["clapback_miss"].copy(); random.shuffle(miss_pool)
-    one_liner_pool = banter_source["one_liners"].copy(); random.shuffle(one_liner_pool)
+    one_liners_pool = banter_source["one_liners"].copy(); random.shuffle(one_liners_pool)
     revive_pool = banter_source["revive_banter"].copy(); random.shuffle(revive_pool)
     solo_pool = banter_source["solo_kills"].copy(); random.shuffle(solo_pool)
     one_kill_pool = banter_source["one_kill"].copy(); random.shuffle(one_kill_pool)
@@ -550,7 +550,7 @@ async def collect_reactions(interaction, join_message, guild_id):
             warned_30 = True
             await interaction.channel.send(embed=discord.Embed(
                 title=f"⏰ 30 Seconds Left!{game_text}",
-                description=f"{random.choice(one_liner_pool)}\n\n🔷 **Slide in here:**\n{join_message.jump_url}",
+                description=f"{random.choice(banter_source['one_liners'])}\n\n🔷 **Slide in here:**\n{join_message.jump_url}",
                 color=discord.Color.orange()
             ))
     
@@ -559,7 +559,7 @@ async def collect_reactions(interaction, join_message, guild_id):
             warned_15 = True
             await interaction.channel.send(embed=discord.Embed(
                 title=f"⏰ 15 Seconds Remaining!{game_text}",
-                description=f"{random.choice(one_liner_pool)}\n\n🔷 **Slide in here:**\n{join_message.jump_url}",
+                description=f"{random.choice(banter_source['one_liners'])}\n\n🔷 **Slide in here:**\n{join_message.jump_url}",
                 color=discord.Color.red()
             ))
     
@@ -949,6 +949,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
