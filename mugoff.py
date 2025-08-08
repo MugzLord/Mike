@@ -187,7 +187,7 @@ async def mugoff(interaction: discord.Interaction):
 
         # ✅ START THE GAME AFTER JOIN TIME
         await asyncio.sleep(60)
-        await run_mugoff(interaction.channel, guild_id)
+        await run_mugoff(interaction.channel, guild_id, game_text, game_number if 'game_number' in locals() else 0)
 
     except Exception as e:
         print(f"[ERROR] mugoff crashed: {e}")
@@ -196,7 +196,7 @@ async def mugoff(interaction: discord.Interaction):
 
 
 
-async def run_mugoff(channel, guild_id):
+async def run_mugoff(channel, guild_id, game_text, game_number):
     guild_id = str(guild_id)  # Ensure it's a string
     clapback_count = 0  # ✅ Prevents unbound error
     lines = []  # ✅ Prevent 'lines' reference error
@@ -999,6 +999,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
