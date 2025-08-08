@@ -242,7 +242,6 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
     elif tournament_mode.get(guild_id, {}).get("active", False):
         embed = discord.Embed(
         title=f"❌ Mug-OFF Prize Pool 💰 (Game {game_number})",
-        description="-",
         color=discord.Color.gold()
     )
 
@@ -274,7 +273,6 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
         prize = 50 * len(sessions[guild_id]["players"])
         embed = discord.Embed(
             title="❌ Mug-OFF Prize Pool",
-            description="-",  # 👈 Required to prevent 400 error
             color=discord.Color.gold()
         )
         embed.add_field(
@@ -1008,6 +1006,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
