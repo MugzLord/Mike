@@ -917,6 +917,7 @@ async def mugwar_off(interaction: discord.Interaction):
     # 1️⃣ Top 3 MugWar Champs (wins only)
     champs_embed = discord.Embed(
         title="🏆 Top 3 MugWar Champs",
+        description="\u200b",
         color=discord.Color.gold()
     )
     top_3 = sorted(tourney.items(), key=lambda x: x[1], reverse=True)[:3]
@@ -933,6 +934,7 @@ async def mugwar_off(interaction: discord.Interaction):
     # 2️⃣ MugWar Tournament Results (wins + credits)
     results_embed = discord.Embed(
         title="📜 MugWar Tournament Results",
+        description="\u200b",
         color=discord.Color.blue()
     )
     for user_id, wins in sorted(tourney.items(), key=lambda x: x[1], reverse=True):
@@ -1007,6 +1009,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
