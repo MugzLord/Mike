@@ -809,16 +809,14 @@ async def delulumeter(interaction: discord.Interaction):
     
 @bot.tree.command(name="dark", description="Toggle Dark Edition on/off")
 async def dark(interaction: discord.Interaction):
-    guild_id = str(interaction.guild_id)
-
-    # Toggle dark mode
+    guild_id = str(interaction.guild.id)  # ← move this first
     current = dark_mode.get(guild_id, False)
     dark_mode[guild_id] = not current
 
     if dark_mode[guild_id]:
         await interaction.response.send_message("🌑 Dark Mode is now **ON** for this server.")
     else:
-        await interaction.response.send_message("☀️ Dark Mode is now **OFF** for this server.")
+        await interaction.response.send_message("🌕 Dark Mode is now **OFF** for this server.")
 
 
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
@@ -948,6 +946,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
