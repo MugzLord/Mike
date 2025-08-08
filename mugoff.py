@@ -137,7 +137,7 @@ async def mugoff(interaction: discord.Interaction):
                 return
 
         # ✅ Tournament or Dark Mode game number setup
-        if tournament_mode.get(guild_id, {}).get("active", False) or dark_mode.get(guild_id, False):
+        if tournament_mode.get(guild_id, {}).get("active", False) or dark_mode.get(str(guild_id), False):
             if "game_numbers" not in tournament_mode.get(guild_id, {}):
                 tournament_mode[guild_id] = tournament_mode.get(guild_id, {})
                 tournament_mode[guild_id]["game_numbers"] = 1
@@ -173,7 +173,7 @@ async def mugoff(interaction: discord.Interaction):
 
         title_text = f"**MUG-OFF Time!** 🫸{game_text}"
         if dark_mode.get(str(guild_id), False):
-            title_text = f"🫣 **MUG-OFF Time - AP Edition** 🤭{game_text}"
+            title_text = f"**MUG-OFF Time - AP Edition** 🫽{game_text}"
 
         await interaction.response.send_message(f"{title_text}\n{join_prompt}")
 
@@ -194,6 +194,7 @@ async def mugoff(interaction: discord.Interaction):
         print(f"[ERROR] mugoff crashed: {e}")
         if not interaction.response.is_done():
             await interaction.response.send_message("❌ Mug-Off crashed. Check logs.", ephemeral=True)
+
 
 
 async def run_mugoff(channel, guild_id):
@@ -1008,6 +1009,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
