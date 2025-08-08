@@ -259,8 +259,9 @@ async def run_mugoff(channel, guild_id):
     left_text = f"{remaining} players left" if random.random() < 0.7 else f"{random_player} left"
     
     # Final line format
-    final_line = f"{kill_emojis} {line} | {left_text}"
-    lines.append(final_line)
+    if line:  # Only add if 'line' has been defined
+        final_line = f"{kill_emojis} {line} | {left_text}"
+        lines.append(final_line)
 
      # Shuffle pools once based on banter source
     miss_pool = banter_source["clapback_miss"].copy(); random.shuffle(miss_pool)
@@ -277,7 +278,9 @@ async def run_mugoff(channel, guild_id):
     
     while len(sessions[guild_id]["players"]) > 1:
         clapback_count += 1
-    
+        line = None  # Ensure 'line' always has a default value
+
+        
         if len(sessions[guild_id]["players"]) < 5:
             await asyncio.sleep(5)  # delay only when <5 players
     
@@ -942,6 +945,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
