@@ -465,7 +465,7 @@ async def run_mugoff(channel, guild_id):
                     ]),
                     description="\n".join(revival_lines),
                     color=discord.Color.dark_green()
-                ]))
+                ))
     
     # Winner burn and final announcement stay the same
     champ = sessions[guild_id]["players"][0]  # get winner first
@@ -946,6 +946,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
