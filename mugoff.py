@@ -204,17 +204,14 @@ async def run_mugoff(channel, guild_id):
     if "round_num" not in sessions[guild_id]:
         sessions[guild_id]["round_num"] = 1
     round_num = sessions[guild_id]["round_num"]
-
     # Select chapter based on mode
     if tournament_mode.get(guild_id, {}).get("active", False):
         current_chapter = random.choice(tournament_chapters) if tournament_chapters else "Tournament Bragging Rights"
     else:
         current_chapter = random.choice(normal_chapters) if normal_chapters else "The VU Vanity"
-
    
     print("DARK MODE DEBUG — guild_id:", guild_id)
     print("DARK MODE DEBUG — current dict:", dark_mode)
-
 
     # Select banter source (normal or dark edition)
     if dark_mode.get(guild_id, False):
@@ -309,6 +306,8 @@ async def run_mugoff(channel, guild_id):
             roll = random.randint(0, 10)
             if clapbacks_this_round > 1:
                 await asyncio.sleep(8)
+
+            line = None  # ensure line has a default value
 
             # --- Clapback Miss ---
             if roll == 0 and len(sessions[guild_id]["players"]) > 0:
@@ -459,8 +458,6 @@ async def run_mugoff(channel, guild_id):
                     description="\n".join(revival_lines),
                     color=discord.Color.dark_green()
                 ))
-
-
     
     # Winner burn and final announcement stay the same
     champ = sessions[guild_id]["players"][0]  # get winner first
@@ -581,9 +578,7 @@ async def collect_reactions(interaction, join_message, guild_id):
         f"{locked_line} {game_text}"
     )
 
-
-
-    
+   
     await asyncio.sleep(8)
 
 
@@ -945,6 +940,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
