@@ -451,7 +451,7 @@ async def run_mugoff(channel, guild_id):
         
             if revival_lines:
                 await channel.send(embed=discord.Embed(
-                    title=random.choice([
+                    title=random.choice(banter_source.get("revive_titles", [
                         "🧟 Rise from the Dead",
                         "💀 Back from the Shadow Realm",
                         "🧬 Mug-Off Mutation",
@@ -465,12 +465,12 @@ async def run_mugoff(channel, guild_id):
                     ]),
                     description="\n".join(revival_lines),
                     color=discord.Color.dark_green()
-                ))
+                ]))
     
     # Winner burn and final announcement stay the same
     champ = sessions[guild_id]["players"][0]  # get winner first
     await asyncio.sleep(5)
-    burn_line = random.choice(winner_burns).replace("[player]", champ[1])
+    burn_line = random.choice(banter_source["winner_burns"]).replace("[player]", champ[1])
 
     await channel.send(embed=discord.Embed(
         title="😂 Last Laugh 😂",
@@ -946,6 +946,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
