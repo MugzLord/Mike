@@ -641,12 +641,12 @@ async def collect_reactions(interaction, join_message, guild_id):
     sessions[guild_id]["original_players"] = sessions[guild_id]["players"].copy()
 
     try:
-    print(f"[DEBUG] Starting Mug-Off with players: {sessions[guild_id]['players']}")
-
-    game_number = tournament_mode.get(guild_id, {}).get("game_numbers", 0)
-    game_text = f"(Game {game_number})"
-
-    await run_mugoff(interaction.channel, guild_id, game_text, game_number)
+        print(f"[DEBUG] Starting Mug-Off with players: {sessions[guild_id]['players']}")
+    
+        game_number = tournament_mode.get(guild_id, {}).get("game_numbers", 0)
+        game_text = f"(Game {game_number})"
+    
+        await run_mugoff(interaction.channel, guild_id, game_text, game_number)
 
     except Exception as e:
         await interaction.channel.send(f"❌ Mug-OFF crashed: `{e}`")
@@ -997,6 +997,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
