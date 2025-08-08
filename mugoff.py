@@ -226,11 +226,14 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
             title="💀 Prize Pool – Dark Edition",
             color=discord.Color.dark_magenta()
         )
+        embed.description = "‎"
+
         embed.add_field(
             name="Headcount",
             value=len(sessions[guild_id]["players"]),
             inline=False
         )
+        
         embed.add_field(
             name="Disclaimer",
             value=random.choice(banter_source["prize_disclaimers"]),
@@ -242,21 +245,26 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
             title=f"⚔️ Mug-OFF Prize Pool 💰 (Game {game_number})",
             color=discord.Color.gold()
         )
+       embed.description = "‎"
+
         embed.add_field(
             name="Headcount",
             value=len(sessions[guild_id]["players"]),
             inline=False
         )
+        
         embed.add_field(
             name="Chapter",
             value=current_chapter,
             inline=False
         )
+        
         embed.add_field(
             name="Winner's Prize",
             value="VU Creds",
             inline=False
         )
+        
         embed.add_field(
             name="Bragging Rights",
             value=random.choice(
