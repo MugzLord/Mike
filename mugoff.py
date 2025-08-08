@@ -259,7 +259,7 @@ async def run_mugoff(channel, guild_id):
     left_text = f"{remaining} players left" if random.random() < 0.7 else f"{random_player} left"
     
     # Final line format
-    final_line = f"{emoji} {line} | {left_text}"
+    final_line = f"{kill_emojis} {line} | {left_text}"
     lines.append(final_line)
 
      # Shuffle pools once based on banter source
@@ -942,6 +942,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
