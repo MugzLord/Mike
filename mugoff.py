@@ -181,13 +181,14 @@ async def mugoff(interaction: discord.Interaction):
         )
 
         
-        # Start message
+        title_text = "**MUG-OFF Time!** 🧨"
+        if dark_mode.get(str(guild_id), False):
+            title_text = "**MUG-OFF Time - AP Edition** 🤭"
+        
         await interaction.response.send_message(
-            f"🎭 **MUG-OFF Time! {game_text}** 🧨\n"
-            f"{join_prompt}"
+            f"{title_text}\n{join_prompt}"
         )
-
-
+        
         join_message = await interaction.original_response()
         await asyncio.sleep(0)
         await join_message.add_reaction("⚔️")
@@ -220,13 +221,13 @@ async def run_mugoff(channel, guild_id):
     print("DARK MODE DEBUG — current dict:", dark_mode)
 
     # Select banter source (normal or dark edition)
-    if dark_mode.get(guild_id, False):
+    if dark_mode.get(str(guild_id), False):
         banter_source = banter_adult  # Dark Edition
     else:
         banter_source = banter  # Normal Edition
     
     # Send Prize Pool Embed
-    if dark_mode.get(guild_id, False):
+    if dark_mode.get(str(guild_id), False):
         embed = discord.Embed(
             title="💀 Prize Pool – Dark Edition",
             color=discord.Color.dark_magenta()
@@ -966,6 +967,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
