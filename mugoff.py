@@ -56,19 +56,19 @@ with open("banter.json") as f:
 with open("banter_adult.json", "r") as f:
     banter_adult = json.load(f)  # 👈 This is the one missing
 
-solo_kills = banter["solo_kills"]
-two_kills = banter["two_kills"]
-one_kill = banter["one_kill"]
-self_kill = banter["self_kill"]
-one_liners = banter["one_liners"]
-revive_banter = banter["revive_banter"]
-winner_burns = banter["winner_burns"]
-clapback_miss = banter["clapback_miss"]
-bragging_rights = banter["bragging_rights"]
-join_prompt = banter["join_prompt"]
-players_locked = banter["players_locked"]
-winner_burns = banter["winner_burns"]
-players_left = banter["players_left"]
+solo_kills = banter_source["solo_kills"]
+two_kills = banter_source["two_kills"]
+one_kill = banter_source["one_kill"]
+self_kill = banter_source["self_kill"]
+one_liners = banter_source["one_liners"]
+revive_banter = banter_source["revive_banter"]
+winner_burns = banter_source["winner_burns"]
+clapback_miss = banter_source["clapback_miss"]
+bragging_rights = banter_source["bragging_rights"]
+join_prompt = banter_source["join_prompt"]
+players_locked = banter_source["players_locked"]
+winner_burns = banter_source["winner_burns"]
+players_left = banter_source["players_left"]
 
 revived_roles = {}
 
@@ -967,6 +967,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
