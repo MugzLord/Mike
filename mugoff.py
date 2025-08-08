@@ -539,7 +539,7 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
     # Send winner announcement
     await channel.send(embed=discord.Embed(
         title=f"👑 Last Laugh {game_text}",
-        description="winner_burns",
+        description=burn_line,
         color=embed_colour
     ))
     
@@ -751,7 +751,7 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
         )
         await channel.send(embed=discord.Embed(
             title="🔥 Top Rinsers 👌",
-            description=top_rinser,
+            description=top_text,
             color=discord.Color.orange()
         ))
       
@@ -774,7 +774,7 @@ async def helpmate(interaction: discord.Interaction):
     await interaction.response.send_message(
         embed=discord.Embed(
             title="📚 Command Menu",
-            description=command_menu,
+            description="\u200b",
             color=discord.Color.red()
         ),
         ephemeral=True
@@ -1007,6 +1007,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
