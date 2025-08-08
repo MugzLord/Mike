@@ -187,8 +187,6 @@ async def mugoff(interaction: discord.Interaction):
 
         # ✅ START THE GAME AFTER JOIN TIME
         await asyncio.sleep(60)
-        await run_mugoff(interaction.channel, guild_id, game_text, game_number if 'game_number' in locals() else 0)
-
     except Exception as e:
         print(f"[ERROR] mugoff crashed: {e}")
         if not interaction.response.is_done():
@@ -198,7 +196,7 @@ async def mugoff(interaction: discord.Interaction):
 
 async def run_mugoff(channel, guild_id, game_text, game_number):
     guild_id = str(guild_id)  # Ensure it's a string
-    clapback_count = 1  # ✅ Prevents unbound error
+    clapback_count = 1  # ✅ Starts from 1
     lines = []  # ✅ Prevent 'lines' reference error
 
     # Round number (for Clapback 1, Clapback 2, etc.)
@@ -289,7 +287,6 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
         )
     
     await channel.send(embed=discord.Embed(
-        title=f"💥 Clapback {clapback_count} {game_text}",
         description="\n".join(lines),
         color=discord.Color.dark_purple()
     ))
@@ -323,10 +320,8 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
     players_left_pool = banter_source["players_left"].copy(); random.shuffle(players_left_pool)
    
 
-    clapback_count = 0  # initialize before loop
     
     while len(sessions[guild_id]["players"]) > 1:
-        clapback_count += 1
         line = None  # Ensure 'line' always has a default value
 
         
@@ -449,7 +444,6 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
             lines.append(f"\n**Players Left: {players_left}**")
             
             await channel.send(embed=discord.Embed(
-                title=f"💅 Clapback {clapback_count}",
                 description="\n".join(lines),
                 color=discord.Color.dark_purple()
             ))
@@ -879,7 +873,6 @@ async def mugwar_on(interaction: discord.Interaction):
     # Initialize tournament for this guild only
     tournament_mode[guild_id] = {
         "active": True,
-        "game_numbers": 0
     }
 
     await interaction.response.send_message(
