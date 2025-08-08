@@ -253,6 +253,15 @@ async def run_mugoff(channel, guild_id):
     kill_emojis = ["🩸", "💀", "🪦", "🔪", "🧨", "👻", "🎯", "🗡️", "💣", "🧤"]
     kill_emoji = random.choice(kill_emojis)
 
+    # Randomly either show number left or player's name
+    remaining = len(sessions[guild_id]["players"])
+    random_player = random.choice(sessions[guild_id]["players"])[1]
+    left_text = f"{remaining} players left" if random.random() < 0.7 else f"{random_player} left"
+    
+    # Final line format
+    final_line = f"{emoji} {line} | {left_text}"
+    lines.append(final_line)
+
      # Shuffle pools once based on banter source
     miss_pool = banter_source["clapback_miss"].copy(); random.shuffle(miss_pool)
     one_liner_pool = banter_source["one_liners"].copy(); random.shuffle(one_liner_pool)
@@ -261,6 +270,8 @@ async def run_mugoff(channel, guild_id):
     one_kill_pool = banter_source["one_kill"].copy(); random.shuffle(one_kill_pool)
     two_kills_pool = banter_source["two_kills"].copy(); random.shuffle(two_kills_pool)
     self_kill_pool = banter_source["self_kill"].copy(); random.shuffle(self_kill_pool)
+    kill_emojis_pool = banter_source["kill_emojis"].copy(); random.shuffle(kill_emojis_pool)
+   
 
     clapback_count = 0  # initialize before loop
     
@@ -931,6 +942,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
