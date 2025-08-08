@@ -251,7 +251,7 @@ async def run_mugoff(channel, guild_id):
     delay = 3  # Start with 3 seconds
     # 💀 Randomise kill emoji for this game
     kill_emojis = ["🩸", "💀", "🪦", "🔪", "🧨", "👻", "🎯", "🗡️", "💣", "🧤"]
-    kill_emoji = random.choice(kill_emojis)
+    kill_emojis = random.choice(kill_emojis)
 
     # Randomly either show number left or player's name
     remaining = len(sessions[guild_id]["players"])
@@ -259,9 +259,10 @@ async def run_mugoff(channel, guild_id):
     left_text = f"{remaining} players left" if random.random() < 0.7 else f"{random_player} left"
     
     # Final line format
-    line = line if 'line' in locals() else "..."
-    final_line = f"{kill_emoji} {line} | {left_text}"
-    lines.append(final_line)
+    if 'line' in locals():
+        final_line = f"{kill_emojis} {line} | {left_text}"
+        lines.append(final_line)
+
 
 
      # Shuffle pools once based on banter source
@@ -944,6 +945,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
