@@ -137,52 +137,54 @@ async def mugoff(interaction: discord.Interaction):
                 )
                 return
 
-        # ✅ Tournament game number (server-specific)
-        if tournament_mode.get(guild_id, {}).get("active", False):
-            # Increment this server's game number
-            tournament_mode[guild_id]["game_numbers"] += 1
-            game_text = f" (Game {tournament_mode[guild_id]['game_numbers']})"
+        # ✅ Tournament or Dark Mode game number setup
+        if tournament_mode.get(guild_id, {}).get("active", False) or dark_mode.get(guild_id, False):
+            if "game_numbers" not in tournament_mode.get(guild_id, {}):
+                tournament_mode[guild_id] = tournament_mode.get(guild_id, {})
+                tournament_mode[guild_id]["game_numbers"] = 1
+            else:
+                tournament_mode[guild_id]["game_numbers"] += 1
+            game_number = tournament_mode[guild_id]["game_numbers"]
+            game_text = f" (Game {game_number})"
         else:
             game_text = ""
 
         # ✅ Create session for this server
         sessions[guild_id] = {
-        "players": [],
-        "ranks": [],
-        "running": True,
-        "revived_roles": {},
-        "revived_players": [],
-        "immunity_rounds": {},
-        "revenge_targets": {},
-        "revival_enabled": True,
-        "revive_count": 0,
-        "max_revives": random.choices([0, 1, 2], weights=[0.4, 0.4, 0.2])[0],
-        "original_players": [],
-        "used_revenge": set()
-    }
-    
+            "players": [],
+            "ranks": [],
+            "running": True,
+            "revived_roles": {},
+            "revived_players": [],
+            "immunity_rounds": {},
+            "revenge_targets": {},
+            "revival_enabled": True,
+            "revive_count": 0,
+            "max_revives": random.choices([0, 1, 2], weights=[0.4, 0.4, 0.2])[0],
+            "original_players": [],
+            "used_revenge": set(),
+            "round_num": 1,
+            "lines": []  # ✅ Initialize lines list to prevent unbound error
+        }
 
+        # Join prompt from correct banter source
         join_prompt = random.choice(
             banter_adult["join_prompt"] if dark_mode.get(str(guild_id), False) else banter["join_prompt"]
         )
 
-        
-        title_text = "**MUG-OFF Time!** 🧨"
+        title_text = f"**MUG-OFF Time!** 🫸{game_text}"
         if dark_mode.get(str(guild_id), False):
-            title_text = "**MUG-OFF Time - AP Edition** 🤭"
-        
-        await interaction.response.send_message(
-            f"{title_text}\n{join_prompt}"
-        )
-        
+            title_text = f"🫣 **MUG-OFF Time - AP Edition** 🤭{game_text}"
+
+        await interaction.response.send_message(f"{title_text}\n{join_prompt}")
+
         join_message = await interaction.original_response()
         await asyncio.sleep(0)
         await join_message.add_reaction("⚔️")
 
         # Call collector
-        # Call collector
         await collect_reactions(interaction, join_message, guild_id)
-        
+
         print(f"[DEBUG] Starting run_mugoff for guild {guild_id}")
 
         # ✅ START THE GAME AFTER JOIN TIME
@@ -193,6 +195,7 @@ async def mugoff(interaction: discord.Interaction):
         print(f"[ERROR] mugoff crashed: {e}")
         if not interaction.response.is_done():
             await interaction.response.send_message("❌ Mug-Off crashed. Check logs.", ephemeral=True)
+
 
 async def run_mugoff(channel, guild_id):
     guild_id = str(guild_id)  # Ensure it's a string
@@ -874,7 +877,7 @@ async def dark(interaction: discord.Interaction):
     dark_mode[guild_id] = not current
 
     if dark_mode[guild_id]:
-        await interaction.response.send_message("🌑 Dark Mode is now **ON** for this server.")
+        await interaction.response.send_message("⚠️ Dark Mode is now **ON** for this server.")
     else:
         await interaction.response.send_message("🌕 Dark Mode is now **OFF** for this server.")
 
@@ -1006,6 +1009,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
