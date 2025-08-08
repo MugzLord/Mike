@@ -260,26 +260,20 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
             inline=False
         )
     
+                  
+        embed.add_field(
+            name="Winner's Prize",
+            value="VU Creds",
+            inline=False
+        )
             
-            embed.add_field(
-                name="Chapter",
-                value=current_chapter,
-                inline=False
+        embed.add_field(
+            name="Bragging Rights",
+            value=random.choice(
+                banter_adult["bragging_rights"] if dark_mode.get(str(guild_id), False) else banter["bragging_rights"]
             )
-            
-            embed.add_field(
-                name="Winner's Prize",
-                value="VU Creds",
-                inline=False
-            )
-            
-            embed.add_field(
-                name="Bragging Rights",
-                value=random.choice(
-                    banter_adult["bragging_rights"] if dark_mode.get(str(guild_id), False) else banter["bragging_rights"]
-                )
     
-            )
+        )    
         
         else:
             prize = 50 * len(sessions[guild_id]["players"])
@@ -1013,6 +1007,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
