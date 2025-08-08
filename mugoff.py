@@ -534,7 +534,8 @@ async def collect_reactions(interaction, join_message, guild_id):
 
     while discord.utils.utcnow().timestamp() < end_time:
         remaining = int(end_time - discord.utils.utcnow().timestamp())
-    
+
+        print(f"[DEBUG] Checking 15s warning: remaining={remaining}")
         # 30s warning
         if not warned_30 and 15 < remaining <= 30 and len(sessions[guild_id]["players"]) >= 2:
             warned_30 = True
@@ -945,6 +946,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
