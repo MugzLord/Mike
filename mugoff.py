@@ -223,7 +223,7 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
     if dark_mode.get(str(guild_id), False):
         embed = discord.Embed(
         title="💀 Prize Pool – Dark Edition",
-        description= "Welcome to the shadows!" 
+        description="Welcome to the shadows!", 
         color=discord.Color.dark_magenta()
     )
 
@@ -242,7 +242,7 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
     elif tournament_mode.get(guild_id, {}).get("active", False):
         embed = discord.Embed(
         title=f"❌ Mug-OFF Prize Pool 💰 (Game {game_number})",
-        description= "One crown. Zero mercy. Who’s bold enough to mug the rest?"
+        description="One crown. Zero mercy. Who’s bold enough to mug the rest?",
         color=discord.Color.gold()
     )
 
@@ -1007,6 +1007,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
