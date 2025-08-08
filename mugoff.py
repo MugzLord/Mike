@@ -196,7 +196,7 @@ async def mugoff(interaction: discord.Interaction):
 
 async def run_mugoff(channel, guild_id):
     guild_id = str(guild_id)  # Ensure it's a string
-
+    clapback_count = 0  # ✅ Prevents unbound error
     # Tournament game number (for "Game X")
     if tournament_mode.get(guild_id, {}).get("active", False) or dark_mode.get(str(guild_id), False):
         if "game_numbers" not in tournament_mode.get(guild_id, {}):
@@ -1006,6 +1006,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
