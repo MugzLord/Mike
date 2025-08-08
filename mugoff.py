@@ -115,7 +115,9 @@ def save_credits():
 
 @bot.event
 async def on_ready():
-    print(f"✅ Logged in as {bot.user}")
+    await bot.tree.sync()
+    print(f"Logged in as {bot.user}")
+
 
     # 🔥 Load banter files here
     global banter, banter_adult
@@ -929,6 +931,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
