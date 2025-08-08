@@ -531,6 +531,7 @@ async def collect_reactions(interaction, join_message, guild_id):
     countdown_teasers = random.sample(one_liners, 2)
 
     def check(reaction, user):
+        print(f"[DEBUG] Reaction from {user.display_name}: emoji={reaction.emoji}, message_id={reaction.message.id}, expected={join_message.id}")
         return (
             reaction.message.id == join_message.id
             and str(reaction.emoji) == "⚔️"
@@ -946,6 +947,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
