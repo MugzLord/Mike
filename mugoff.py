@@ -53,6 +53,9 @@ JOIN_DURATION = 60
 with open("banter.json") as f:
     banter = json.load(f)
 
+with open("banter_adult.json", "r") as f:
+    banter_adult = json.load(f)  # 👈 This is the one missing
+
 solo_kills = banter["solo_kills"]
 two_kills = banter["two_kills"]
 one_kill = banter["one_kill"]
@@ -940,6 +943,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
