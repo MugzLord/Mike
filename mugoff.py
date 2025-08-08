@@ -198,7 +198,7 @@ async def mugoff(interaction: discord.Interaction):
 
 async def run_mugoff(channel, guild_id, game_text, game_number):
     guild_id = str(guild_id)  # Ensure it's a string
-    clapback_count = 0  # ✅ Prevents unbound error
+    clapback_count = 1  # ✅ Prevents unbound error
     lines = []  # ✅ Prevent 'lines' reference error
 
     # Round number (for Clapback 1, Clapback 2, etc.)
@@ -999,6 +999,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
