@@ -223,7 +223,6 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
     if dark_mode.get(str(guild_id), False):
         embed = discord.Embed(
         title="💀 Prize Pool – Dark Edition",
-        description="-",  # 👈 this must be inside the Embed constructor
         color=discord.Color.dark_magenta()
     )
 
@@ -1006,6 +1005,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
