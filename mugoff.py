@@ -566,8 +566,11 @@ async def collect_reactions(interaction, join_message, guild_id):
                 sessions[guild_id]["players"].append((user.id, user.display_name))
                 print(f"[JOIN] {user.display_name} joined the game on guild {guild_id}")
         except asyncio.TimeoutError:
-            pass  # No reaction this loop, continue
-
+            # ✅ Force break if timer already expired
+            if discord.utils.utcnow().timestamp() >= end_time:
+                print(f"[DEBUG] Forced break due to timeout expiry for guild {guild_id}")
+                break
+    print(f"[DEBUG] Timer expired. Ending join phase for guild {guild_id}") 
     # Cancel if not enough players
     if len(sessions[guild_id]["players"]) <= 1:
         await interaction.channel.send(embed=discord.Embed(
@@ -580,31 +583,22 @@ async def collect_reactions(interaction, join_message, guild_id):
 
     # Pick a random players_locked line from JSON
     locked_line = random.choice(banter["players_locked"])
-    
-    # Choose one random player from the joined players
     random_player = random.choice(sessions[guild_id]["players"])[1]
-    
-    # Replace placeholder if it's in the JSON
     locked_line = locked_line.replace("[player]", f"**{random_player}**")
     
-    # Send the locked-in message
-    await interaction.channel.send(
-        f"{locked_line} {game_text}"
-    )
+    await interaction.channel.send(f"{locked_line} {game_text}")
 
-   
     await asyncio.sleep(8)
-
 
     # Save original players and start game
     sessions[guild_id]["original_players"] = sessions[guild_id]["players"].copy()
 
     try:
+        print(f"[DEBUG] Starting Mug-Off with players: {sessions[guild_id]['players']}")
         await run_mugoff(interaction.channel, guild_id)
     except Exception as e:
-        await interaction.channel.send(f"❌ Mug-Off crashed: `{e}`")
-        print(f"[Mug-Off Error] {e}")
-
+        await interaction.channel.send(f"❌ Mug-OFF crashed: `{e}`")
+        print(f"[Mug-OFF Error] {e}")
 
 def get_tourney_wins(guild_id=None):
     all_wins = user_credits.setdefault("tourney_wins", {})
@@ -952,6 +946,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
