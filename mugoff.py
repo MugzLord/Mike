@@ -56,7 +56,6 @@ with open("banter.json") as f:
 with open("banter_adult.json", "r") as f:
     banter_adult = json.load(f)  # 👈 This is the one missing
 
-
 revived_roles = {}
 
 ROLE_CONFIGS = [
@@ -951,6 +950,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
