@@ -453,10 +453,12 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
             players_left = len(sessions[guild_id]["players"])
             lines.append(f"\n**Players Left: {players_left}**")
             
-            await channel.send(embed=discord.Embed(
+            embed = discord.Embed(
                 description="\n".join(lines),
                 color=discord.Color.dark_purple()
-            ))
+            )
+            await channel.send(embed)
+
 
         sessions[guild_id]["round_num"] += 1
         round_num = sessions[guild_id]["round_num"]
@@ -498,7 +500,7 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
                             sessions[guild_id]["revenge_targets"][revived[0]] = last_killer
         
             if revival_lines:
-                await channel.send(embed=discord.Embed(
+                embed = discord.Embed(
                     title=random.choice(
                         banter_source.get("revive_titles", [
                             "🧟 Rise from the Dead",
@@ -514,9 +516,9 @@ async def run_mugoff(channel, guild_id, game_text, game_number):
                         ])
                     ),
                     description="\n".join(revival_lines),
-                    color=discord.Color.dark_green()
-                ))
-
+                    color=discord.Color.green()
+            )
+            await channel.send(embed=embed)
     
     # Winner burn and final announcement stay the same
     # Winner burn and final announcement
@@ -1006,6 +1008,7 @@ try:
     bot.run(TOKEN)
 except Exception as e:
     print(f"❌ BOT CRASHED: {e}")
+
 
 
 
