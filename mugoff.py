@@ -1,7 +1,3 @@
-# ✅ RESTORED STRUCTURE: Join ➜ Prize Pool ➜ Clapbacks ➜ Revival ➜ Winner
-# ✅ Tournament Mode, Dark Mode, and Normal Mode respected
-# ✅ Broken embeds, empty lines, missing reactions fixed
-
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -206,6 +202,10 @@ async def mugoff(interaction: discord.Interaction):
             await interaction.response.send_message("❌ Mug-Off crashed. Check logs.", ephemeral=True)
 
 async def run_mugoff(channel, guild_id):
+    if len(sessions[guild_id]['players']) <= 1:
+        await channel.send('❌ Not enough players joined. Mug-Off cancelled.')
+        sessions[guild_id]['running'] = False
+        return
     guild_id = str(guild_id)  # Ensure it's a string
 
     # Tournament game number (for "Game X")
@@ -377,7 +377,8 @@ async def run_mugoff(channel, guild_id):
         if lines:
             await channel.send(embed=discord.Embed(
                 title=f"⚔️ Clapback {clapback_count}",
-                description="\n".join(lines),
+                description="
+".join(lines) or "\u200b",
                 color=discord.Color.dark_purple()
             ))
 
@@ -594,7 +595,8 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
         if crown_lines:
             await channel.send(embed=discord.Embed(
                 title="👑 Crown Holder 👑",
-                description="\n".join(crown_lines),
+                description="
+".join(crown_lines) or "\u200b",
                 color=discord.Color.purple()
             ))
 
@@ -607,7 +609,7 @@ async def announce_winner(channel, champ_mention, total_prize, guild_id, champ):
         )
         await channel.send(embed=discord.Embed(
             title="🔥 Top Rinsers 👌",
-            description=top_text,
+            description=top_text or "\u200b",
             color=discord.Color.orange()
         ))
       
