@@ -36,6 +36,8 @@ tournament_mode = {}    # {guild_id: {"active": bool, "game_numbers": int}}
 dark_mode = {}          # {guild_id: bool}
 test = {}               # {guild_id: bool}
 test_style = {}         # {guild_id: "normal" | "tournament" | "dark"}
+test_games = {}  # {guild_id: int} — counts Mug-Off games while Test mode is ON
+
 
 # ==============================
 # Persistent Credits / Wins
@@ -560,6 +562,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
         game_text = ""
 
 
+
     burn = random.choice(banter.get("winner_burns", ["[player] wins by pure sauce."]))
     burn = fill(burn, player=winner_name)
     last_laugh = discord.Embed(
@@ -806,6 +809,7 @@ async def dark_off_cmd(interaction: discord.Interaction):
 async def test_on(interaction: discord.Interaction, style: app_commands.Choice[str] = None):
     gid = str(interaction.guild_id)
     test[gid] = True
+    test_games[gid] = 0   # <-- RESET COUNTER ON TEST START
     test_style[gid] = (style.value if style else "normal")
     pretty = {"normal":"Normal", "tournament":"Tournament", "dark":"Dark/AP"}[test_style[gid]]
     await interaction.response.send_message(
@@ -835,10 +839,15 @@ async def test_off(interaction: discord.Interaction):
     gid = str(interaction.guild_id)
     was_on = test.get(gid, False)
     test[gid] = False
+    test_games[gid] = 0  # reset game counter for this guild
+
+    # acknowledge the slash action first
+    await interaction.response.send_message("🧪 Test mode disabled.", ephemeral=True)
 
     if was_on:
-        # 1) Post standings similar to tournament off
+        # 1) Post standings (like tournament off), using TEST wins only
         tw = get_test_wins(gid)  # {user_id: wins}
+
         if tw:
             # Top 3
             champs_embed = discord.Embed(
@@ -873,7 +882,7 @@ async def test_off(interaction: discord.Interaction):
                     )
             await interaction.channel.send(embed=results_embed)
 
-        # 2) “Test Run Complete” message (only when turning off)
+        # 2) “Test Run Complete” message
         msg = (
             "*No crowns today, just drama testing. 🧃😏*\n"
             "Appreciate the rinse run—go flex that test win like it's canon. 😉\n"
@@ -885,6 +894,7 @@ async def test_off(interaction: discord.Interaction):
             description=msg,
             color=discord.Color.greyple()
         ))
+
 
     await interaction.response.send_message("🧪 Test mode disabled.", ephemeral=True)
 
@@ -998,5 +1008,6 @@ if __name__ == "__main__":
         print("Set DISCORD_TOKEN env var.")
     else:
         bot.run(TOKEN)
+
 
 
