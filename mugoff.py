@@ -746,49 +746,79 @@ async def mugoff(interaction: discord.Interaction):
     sessions[guild_id]["banter"] = get_banter_source(guild_id)
     sessions[guild_id]["name_cache"] = {}  # NEW: id -> name
 
-    # Join prompt block with game number support
+    # --- JOIN PROMPT + COUNTDOWN (drop-in replacement) ---
     banter = sessions[guild_id]["banter"]
-    join_prompt = random.choice(banter.get("join_prompt", ["Tap ❌ to join."]))
+    one_liners = banter.get("one_liners", [])
+    join_prompt = random.choice(banter.get("join_prompt", ["Tap ⚔️ to join."]))
     
-    # Determine game number text
+    # Build game_text for title/footers
     if tournament_mode.get(guild_id, {}).get("active", False):
-        game_no = tournament_mode[guild_id]["game_numbers"]
+        game_no = tournament_mode[guild_id].get("game_numbers", 1)
         game_text = f" (Game {game_no})"
     elif test.get(guild_id, False):
+        # test_games must be a global dict; be sure /test_on sets test_games[gid] = 1
         game_no = test_games.get(guild_id, 1)
         game_text = f" (Game {game_no})"
     else:
         game_text = ""
     
-    # Build join title with mode styling
+    # Title varies by mode
     if test.get(guild_id, False):
-        pretty_mode = {
-            "normal": "Test Edition",
-            "tournament": "Test (Tournament)",
-            "dark": "Test AP Edition"
-        }.get(test_style.get(guild_id, "normal"), "Test Edition")
-        join_title = f"💀 MUG-OFF {pretty_mode}{game_text} 💀"
-    elif dark_mode.get(guild_id, False):
-        join_title = f"💀 MUG-OFF Test AP Edition{game_text} 💀"
+        pretty = {"normal": "Test Edition", "tournament": "Test (Tournament)", "dark": "Test AP Edition"}\
+                 .get(test_style.get(guild_id, "normal"), "Test Edition")
+        join_title = f"💀 MUG-OFF {pretty}{game_text} 💀"
     elif tournament_mode.get(guild_id, {}).get("active", False):
-        join_title = f"💀 MUG-OFF Test {game_text} 💀"
+        join_title = f"💀 MUG-OFF Tournament{game_text} 💀"
+    elif dark_mode.get(guild_id, False):
+        join_title = f"💀 MUG-OFF Dark Edition{game_text} 💀"
     else:
         join_title = f"💀 MUG-OFF{game_text} 💀"
     
-    # Send embed
+    # Send join embed
     embed = discord.Embed(title=join_title, description=join_prompt, color=mode_colour(guild_id))
     await interaction.response.send_message(embed=embed)
     
-    # Add :crossed_swords:  reaction for joining
+    # Add the correct join reaction: crossed swords
     join_message = await interaction.original_response()
     try:
-        await join_message.add_reaction(":crossed_swords:")
+        await join_message.add_reaction("⚔️")
+    except Exception:
+        pass
+    
+    # Countdown teasers
+    teasers = random.sample(one_liners, k=min(2, len(one_liners))) or ["Slide fast.", "Last call."]
+    
+    # 30 seconds warning
+    await asyncio.sleep(30)
+    if len(sessions[guild_id]["players"]) >= 0:  # show even if empty; your collector checks the min players
+        emb30 = discord.Embed(
+            title=f"⏱ 30 Seconds Left!{game_text}",
+            description=f"{teasers[0]}\n\n⬇️ **Slide in here:**\n{join_message.jump_url}",
+            color=discord.Color.orange()
+        )
+        await interaction.channel.send(embed=emb30)
+    
+    # 15 seconds warning
+    await asyncio.sleep(15)
+    if len(sessions[guild_id]["players"]) >= 0:
+        emb15 = discord.Embed(
+            title=f"⏱ 15 Seconds Remaining!{game_text}",
+            description=f"{teasers[-1]}\n\n⬇️ **Slide in here:**\n{join_message.jump_url}",
+            color=discord.Color.red()
+        )
+        await interaction.channel.send(embed=emb15)
+    
+    # Final 15 seconds before lock; collector handles the rest
+    await asyncio.sleep(15)
+    
+    # (leave the next line as-is in your file)
+    # await collect_reactions(interaction, join_message, guild_id)
+
     except Exception:
         pass
     
     # Collect reactions
     await collect_reactions(interaction, join_message, guild_id)
-
 
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
 async def mugwar_on(interaction: discord.Interaction):
@@ -1059,6 +1089,7 @@ if __name__ == "__main__":
         print("Set DISCORD_TOKEN env var.")
     else:
         bot.run(TOKEN)
+
 
 
 
