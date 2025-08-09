@@ -746,11 +746,11 @@ async def mugoff(interaction: discord.Interaction):
     sessions[guild_id]["banter"] = get_banter_source(guild_id)
     sessions[guild_id]["name_cache"] = {}  # NEW: id -> name
 
-    # Join prompt block with game number + mode support
+    # Join prompt block with game number + mode support  ✅DROP-IN REPLACEMENT
     banter = sessions[guild_id]["banter"]
-    join_prompt = random.choice(banter.get("join_prompt", ["Tap ⚔️ to join."]))
+    join_prompt = random.choice(banter.get("join_prompt", ["60 seconds left – tap ⚔️ to join."]))
     
-    # Determine game number text
+    # Ensure game numbers start at 1 for test mode
     if tournament_mode.get(guild_id, {}).get("active", False):
         game_no = tournament_mode[guild_id]["game_numbers"]
         game_text = f"(Game {game_no})"
@@ -765,20 +765,24 @@ async def mugoff(interaction: discord.Interaction):
     if test.get(guild_id, False):
         pretty_mode = {
             "normal": "Test Edition",
-            "tournament": "Test (Tournament)",
+            "tournament": "TEST",
             "dark": "Test AP Edition"
         }.get(test_style.get(guild_id, "normal"), "Test Edition")
-    
         join_title = f"💀 MUG-OFF {pretty_mode} {game_text} 💀"
     elif tournament_mode.get(guild_id, {}).get("active", False):
-        join_title = f"💀 MUG-OFF {game_text} 💀"
+        join_title = f"💀 MUG-OFF TEST {game_text} 💀"
     else:
-        join_title = f"💀 MUG-OFF {game_text} 💀"
+        join_title = f"💀 MUG-OFF Live {game_text} 💀"
     
-    # Send embed
+    # Keep a persistent slide link and min players for later checks
+    slide_url = sessions[guild_id].get("slide_url") or "https://discord.com/events/1389230859353325669/1402328966861291531"
+    sessions[guild_id]["slide_url"] = slide_url
+    sessions[guild_id]["min_players"] = 3  # ensure threshold is 3+
+    
+    # Send join embed (keep Slide link in every message)
     embed = discord.Embed(
         title=join_title,
-        description=join_prompt,
+        description=f"{join_prompt}\n\n🔗 [Slide here]({slide_url})",
         color=mode_colour(guild_id)
     )
     await interaction.response.send_message(embed=embed)
@@ -790,23 +794,26 @@ async def mugoff(interaction: discord.Interaction):
     except Exception as e:
         print(f"Reaction error: {e}")
     
-    # Warnings (30s + 15s)
+    # Remember join message id for reaction collection
+    sessions[guild_id]["join_message_id"] = join_message.id
+    
+    # Warnings (30s + 15s) – keep Slide link
     await asyncio.sleep(30)
     await interaction.channel.send(embed=discord.Embed(
         title="⏳ 30 Seconds Left!",
-        description=random.choice(banter.get("one_liners", ["Quick! Tap ⚔️ to join."])),
-        color=mode_colour(guild_id)
-    ))
-    await asyncio.sleep(15)
-    await interaction.channel.send(embed=discord.Embed(
-        title="⏳ 15 Seconds Left!",
-        description=random.choice(banter.get("one_liners", ["Last chance to tap ⚔️!"])),
+        description=f"{random.choice(banter.get('one_liners', ['Quick! Tap ⚔️ to join.']))}\n\n🔗 [Slide here]({slide_url})",
         color=mode_colour(guild_id)
     ))
     
-    # Collect reactions
+    await asyncio.sleep(15)
+    await interaction.channel.send(embed=discord.Embed(
+        title="⏳ 15 Seconds Left!",
+        description=f"{random.choice(banter.get('one_liners', ['Last chance to tap ⚔️!']))}\n\n🔗 [Slide here]({slide_url})",
+        color=mode_colour(guild_id)
+    ))
+    
+    # Collect reactions (your function)
     await collect_reactions(interaction, join_message, guild_id)
-
 
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
 async def mugwar_on(interaction: discord.Interaction):
@@ -1077,6 +1084,7 @@ if __name__ == "__main__":
         print("Set DISCORD_TOKEN env var.")
     else:
         bot.run(TOKEN)
+
 
 
 
