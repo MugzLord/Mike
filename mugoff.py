@@ -35,6 +35,7 @@ sessions = {}           # per-guild game session
 tournament_mode = {}    # {guild_id: {"active": bool, "game_numbers": int}}
 dark_mode = {}          # {guild_id: bool}
 test = {}               # {guild_id: bool}
+test_style = {}         # {guild_id: "normal" | "tournament" | "dark"}
 
 # ==============================
 # Persistent Credits / Wins
@@ -134,6 +135,11 @@ def get_banter_source(guild_id: str):
 # ==============================
 def mode_colour(guild_id: str):
     if test.get(guild_id, False):
+        style = test_style.get(guild_id, "normal")
+        if style == "tournament":
+            return discord.Color.gold()
+        if style == "dark":
+            return discord.Color.purple()
         return discord.Color.greyple()
     if tournament_mode.get(guild_id, {}).get("active", False):
         return discord.Color.gold()
@@ -292,7 +298,7 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
     locked = locked.replace("[player]", f"**{random_player}**")
     await interaction.channel.send(f"{locked} {game_text}")
 
-    await asyncio.sleep(8)
+    await asyncio.sleep(5)
 
     sessions[guild_id]["original_players"] = sessions[guild_id]["players"].copy()
     for uid, nm in sessions[guild_id]["original_players"]:
@@ -353,7 +359,8 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
         eliminations_this_embed = 0
         players_now = len(sessions[guild_id]["players"])
 
-        await asyncio.sleep(5 if players_now < 5 else 8)
+        # pacing
+        await asyncio.sleep(8)
 
         clapbacks_this_round = random.randint(2, 3) if players_now >= 9 else random.randint(1, 3)
 
@@ -509,7 +516,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
         # Send clapback bundle (no prize fields)
         if lines:
             left_line = random.choice(players_left_lines).replace("[x]", str(len(sessions[guild_id]["players"])))
-            lines.append(f"\n\n*{left_line}*")  # italic smaller look
+            lines.append(f"\n\n*{left_line}*")  # add extra space before players-left
 
             # normalize to EMOJI | text & sanitize any leftover brackets
             formatted = []
@@ -568,14 +575,6 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
         save_credits()
 
     await announce_winner(channel, champ_mention, total_prize, guild_id, champ)
-
-    if test.get(guild_id, False):
-        msg = (
-            "*No crowns today, just drama testing. 🧃😏\n"
-            "Appreciate the rinse run, go flex that test win like it's canon. 😉 See you rinsed and ready for the next tournament.\n"
-            "📅 Click here to view the next tournament*"
-        )
-        await channel.send(embed=discord.Embed(title="🧪 Test Run Complete", description=msg, color=discord.Color.greyple()))
 
     sessions.pop(guild_id, None)
 
@@ -782,18 +781,57 @@ async def dark_off_cmd(interaction: discord.Interaction):
 
 # ----- Test Mode toggles (slash) -----
 @bot.tree.command(name="test_on", description="Enable Test mode (no crowns; thank yous copy).")
-async def test_on(interaction: discord.Interaction):
+@app_commands.describe(style="Visual style while in Test mode")
+@app_commands.choices(style=[
+    app_commands.Choice(name="Normal (grey)", value="normal"),
+    app_commands.Choice(name="Tournament (gold)", value="tournament"),
+    app_commands.Choice(name="Dark/AP (purple)", value="dark"),
+])
+async def test_on(interaction: discord.Interaction, style: app_commands.Choice[str] = None):
     gid = str(interaction.guild_id)
     test[gid] = True
+    test_style[gid] = (style.value if style else "normal")
+    pretty = {"normal":"Normal", "tournament":"Tournament", "dark":"Dark/AP"}[test_style[gid]]
     await interaction.response.send_message(
-        "🧪 Test mode enabled — chapters show 'Test – No Crowns this time', prizes use thank-yous.",
+        f"🧪 Test mode enabled — style: **{pretty}**.\n"
+        "Chapters show *Test – No Crowns this time*, prizes use thank-yous.",
         ephemeral=True
     )
+
+@bot.tree.command(name="test_style", description="Change the visual style while Test mode is on.")
+@app_commands.describe(style="Visual style for Test mode")
+@app_commands.choices(style=[
+    app_commands.Choice(name="Normal (grey)", value="normal"),
+    app_commands.Choice(name="Tournament (gold)", value="tournament"),
+    app_commands.Choice(name="Dark/AP (purple)", value="dark"),
+])
+async def test_style_cmd(interaction: discord.Interaction, style: app_commands.Choice[str]):
+    gid = str(interaction.guild_id)
+    if not test.get(gid, False):
+        await interaction.response.send_message("Test mode isn’t enabled. Use `/test_on` first.", ephemeral=True)
+        return
+    test_style[gid] = style.value
+    pretty = {"normal":"Normal", "tournament":"Tournament", "dark":"Dark/AP"}[style.value]
+    await interaction.response.send_message(f"🧪 Test mode style set to **{pretty}**.", ephemeral=True)
 
 @bot.tree.command(name="test_off", description="Disable Test mode.")
 async def test_off(interaction: discord.Interaction):
     gid = str(interaction.guild_id)
+    was_on = test.get(gid, False)
     test[gid] = False
+    if was_on:
+        # send the completion embed once when toggled off
+        msg = (
+            "*No crowns today, just drama testing. 🧃😏*\n"
+            "Appreciate the rinse run—go flex that test win like it's canon. 😉\n"
+            "See you rinsed and ready for the next tournament.\n"
+            "📅 Click here to view the next tournament"
+        )
+        await interaction.channel.send(embed=discord.Embed(
+            title="🧪 Test Run Complete",
+            description=msg,
+            color=discord.Color.greyple()
+        ))
     await interaction.response.send_message("🧪 Test mode disabled.", ephemeral=True)
 
 @bot.tree.command(name="delulumeter", description="Check your total Mug-Off flex stats")
@@ -805,13 +843,15 @@ async def delulumeter(interaction: discord.Interaction):
     normalw = get_normal_wins(guild_id).get(user_id, 0)
     testw = get_test_wins(guild_id).get(user_id, 0)
     brag_coins = get_global_credits().get(user_id, 0)
+    style = test_style.get(guild_id, "normal")
     embed = discord.Embed(
         title="🧠 Delulu Meter: Maxing Out the Madness",
         description=(
             f"**Normal Wins:** {normalw} 🏆\n"
             f"**Tournament Wins:** {tourney} 🏆\n"
             f"**AP (Dark) Wins:** {ap} 👑\n"
-            f"**Test Wins:** {testw} 🧪\n\n"
+            f"**Test Wins:** {testw} 🧪\n"
+            f"**Test Style (if on):** {style}\n\n"
             f"**Total Bragging Coins Earned:** {brag_coins} 💸\n\n"
             "No filters. No facts. Just full-blown delusion.\n\n"
             "🛠️ *This is a Beta Bot. Expect chaos, bugs, and unnecessary drama.*"
@@ -869,8 +909,9 @@ async def helpmate(interaction: discord.Interaction):
         "`/mugwar_off` - End the MugWar and show final results.\n"
         "\n🌫 **Modes**\n"
         "`/dark_on`, `/dark_off` — Toggle Dark (AP+) Edition.\n"
-        "`/test_on`, `/test_off` — Toggle Test mode.\n"
+        "`/test_on` [style], `/test_style` [style], `/test_off` — Test mode controls.\n"
         "\n🧾 **Utility**\n"
+        "`/sync` - Force re-sync commands (admin).\n"
         "`/helpmate` - Show this command guide.\n"
     )
     embed = discord.Embed(title="📚 Command Menu", description=help_text, color=discord.Color.red())
@@ -902,4 +943,3 @@ if __name__ == "__main__":
         print("Set DISCORD_TOKEN env var.")
     else:
         bot.run(TOKEN)
-
