@@ -779,10 +779,10 @@ async def mugoff(interaction: discord.Interaction):
     embed = discord.Embed(title=join_title, description=join_prompt, color=mode_colour(guild_id))
     await interaction.response.send_message(embed=embed)
     
-    # Add ❌ reaction for joining
+    # Add :crossed_swords:  reaction for joining
     join_message = await interaction.original_response()
     try:
-        await join_message.add_reaction("❌")
+        await join_message.add_reaction(":crossed_swords:")
     except Exception:
         pass
     
@@ -1059,6 +1059,7 @@ if __name__ == "__main__":
         print("Set DISCORD_TOKEN env var.")
     else:
         bot.run(TOKEN)
+
 
 
 
