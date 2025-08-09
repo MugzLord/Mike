@@ -87,41 +87,13 @@ def get_banter_source(guild_id: str):
     path = BANTER_DARK if dark_mode.get(guild_id, False) else BANTER_NORMAL
     with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
-        if isinstance(data, dict):
-            return data
-    # safety fallback if file missing/bad
-    return {
-        "join_prompt": ["Tap ⚔️ to join."],
-        "one_liners": ["Slide in or slide out."],
-        "players_locked": ["Roster locked. [player] made it. 🔒"],
-        "clapback_miss": ["[player] swung and missed. Crowd silent."],
-        "self_kill": ["[player] tripped on their own flex. Out."],
-        "one_kill": ["[killer] folded [victim]. Night night."],
-        "two_kills": ["[killer] rinsed [victim1] and [victim2] in one swipe."],
-        "solo_kills": ["Audience booed—[player] vanished."],
-        "revive_banter": ["Rise from the dead: [a] & [b] stumble back in. 🧟"],
-        "winner_burns": ["[player] kept receipts and wrote the ending."],
-        "bragging_rights": ["Pinned at the top till the next rinse."],
-        "players_left": ["[x] left | One by one..."]
-    }
+        return data if isinstance(data, dict) else {}
 
 # ==============================
-# Small helpers (unchanged names)
+# Small helpers (keep names)
 # ==============================
-ROLE_CONFIGS = ["ghost_flexer", "delulu_shield", "double_trouble", "petty_avenger", "spectral_camouflage"]
-ROLE_EMOJIS = {
-    "ghost_flexer": "👻", "delulu_shield": "🛡️", "double_trouble": "💣",
-    "petty_avenger": "🗡️", "spectral_camouflage": "🪥", "early_bird": "🐣"
-}
-
-def assign_random_role(player):
-    return random.choice(ROLE_CONFIGS)
-
-def spooky_name(player, revived_players):
-    return f"👻 {player[1]}" if player in revived_players else player[1]
-
 def mode_colour(guild_id: str):
-    # All embeds per mode color (your rule)
+    # All embeds per mode color (as requested)
     if test.get(guild_id, False):
         return discord.Color.greyple()
     if tournament_mode.get(guild_id, {}).get("active", False):
@@ -131,9 +103,9 @@ def mode_colour(guild_id: str):
     return discord.Color.orange()
 
 def prize_for_mode(guild_id: str, start_count: int):
-    # Prize logic (your rule)
+    # Prize logic
     if test.get(guild_id, False):
-        return "1000 thank yous 😂"
+        return "1000 thank yous 😂"  # text only; no coins
     if tournament_mode.get(guild_id, {}).get("active", False):
         return "500"
     if dark_mode.get(guild_id, False):
@@ -150,6 +122,7 @@ def current_chapter(guild_id: str):
     return random.choice(normal_chapters) if normal_chapters else "The VU Vanity"
 
 def add_pool_fields(embed: discord.Embed, guild_id: str, headcount: int):
+    # ONLY for Prize Pool card
     embed.add_field(name="Headcount", value=str(headcount), inline=False)
     embed.add_field(name="Chapter", value=current_chapter(guild_id), inline=False)
     embed.add_field(name="Winner's Prize", value=prize_for_mode(guild_id, headcount), inline=False)
@@ -247,7 +220,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     guild_id = str(guild_id)
     banter = sessions[guild_id]["banter"]  # use the same source for the whole game
 
-    # Prize Pool (opening)
+    # Prize Pool (opening) — the ONLY embed that shows Headcount/Chapter/Prize/Bragging Rights
     headcount = len(sessions[guild_id]["players"])
     pool_embed = discord.Embed(
         title="💰 Mug-Off Prize Pool 💰",
@@ -272,9 +245,13 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     self_kill_pool = pool("self_kill")
     players_left_lines = banter.get("players_left", ["[x] left | One by one..."])
 
-    # Revival control (0–2)
+    # Revival control (0–2) – schedule to guarantee visibility
     max_revives = random.choice([0, 1, 2])
     sessions[guild_id]["revivals_used"] = 0
+    possible_rounds = list(range(2, 7))
+    random.shuffle(possible_rounds)
+    sessions[guild_id]["revival_rounds"] = sorted(possible_rounds[:max_revives])
+
     sessions[guild_id]["round_num"] = 0
     clapback_count = 0
 
@@ -311,12 +288,12 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                 if not self_kill_pool: self_kill_pool = pool("self_kill")
                 victim = random.choice(sessions[guild_id]["players"])
 
-                role = sessions[guild_id]["revived_roles"].get(victim[0], None)
+                role = sessions[guild_id].get("revived_roles", {}).get(victim[0])
                 if role == "spectral_camouflage" and random.random() < 0.5:
                     lines.append(f"👻 {victim[1]} ghosted the mug with **Spectral Camouflage**! |")
                     continue
                 if role == "delulu_shield":
-                    remaining = sessions[guild_id]["immunity_rounds"].get(victim[0], 0)
+                    remaining = sessions[guild_id].get("immunity_rounds", {}).get(victim[0], 0)
                     if remaining > 0:
                         sessions[guild_id]["immunity_rounds"][victim[0]] = remaining - 1
                         lines.append(f"🛡️ {victim[1]} dodged the mug with **Delulu Shield**! |")
@@ -354,9 +331,9 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                 victim = random.choice(candidates)
                 if not one_kill_pool: one_kill_pool = pool("one_kill")
 
-                role = sessions[guild_id]["revived_roles"].get(victim[0], None)
+                role = sessions[guild_id].get("revived_roles", {}).get(victim[0])
                 if role == "delulu_shield":
-                    remaining = sessions[guild_id]["immunity_rounds"].get(victim[0], 0)
+                    remaining = sessions[guild_id].get("immunity_rounds", {}).get(victim[0], 0)
                     if remaining > 0:
                         sessions[guild_id]["immunity_rounds"][victim[0]] = remaining - 1
                         lines.append(f"🛡️ {victim[1]} dodged the mug with **Delulu Shield**! |")
@@ -385,25 +362,49 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                 eliminations_this_embed += 1
                 lines.append(f"☠️ {out_line} |")
 
-        # Possibly trigger a revival (single embed, 0–2 total)
-        if sessions[guild_id]["revivals_used"] < max_revives and len(sessions[guild_id]["ranks"]) >= 2:
-            if random.random() < 0.15:
-                if not revive_pool: revive_pool = pool("revive_banter")
-                a = sessions[guild_id]["ranks"].pop(0)
-                b = sessions[guild_id]["ranks"].pop(0)
-                sessions[guild_id]["players"].append(a)
-                sessions[guild_id]["players"].append(b)
-                sessions[guild_id]["revivals_used"] += 1
-                rline = random.choice(revive_pool).replace("[a]", f"**{a[1]}**").replace("[b]", f"**{b[1]}**")
-                rev_embed = discord.Embed(
-                    title="🧟 Rise from the Dead",
-                    description=rline,
-                    color=mode_colour(guild_id)
-                )
-                add_pool_fields(rev_embed, guild_id, len(sessions[guild_id]["players"]))
-                await channel.send(embed=rev_embed)
+        # Determine round index (1-based for humans)
+        current_round = sessions[guild_id]["round_num"] + 1
 
-        # Send clapback bundle (single embed)
+        # Scheduled revival (0–2 total), single embed
+        if (sessions[guild_id]["revivals_used"] < max_revives
+            and current_round in sessions[guild_id]["revival_rounds"]
+            and len(sessions[guild_id]["ranks"]) >= 2):
+            if not revive_pool:
+                revive_pool = pool("revive_banter")
+            a = sessions[guild_id]["ranks"].pop(0)
+            b = sessions[guild_id]["ranks"].pop(0)
+            sessions[guild_id]["players"].append(a)
+            sessions[guild_id]["players"].append(b)
+            sessions[guild_id]["revivals_used"] += 1
+
+            rline = random.choice(revive_pool).replace("[a]", f"**{a[1]}**").replace("[b]", f"**{b[1]}**")
+            rev_embed = discord.Embed(
+                title="🧟 Rise from the Dead",
+                description=rline,
+                color=mode_colour(guild_id)
+            )
+            await channel.send(embed=rev_embed)
+        # Fallback small chance if scheduled couldn't run
+        elif (sessions[guild_id]["revivals_used"] < max_revives
+              and len(sessions[guild_id]["ranks"]) >= 2
+              and random.random() < 0.10):
+            if not revive_pool:
+                revive_pool = pool("revive_banter")
+            a = sessions[guild_id]["ranks"].pop(0)
+            b = sessions[guild_id]["ranks"].pop(0)
+            sessions[guild_id]["players"].append(a)
+            sessions[guild_id]["players"].append(b)
+            sessions[guild_id]["revivals_used"] += 1
+
+            rline = random.choice(revive_pool).replace("[a]", f"**{a[1]}**").replace("[b]", f"**{b[1]}**")
+            rev_embed = discord.Embed(
+                title="🧟 Rise from the Dead",
+                description=rline,
+                color=mode_colour(guild_id)
+            )
+            await channel.send(embed=rev_embed)
+
+        # Send clapback bundle (single embed) — NO prize fields here
         if lines:
             left_line = random.choice(players_left_lines).replace("[x]", str(len(sessions[guild_id]["players"])))
             lines.append(left_line)
@@ -413,7 +414,6 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                 description=desc,
                 color=mode_colour(guild_id)
             )
-            add_pool_fields(embed, guild_id, len(sessions[guild_id]["players"]))
             await channel.send(embed=embed)
 
         sessions[guild_id]["round_num"] += 1
@@ -423,30 +423,27 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     winner_name = champ[1]
     game_text = f" (Game {tournament_mode[guild_id]['game_numbers']})" if tournament_mode.get(guild_id, {}).get("active", False) else ""
 
-    # Last Laugh (must include (Game #) in title)
+    # Last Laugh must include (Game #) in title — NO prize fields here
     burn = random.choice(banter.get("winner_burns", ["[player] wins by pure sauce."])).replace("[player]", winner_name)
     last_laugh = discord.Embed(
         title=f"👑 Last Laugh 👑{game_text}",
         description=burn,
         color=mode_colour(guild_id)
     )
-    add_pool_fields(last_laugh, guild_id, 1)
     await channel.send(embed=last_laugh)
 
-    # Prize crediting per mode
+    # Prize crediting
     member = discord.utils.get(channel.guild.members, display_name=winner_name)
     champ_mention = member.mention if member else winner_name
 
-    # Prize logic
     if tournament_mode.get(guild_id, {}).get("active", False):
         total_prize = 500
-        add_tourney_win(champ[0], guild_id)   # track wins (used for Tournament Wins)
+        add_tourney_win(champ[0], guild_id)   # Tournament Wins
     elif dark_mode.get(guild_id, False):
         total_prize = 500
-        # Reuse same wins store to show **AP Wins** (keeps your snippet behavior)
-        add_tourney_win(champ[0], guild_id)
+        add_tourney_win(champ[0], guild_id)   # reuse same store to display AP Wins
     elif test.get(guild_id, False):
-        total_prize = 0  # thank yous only text
+        total_prize = 0  # thank yous text only
     else:
         total_prize = 50 * len(sessions[guild_id]["original_players"])
 
@@ -457,7 +454,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
 
     await announce_winner(channel, champ_mention, total_prize, guild_id, champ)
 
-    # After Test run finale message (your copy)
+    # After Test run finale message
     if test.get(guild_id, False):
         msg = (
             "*No crowns today, just drama testing. 🧃😏\n"
@@ -470,7 +467,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     sessions.pop(guild_id, None)
 
 # ==============================
-# Winner Announce (EXACT layout by mode)
+# Winner Announce (exact per mode)
 # ==============================
 async def announce_winner(channel: discord.TextChannel, champ_mention: str, total_prize: int, guild_id: str, champ: tuple):
     gid = str(guild_id)
@@ -478,7 +475,7 @@ async def announce_winner(channel: discord.TextChannel, champ_mention: str, tota
     is_dark = dark_mode.get(gid, False)
     is_test = test.get(gid, False)
 
-    # ----- Compute extra line per mode -----
+    # Extra line per mode
     extra_line = ""
     if is_tourney:
         tourney_wins = get_tourney_wins(gid)
@@ -488,20 +485,16 @@ async def announce_winner(channel: discord.TextChannel, champ_mention: str, tota
         tourney_wins = get_tourney_wins(gid)
         wins = tourney_wins.get(str(champ[0]), 0)
         extra_line = f"\n**AP Wins:** {wins} 🏆"
-    else:
-        extra_line = ""
 
-    # ----- Winner Card Embed (same text, mode color) -----
-    mode_color = mode_colour(gid)
+    # Winner card — color per mode (Normal=orange, Tourney=gold, Dark=purple, Test=greyple)
     await channel.send(embed=discord.Embed(
         title="💪 __WINNER!__",
         description=f"{champ_mention} 🎉\n\n**Reward:** {total_prize} 🪙{extra_line}",
-        color=mode_color
+        color=mode_colour(gid)
     ))
 
-    # --- Crown / AP Holder boards ---
+    # Tournament Crown Holder (gold)
     if is_tourney:
-        # Tournament Crown Holder board (ALL GOLD embeds per your rule)
         crown_data = get_tourney_wins(gid)
         crown_lines = []
         for player_id, wins in sorted(crown_data.items(), key=lambda x: x[1], reverse=True):
@@ -516,9 +509,9 @@ async def announce_winner(channel: discord.TextChannel, champ_mention: str, tota
                 color=discord.Color.gold()
             ))
 
+    # Dark/AP Crown Holder (purple)
     if is_dark:
-        # AP Crown Holder board (DARK MODE ONLY, purple)
-        crown_data = get_tourney_wins(gid)  # sharing same store per your snippet
+        crown_data = get_tourney_wins(gid)  # reuse store to display AP Wins
         crown_lines = []
         for player_id, wins in sorted(crown_data.items(), key=lambda x: x[1], reverse=True):
             if wins > 0:
@@ -532,7 +525,7 @@ async def announce_winner(channel: discord.TextChannel, champ_mention: str, tota
                 color=discord.Color.purple()
             ))
 
-    # --- Top Rinsers (Normal only) ---
+    # Top Rinsers (Normal only)
     if not is_tourney and not is_dark and not is_test:
         top_rinsers = sessions.get(gid, {}).get("ranks", [])[-3:]
         if top_rinsers:
@@ -606,8 +599,7 @@ async def mugoff(interaction: discord.Interaction):
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
 async def mugwar_on(interaction: discord.Interaction):
     guild_id = str(interaction.guild.id)
-    # internal counter begins at 0; first /mugoff increments to 1 before display
-    tournament_mode[guild_id] = {"active": True, "game_numbers": 0}
+    tournament_mode[guild_id] = {"active": True, "game_numbers": 0}  # first /mugoff -> Game 1
     await interaction.response.send_message("Mug-War is active! Don’t worry, we’ll remember your L forever. ✅", ephemeral=True)
 
 @bot.tree.command(name="mugwar_off", description="End the current MugWar Tournament")
@@ -641,7 +633,7 @@ async def mugwar_off(interaction: discord.Interaction):
             results_embed.add_field(name=f"{member.display_name}", value=f"{wins} MugWar win(s) — **{credits} Thank Yous 🫶😁**", inline=False)
     await interaction.channel.send(embed=results_embed)
 
-    # 3) Final message (your copy)
+    # 3) Final message
     final_embed = discord.Embed(
         title="✅ MugWar is officially over",
         description=(
@@ -651,20 +643,36 @@ async def mugwar_off(interaction: discord.Interaction):
         color=discord.Color.gold()
     )
     await interaction.channel.send(embed=final_embed)
-
     await interaction.followup.send("✅ MugWar Tournament ended!", ephemeral=True)
 
-@bot.tree.command(name="dark_on", description="Enable Dark Edition banter.")
+# ----- Dark Mode toggles (slash) -----
+@bot.tree.command(name="dark_on", description="Enable Dark (AP+) Edition mode for this server.")
 async def dark_on_cmd(interaction: discord.Interaction):
     guild_id = str(interaction.guild_id)
     dark_mode[guild_id] = True
-    await interaction.response.send_message("✅ Dark Edition enabled. Mug-Off will now use banter_adult.json.", ephemeral=True)
+    await interaction.response.send_message("🌑 Dark (AP+) Edition is now enabled for this server.", ephemeral=True)
 
-@bot.tree.command(name="dark_off", description="Disable Dark Edition banter.")
+@bot.tree.command(name="dark_off", description="Disable Dark (AP+) Edition mode for this server.")
 async def dark_off_cmd(interaction: discord.Interaction):
     guild_id = str(interaction.guild_id)
     dark_mode[guild_id] = False
-    await interaction.response.send_message("☑️ Dark Edition disabled. Back to regular roasting.", ephemeral=True)
+    await interaction.response.send_message("🌞 Dark (AP+) Edition is now disabled for this server.", ephemeral=True)
+
+# ----- Test Mode toggles (slash) -----
+@bot.tree.command(name="test_on", description="Enable Test mode (no crowns; thank yous copy).")
+async def test_on(interaction: discord.Interaction):
+    gid = str(interaction.guild_id)
+    test[gid] = True
+    await interaction.response.send_message(
+        "🧪 Test mode enabled — chapters show 'Test – No Crowns this time', prizes use thank-yous.",
+        ephemeral=True
+    )
+
+@bot.tree.command(name="test_off", description="Disable Test mode.")
+async def test_off(interaction: discord.Interaction):
+    gid = str(interaction.guild_id)
+    test[gid] = False
+    await interaction.response.send_message("🧪 Test mode disabled.", ephemeral=True)
 
 @bot.tree.command(name="delulumeter", description="Check your total Mug-Off flex stats")
 async def delulumeter(interaction: discord.Interaction):
@@ -729,6 +737,9 @@ async def helpmate(interaction: discord.Interaction):
         "\n👑 **Tournament Commands**\n"
         "`/mugwar_on` - Start a new MugWar tournament.\n"
         "`/mugwar_off` - End the MugWar and show final results.\n"
+        "\n🌫 **Modes**\n"
+        "`/dark_on`, `/dark_off` — Toggle Dark (AP+) Edition.\n"
+        "`/test_on`, `/test_off` — Toggle Test mode.\n"
         "\n🧾 **Utility**\n"
         "`/helpmate` - Show this command guide.\n"
     )
@@ -752,21 +763,6 @@ async def submit_banter(interaction: discord.Interaction, banter: str):
         await interaction.response.send_message("✅ Cheers! Your banter’s been submitted for review.", ephemeral=True)
     except Exception:
         await interaction.response.send_message("⚠️ Couldn’t save your banter. Blame the tech gremlins.", ephemeral=True)
-
-# ==============================
-# (Optional) Test toggles if you want them from chat
-# ==============================
-@bot.tree.command(name="test_on", description="Enable Test mode (no crowns; thank yous copy).")
-async def test_on(interaction: discord.Interaction):
-    gid = str(interaction.guild_id)
-    test[gid] = True
-    await interaction.response.send_message("🧪 Test mode enabled. Chapters show 'Test – No Crowns this time'.", ephemeral=True)
-
-@bot.tree.command(name="test_off", description="Disable Test mode.")
-async def test_off(interaction: discord.Interaction):
-    gid = str(interaction.guild_id)
-    test[gid] = False
-    await interaction.response.send_message("🧪 Test mode disabled.", ephemeral=True)
 
 # ==============================
 # Run
