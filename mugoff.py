@@ -804,7 +804,9 @@ async def mugoff(interaction: discord.Interaction):
         join_title = f"💀 MUG-OFF Live {game_text} 💀"
     
     # Keep a persistent slide link and min players for later checks
-    slide_url = sessions[guild_id].get("slide_url") or ""https://YOUR_SLIDE_URL""
+    # simplest: hardcode a link
+    slide_url = sessions[guild_id].get("slide_url") or "https://YOUR_SLIDE_URL"
+
     sessions[guild_id]["slide_url"] = slide_url
     sessions[guild_id]["min_players"] = 3  # ensure threshold is 3+
     
@@ -1113,6 +1115,7 @@ if __name__ == "__main__":
         print("Set DISCORD_TOKEN env var.")
     else:
         bot.run(TOKEN)
+
 
 
 
