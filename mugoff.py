@@ -746,18 +746,49 @@ async def mugoff(interaction: discord.Interaction):
     sessions[guild_id]["banter"] = get_banter_source(guild_id)
     sessions[guild_id]["name_cache"] = {}  # NEW: id -> name
 
+    # Join prompt block with game number support
     banter = sessions[guild_id]["banter"]
-    join_prompt = random.choice(banter.get("join_prompt", ["Tap ⚔️ to join."]))
-    join_title = f"💀 MUG-OFF{game_text} 💀"
+    join_prompt = random.choice(banter.get("join_prompt", ["Tap ❌ to join."]))
+    
+    # Determine game number text
+    if tournament_mode.get(guild_id, {}).get("active", False):
+        game_no = tournament_mode[guild_id]["game_numbers"]
+        game_text = f" (Game {game_no})"
+    elif test.get(guild_id, False):
+        game_no = test_games.get(guild_id, 1)
+        game_text = f" (Game {game_no})"
+    else:
+        game_text = ""
+    
+    # Build join title with mode styling
+    if test.get(guild_id, False):
+        pretty_mode = {
+            "normal": "Test Edition",
+            "tournament": "Test (Tournament)",
+            "dark": "Test AP Edition"
+        }.get(test_style.get(guild_id, "normal"), "Test Edition")
+        join_title = f"💀 MUG-OFF {pretty_mode}{game_text} 💀"
+    elif dark_mode.get(guild_id, False):
+        join_title = f"💀 MUG-OFF Test AP Edition{game_text} 💀"
+    elif tournament_mode.get(guild_id, {}).get("active", False):
+        join_title = f"💀 MUG-OFF Test {game_text} 💀"
+    else:
+        join_title = f"💀 MUG-OFF{game_text} 💀"
+    
+    # Send embed
     embed = discord.Embed(title=join_title, description=join_prompt, color=mode_colour(guild_id))
     await interaction.response.send_message(embed=embed)
+    
+    # Add ❌ reaction for joining
     join_message = await interaction.original_response()
     try:
-        await join_message.add_reaction("⚔️")
+        await join_message.add_reaction("❌")
     except Exception:
         pass
-
+    
+    # Collect reactions
     await collect_reactions(interaction, join_message, guild_id)
+
 
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
 async def mugwar_on(interaction: discord.Interaction):
@@ -1028,6 +1059,7 @@ if __name__ == "__main__":
         print("Set DISCORD_TOKEN env var.")
     else:
         bot.run(TOKEN)
+
 
 
 
