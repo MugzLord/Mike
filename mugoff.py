@@ -195,13 +195,29 @@ def with_pipe(emoji: str, text: str) -> str:
 # ==============================
 # Ready
 # ==============================
-@bot.event
-async def on_ready():
+async def _sync_all():
     try:
-        synced = await bot.tree.sync()
-        print(f"✅ Logged in as {bot.user} | Synced {len(synced)} commands")
+        # Per-guild sync for instant availability
+        for g in bot.guilds:
+            await bot.tree.sync(guild=g)
+        # Global sync as fallback
+        await bot.tree.sync()
+        print(f"✅ Commands synced for {len(bot.guilds)} guild(s).")
     except Exception as e:
         print(f"❌ Failed to sync commands: {e}")
+
+@bot.event
+async def on_ready():
+    print(f"✅ Logged in as {bot.user}")
+    await _sync_all()
+
+@bot.event
+async def on_guild_join(guild: discord.Guild):
+    try:
+        await bot.tree.sync(guild=guild)
+        print(f"🔁 Synced commands to new guild: {guild.id}")
+    except Exception as e:
+        print(f"❌ Sync on join failed for {guild.id}: {e}")
 
 # ==============================
 # JOIN WINDOW
@@ -614,6 +630,17 @@ async def announce_winner(channel: discord.TextChannel, champ_mention: str, tota
 
 # ==============================
 # Slash Commands (prefix = slash)
+# ==============================
+# Admin: force-sync commands if Discord caches weirdly
+@bot.tree.command(name="sync", description="Force re-sync of slash commands in this server (admin only)")
+@app_commands.checks.has_permissions(administrator=True)
+async def sync_cmd(interaction: discord.Interaction):
+    try:
+        await bot.tree.sync(guild=interaction.guild)
+        await interaction.response.send_message("✅ Commands re-synced for this server.", ephemeral=True)
+    except Exception as e:
+        await interaction.response.send_message(f"❌ Sync failed: {e}", ephemeral=True)
+
 # ==============================
 @bot.tree.command(name="mugoff", description="Start a Mug-Off")
 async def mugoff(interaction: discord.Interaction):
