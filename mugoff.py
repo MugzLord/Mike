@@ -571,8 +571,17 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: int):
 # =========================
 @tree.command(name="mugoff", description="Start a Mug-Off game in this channel.")
 async def slash_mugoff(interaction: discord.Interaction):
-    await interaction.response.defer(ephemeral=False)
-    await run_mugoff(interaction.channel, interaction.guild_id)
+    # ACK instantly so Discord is happy
+    await interaction.response.send_message(
+        "⚔️ Spinning up Mug-Off… watch this channel.",
+        ephemeral=True
+    )
+    try:
+        await run_mugoff(interaction.channel, interaction.guild_id)
+    except Exception as e:
+        # if anything blows up, you still respond to the same interaction
+        await interaction.followup.send(f"❌ Mug-Off crashed: {e}")
+
 
 @tree.command(name="mugwar", description="Toggle Tournament mode: on/off")
 @app_commands.describe(state="on or off")
@@ -636,3 +645,4 @@ def run():
     if not token:
         raise RuntimeError("Set DISCORD_TOKEN in environment.")
     bot.run(token)
+
