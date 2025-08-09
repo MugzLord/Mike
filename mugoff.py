@@ -550,7 +550,15 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     # Winner stage
     champ = sessions[guild_id]["players"][0]
     winner_name = name_from_cache(channel, guild_id, champ[0], champ[1])
-    game_text = f" (Game {tournament_mode[guild_id]['game_numbers']})" if tournament_mode.get(guild_id, {}).get("active", False) else ""
+    if tournament_mode.get(guild_id, {}).get("active", False):
+        game_no = tournament_mode[guild_id]["game_numbers"]
+        game_text = f" (Game {game_no})"
+    elif test.get(guild_id, False):
+        game_no = test_games.get(guild_id, 1)
+        game_text = f" (Game {game_no})"
+    else:
+        game_text = ""
+
 
     burn = random.choice(banter.get("winner_burns", ["[player] wins by pure sauce."]))
     burn = fill(burn, player=winner_name)
@@ -990,4 +998,5 @@ if __name__ == "__main__":
         print("Set DISCORD_TOKEN env var.")
     else:
         bot.run(TOKEN)
+
 
