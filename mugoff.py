@@ -293,15 +293,44 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
             embed = discord.Embed(title=f"⏱ 15 Seconds Remaining!{game_text}", description=desc, color=discord.Color.red())
             await interaction.channel.send(embed=embed)
 
-    if len(sessions[guild_id]["players"]) <= 1:
-        embed = discord.Embed(
-            title="🪞 Not Enough Mugs to Rinse",
-            description="You can’t have a mug-off with just one poser. Grab a few more delulus first.",
-            color=discord.Color.greyple()
-        )
-        await interaction.channel.send(embed=embed)
-        sessions[guild_id]["running"] = False
-        return
+        # --- Final verify: refetch reaction users to avoid missed events ---
+        MIN_PLAYERS = sessions.get(guild_id, {}).get("min_players", 3)
+    
+        try:
+            msg = await interaction.channel.fetch_message(join_message.id)
+            users = []
+            for r in msg.reactions:
+                if str(r.emoji) == "⚔️":
+                    try:
+                        users = await r.users().flatten()  # discord.py <2.3 style
+                    except AttributeError:
+                        users = [u async for u in r.users()]  # discord.py 2.x style
+                    break
+    
+            # merge into sessions list (non-bots, unique by id)
+            sessions[guild_id].setdefault("players", [])
+            seen = {uid for uid, _ in sessions[guild_id]["players"]}
+            for u in users:
+                if getattr(u, "bot", False):
+                    continue
+                if u.id not in seen:
+                    disp = safe_name(getattr(u, "display_name", None) or getattr(u, "name", None))
+                    sessions[guild_id]["players"].append((u.id, disp))
+                    sessions[guild_id].setdefault("name_cache", {})[str(u.id)] = disp
+                    seen.add(u.id)
+        except Exception as e:
+            print(f"[join verify fallback] {e}")
+    
+        headcount = len(sessions[guild_id]["players"])
+        if headcount < MIN_PLAYERS:
+            embed = discord.Embed(
+                title="🪞 Not Enough Mugs to Rinse",
+                description="You can’t have a mug-off with just one poser. Grab a few more delulus first.",
+                color=discord.Color.greyple()
+            )
+            await interaction.channel.send(embed=embed)
+            sessions[guild_id]["running"] = False
+            return
 
     locked = random.choice(banter.get("players_locked", ["Roster locked. [player] made it."]))
     random_player = safe_name(random.choice(sessions[guild_id]["players"])[1])
@@ -775,7 +804,7 @@ async def mugoff(interaction: discord.Interaction):
         join_title = f"💀 MUG-OFF Live {game_text} 💀"
     
     # Keep a persistent slide link and min players for later checks
-    slide_url = sessions[guild_id].get("slide_url") or "https://discord.com/events/1389230859353325669/1402328966861291531"
+    slide_url = sessions[guild_id].get("slide_url") or ""https://YOUR_SLIDE_URL""
     sessions[guild_id]["slide_url"] = slide_url
     sessions[guild_id]["min_players"] = 3  # ensure threshold is 3+
     
@@ -1084,6 +1113,7 @@ if __name__ == "__main__":
         print("Set DISCORD_TOKEN env var.")
     else:
         bot.run(TOKEN)
+
 
 
 
