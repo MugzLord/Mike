@@ -44,10 +44,11 @@ if os.path.exists(WIN_FILE):
         user_credits = json.load(f)
     # migrate old flat format if needed
     if isinstance(user_credits, dict) and user_credits and all(isinstance(k, str) and k.isdigit() for k in user_credits.keys()):
-        user_credits = {"global": user_credits, "servers": {}, "tourney_wins": {}}
+        user_credits = {"global": user_credits, "servers": {}, "tourney_wins": {}, "ap_wins": {}, "normal_wins": {}, "test_wins": {}}
 else:
-    user_credits = {"global": {}, "servers": {}, "tourney_wins": {}}
+    user_credits = {"global": {}, "servers": {}, "tourney_wins": {}, "ap_wins": {}, "normal_wins": {}, "test_wins": {}}
 
+# ---- save/load helpers ----
 def save_credits():
     with open(WIN_FILE, "w", encoding="utf-8") as f:
         json.dump(user_credits, f, ensure_ascii=False, indent=2)
@@ -58,6 +59,7 @@ def get_server_credits(guild_id: str):
 def get_global_credits():
     return user_credits.setdefault("global", {})
 
+# ---- per-mode wins (kept separate) ----
 def get_tourney_wins(guild_id=None):
     tw = user_credits.setdefault("tourney_wins", {})
     if guild_id is None:
@@ -66,6 +68,39 @@ def get_tourney_wins(guild_id=None):
 
 def add_tourney_win(user_id: int, guild_id: str):
     wins = get_tourney_wins(guild_id)
+    wins[str(user_id)] = wins.get(str(user_id), 0) + 1
+    save_credits()
+
+def get_ap_wins(guild_id=None):
+    ap = user_credits.setdefault("ap_wins", {})
+    if guild_id is None:
+        return ap
+    return ap.setdefault(str(guild_id), {})
+
+def add_ap_win(user_id: int, guild_id: str):
+    wins = get_ap_wins(guild_id)
+    wins[str(user_id)] = wins.get(str(user_id), 0) + 1
+    save_credits()
+
+def get_normal_wins(guild_id=None):
+    nw = user_credits.setdefault("normal_wins", {})
+    if guild_id is None:
+        return nw
+    return nw.setdefault(str(guild_id), {})
+
+def add_normal_win(user_id: int, guild_id: str):
+    wins = get_normal_wins(guild_id)
+    wins[str(user_id)] = wins.get(str(user_id), 0) + 1
+    save_credits()
+
+def get_test_wins(guild_id=None):
+    tw = user_credits.setdefault("test_wins", {})
+    if guild_id is None:
+        return tw
+    return tw.setdefault(str(guild_id), {})
+
+def add_test_win(user_id: int, guild_id: str):
+    wins = get_test_wins(guild_id)
     wins[str(user_id)] = wins.get(str(user_id), 0) + 1
     save_credits()
 
@@ -94,7 +129,6 @@ def get_banter_source(guild_id: str):
 # ==============================
 
 def mode_colour(guild_id: str):
-    # Colors per mode
     if test.get(guild_id, False):
         return discord.Color.greyple()
     if tournament_mode.get(guild_id, {}).get("active", False):
@@ -105,9 +139,8 @@ def mode_colour(guild_id: str):
 
 
 def prize_for_mode(guild_id: str, start_count: int):
-    # Prize logic
     if test.get(guild_id, False):
-        return "1M thank yous 😂"
+        return "1000 thank yous 😂"
     if tournament_mode.get(guild_id, {}).get("active", False):
         return "500"
     if dark_mode.get(guild_id, False):
@@ -142,7 +175,6 @@ def safe_name(name: str):
 
 # ensure any stray placeholders are replaced and pipe formatting is correct
 def fix_placeholders(text: str, mapping: dict) -> str:
-    # support multiple variants
     variants = {
         "[victim]": mapping.get("victim", "Unknown Player"),
         "[victim1]": mapping.get("victim", "Unknown Player"),
@@ -158,7 +190,6 @@ def fix_placeholders(text: str, mapping: dict) -> str:
     return text
 
 def with_pipe(emoji: str, text: str) -> str:
-    # force formatting: "<emoji> | <text>"
     return f"{emoji} | {text}"
 
 # ==============================
@@ -267,7 +298,6 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
         return lst
 
     miss_pool = pool("clapback_miss")
-    one_liner_pool = pool("one_liners")
     revive_pool = pool("revive_banter")
     solo_pool = pool("solo_kills")
     one_kill_pool = pool("one_kill")
@@ -275,17 +305,13 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     self_kill_pool = pool("self_kill")
     players_left_lines = banter.get("players_left", ["[x] left | One by one..."])
 
-    # Revival control (0–2)
+    # Revival control & triggers
     max_revives = random.choice([0, 1, 2])
     sessions[guild_id]["revivals_used"] = 0
     sessions[guild_id]["round_num"] = 0
     clapback_count = 0
-    total_kills = 0  # track total eliminations to enable threshold revival
-
-    # Precompute explicit revival triggers
-    # Test mode => trigger on clapbacks 2 and 4 (if available)
+    total_kills = 0
     test_triggers = {2, 4} if test.get(guild_id, False) else set()
-    # Small game (6-7 players) => trigger at 5 and 9 total kills (if players remain in ranks)
     small_game = 5 < initial_player_count < 8
     kill_triggers = {5, 9} if small_game else set()
 
@@ -312,9 +338,9 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                 if not miss_pool: miss_pool = pool("clapback_miss")
                 target = random.choice(sessions[guild_id]["players"])
                 name = safe_name(target[1])
-                line = random.choice(miss_pool).replace("[player]", name).replace("[name]", name)
+                line = fix_placeholders(random.choice(miss_pool), {"player": name})
                 if line.strip():
-                    pass
+                    lines.append(with_pipe("🤡", line))
                 continue
 
             # Self Kill
@@ -325,13 +351,13 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
 
                 role = sessions[guild_id].get("revived_roles", {}).get(victim[0])
                 if role == "spectral_camouflage" and random.random() < 0.5:
-                    lines.append(f"👻 {vname} ghosted the mug with **Spectral Camouflage**! |")
+                    lines.append(with_pipe("👻", f"{vname} ghosted the mug with **Spectral Camouflage**!"))
                     continue
                 if role == "delulu_shield":
                     remaining = sessions[guild_id].get("immunity_rounds", {}).get(victim[0], 0)
                     if remaining > 0:
                         sessions[guild_id]["immunity_rounds"][victim[0]] = remaining - 1
-                        pass
+                        lines.append(with_pipe("🛡️", f"{vname} dodged the mug with **Delulu Shield**!"))
                         continue
 
                 out_line = random.choice(self_kill_pool).replace("[player]", f"~~{vname}~~")
@@ -340,7 +366,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                 eliminations_this_embed += 1
                 total_kills += 1
                 if out_line.strip():
-                    lines.append(f"🔪 {out_line} |")
+                    lines.append(with_pipe("🔪", out_line))
                 continue
 
             # Two Kills
@@ -362,7 +388,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                 eliminations_this_embed += 2
                 total_kills += 2
                 if line.strip():
-                    lines.append(f"💀🪦 {line} |")
+                    lines.append(with_pipe("💀🪦", line))
                 continue
 
             # One Kill
@@ -379,10 +405,10 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                     remaining = sessions[guild_id].get("immunity_rounds", {}).get(victim[0], 0)
                     if remaining > 0:
                         sessions[guild_id]["immunity_rounds"][victim[0]] = remaining - 1
-                        pass
+                        lines.append(with_pipe("🛡️", f"{vname} dodged the mug with **Delulu Shield**!"))
                         continue
                 if role == "spectral_camouflage" and random.random() < 0.5:
-                    lines.append(f"👻 {vname} ghosted the mug with **Spectral Camouflage**! |")
+                    lines.append(with_pipe("👻", f"{vname} ghosted the mug with **Spectral Camouflage**!"))
                     continue
 
                 out_line = random.choice(one_kill_pool)\
@@ -394,7 +420,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                 eliminations_this_embed += 1
                 total_kills += 1
                 if out_line.strip():
-                    lines.append(f"☠️ {out_line} |")
+                    lines.append(with_pipe("☠️", out_line))
                 continue
 
             # Solo Kill Fallback
@@ -408,17 +434,13 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                 eliminations_this_embed += 1
                 total_kills += 1
                 if out_line.strip():
-                    lines.append(f"☠️ {out_line} |")
+                    lines.append(with_pipe("☠️", out_line))
 
         # --- Revival triggers (deterministic) ---
         revival_possible = len(sessions[guild_id]["ranks"]) >= 2 and sessions[guild_id]["revivals_used"] < max_revives
         should_revive = False
-
-        # Test mode rule: after 2nd (and 4th) clapback
         if revival_possible and clapback_count in test_triggers:
             should_revive = True
-
-        # Small game (6-7 players): after 5th (and 9th) total kill
         if revival_possible and total_kills in kill_triggers:
             should_revive = True
 
@@ -442,7 +464,11 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
 
         # Send clapback bundle (no prize fields)
         if lines:
-            # Normalize formatting: put pipe after emoji and clean placeholders if any slipped through
+            left_line = random.choice(players_left_lines).replace("[x]", str(len(sessions[guild_id]["players"])))
+            # add a blank line then an italic players_left for smaller look
+            lines.append(f"\n*{left_line}*")
+
+            # normalize to EMOJI | text
             formatted = []
             for l in lines:
                 l = l.rstrip().rstrip("|").strip()
@@ -450,16 +476,10 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                     emoji, rest = l.split(" ", 1)
                 else:
                     emoji, rest = "•", l
-                # generic placeholder clean-up (safety net)
                 rest = re.sub(r"\[(victim1|victim2|victim|killer|player|name)\]", "Unknown Player", rest)
                 formatted.append(with_pipe(emoji, rest))
 
-            left_line = random.choice(players_left_lines).replace("[x]", str(len(sessions[guild_id]["players"])))
-            formatted.append(f"
-*{left_line}*")
-
-            desc = "
-".join(formatted) if formatted else "—"
+            desc = "\n".join(formatted) if formatted else "—"
             embed = discord.Embed(
                 title=f"⚔️ Clapback {clapback_count}",
                 description=desc,
@@ -490,11 +510,13 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
         add_tourney_win(champ[0], guild_id)
     elif dark_mode.get(guild_id, False):
         total_prize = 500
-        add_tourney_win(champ[0], guild_id)   # reuse for AP Wins count
+        add_ap_win(champ[0], guild_id)
     elif test.get(guild_id, False):
         total_prize = 0
+        add_test_win(champ[0], guild_id)
     else:
         total_prize = 50 * len(sessions[guild_id]["original_players"])
+        add_normal_win(champ[0], guild_id)
 
     if total_prize > 0:
         get_global_credits()[str(champ[0])] = get_global_credits().get(str(champ[0]), 0) + total_prize
@@ -528,9 +550,17 @@ async def announce_winner(channel: discord.TextChannel, champ_mention: str, tota
         wins = tourney_wins.get(str(champ[0]), 0)
         extra_line = f"\n**Tournament Wins:** {wins} 🏆"
     elif is_dark:
-        tourney_wins = get_tourney_wins(gid)
-        wins = tourney_wins.get(str(champ[0]), 0)
+        ap_wins = get_ap_wins(gid)
+        wins = ap_wins.get(str(champ[0]), 0)
         extra_line = f"\n**AP Wins:** {wins} 🏆"
+    elif is_test:
+        tw = get_test_wins(gid)
+        wins = tw.get(str(champ[0]), 0)
+        extra_line = f"\n**Test Wins:** {wins} 🧪"
+    else:
+        nw = get_normal_wins(gid)
+        wins = nw.get(str(champ[0]), 0)
+        extra_line = f"\n**Normal Wins:** {wins} 🏆"
 
     await channel.send(embed=discord.Embed(
         title="💪 __WINNER!__",
@@ -554,7 +584,7 @@ async def announce_winner(channel: discord.TextChannel, champ_mention: str, tota
             ))
 
     if is_dark:
-        crown_data = get_tourney_wins(gid)
+        crown_data = get_ap_wins(gid)
         crown_lines = []
         for player_id, wins in sorted(crown_data.items(), key=lambda x: x[1], reverse=True):
             if wins > 0:
@@ -568,6 +598,7 @@ async def announce_winner(channel: discord.TextChannel, champ_mention: str, tota
                 color=discord.Color.purple()
             ))
 
+    # Normal mode still shows Top Rinsers (per game) — not cross-game crowns
     if not is_tourney and not is_dark and not is_test:
         top_rinsers = sessions.get(gid, {}).get("ranks", [])[-3:]
         if top_rinsers:
@@ -638,7 +669,7 @@ async def mugoff(interaction: discord.Interaction):
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
 async def mugwar_on(interaction: discord.Interaction):
     guild_id = str(interaction.guild.id)
-    tournament_mode[guild_id] = {"active": True, "game_numbers": 0}  # first /mugoff => Game 1
+    tournament_mode[guild_id] = {"active": True, "game_numbers": 0}
     await interaction.response.send_message("Mug-War is active! Don’t worry, we’ll remember your L forever. ✅", ephemeral=True)
 
 @bot.tree.command(name="mugwar_off", description="End the current MugWar Tournament")
@@ -714,14 +745,22 @@ async def test_off(interaction: discord.Interaction):
 async def delulumeter(interaction: discord.Interaction):
     guild_id = str(interaction.guild_id)
     user_id = str(interaction.user.id)
-    total_wins = get_tourney_wins(guild_id).get(user_id, 0)
+    tourney = get_tourney_wins(guild_id).get(user_id, 0)
+    ap = get_ap_wins(guild_id).get(user_id, 0)
+    normalw = get_normal_wins(guild_id).get(user_id, 0)
+    testw = get_test_wins(guild_id).get(user_id, 0)
     brag_coins = get_global_credits().get(user_id, 0)
     embed = discord.Embed(
         title="🧠 Delulu Meter: Maxing Out the Madness",
-        description=(f"**Your Total Mug-Off Wins:** {total_wins} 🏆\n"
-                     f"**Total Bragging Coins Earned:** {brag_coins} 💸\n\n"
-                     "No filters. No facts. Just full-blown delusion.\n\n"
-                     "🛠️ *This is a Beta Bot. Expect chaos, bugs, and unnecessary drama.*"),
+        description=(
+            f"**Normal Wins:** {normalw} 🏆\n"
+            f"**Tournament Wins:** {tourney} 🏆\n"
+            f"**AP (Dark) Wins:** {ap} 👑\n"
+            f"**Test Wins:** {testw} 🧪\n\n"
+            f"**Total Bragging Coins Earned:** {brag_coins} 💸\n\n"
+            "No filters. No facts. Just full-blown delusion.\n\n"
+            "🛠️ *This is a Beta Bot. Expect chaos, bugs, and unnecessary drama.*"
+        ),
         color=discord.Color.purple()
     )
     await interaction.response.send_message(embed=embed, ephemeral=True)
