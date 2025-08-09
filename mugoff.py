@@ -326,7 +326,13 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
 async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     guild_id = str(guild_id)
     banter = sessions[guild_id]["banter"]
-
+    # ---------- GAME NUMBER (Test & Tourney) ----------
+    # (We already bump tourney number in /mugoff; if you prefer here, uncomment.)
+    if test.get(guild_id, False):
+        # ensure counter exists and bump
+        global test_games
+        test_games[guild_id] = test_games.get(guild_id, 0) + 1
+        
     headcount = len(sessions[guild_id]["players"])  # initial count
     initial_player_count = headcount
 
@@ -481,19 +487,35 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                     lines.append(fmt("☠️", out_line))
                 continue
 
-            # Solo Kill Fallback (JSON: if you use [player] or [victim], both are filled)
+            # --- Solo Kill Fallback (JSON schema: [killer] / [victim]) ---
             if len(sessions[guild_id]["players"]) > 1:
-                if not solo_pool: solo_pool = pool("solo_kills")
+                if not solo_pool:
+                    solo_pool = pool("solo_kills")
+            
+                # choose victim and a killer that's not the victim
                 victim = random.choice(sessions[guild_id]["players"])
+                remaining = [p for p in sessions[guild_id]["players"] if p != victim]
+                killer = random.choice(remaining)
+            
+                kname = name_from_cache(channel, guild_id, killer[0], killer[1])
                 vname = name_from_cache(channel, guild_id, victim[0], victim[1])
+            
                 raw = random.choice(solo_pool)
-                out_line = fill(raw, player=f"~~{vname}~~", victim=f"~~{vname}~~")
+                out_line = fill(
+                    raw,
+                    killer=f"**{kname}**",
+                    victim=f"~~{vname}~~",
+                    player=f"~~{vname}~~"   # in case some lines still use [player]
+                )
+            
                 sessions[guild_id]["players"].remove(victim)
                 sessions[guild_id]["ranks"].insert(0, victim)
                 eliminations_this_embed += 1
                 total_kills += 1
+            
                 if out_line.strip():
                     lines.append(fmt("☠️", out_line))
+
 
         # --- Revival triggers (deterministic) ---
         revival_possible = len(sessions[guild_id]["ranks"]) >= 2 and sessions[guild_id]["revivals_used"] < max_revives
@@ -560,8 +582,6 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
         game_text = f" (Game {game_no})"
     else:
         game_text = ""
-
-
 
     burn = random.choice(banter.get("winner_burns", ["[player] wins by pure sauce."]))
     burn = fill(burn, player=winner_name)
@@ -1008,6 +1028,7 @@ if __name__ == "__main__":
         print("Set DISCORD_TOKEN env var.")
     else:
         bot.run(TOKEN)
+
 
 
 
