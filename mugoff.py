@@ -887,7 +887,7 @@ async def test_off(interaction: discord.Interaction):
             "*No crowns today, just drama testing. 🧃😏*\n"
             "Appreciate the rinse run—go flex that test win like it's canon. 😉\n"
             "See you rinsed and ready for the next tournament.\n"
-            "📅 Click here to view the next tournament"
+            "📅 [Click here to view the next tournament](https://discord.com/events/1389230859353325669/1402328966861291531)"
         )
         await interaction.channel.send(embed=discord.Embed(
             title="🧪 Test Run Complete",
@@ -1008,6 +1008,7 @@ if __name__ == "__main__":
         print("Set DISCORD_TOKEN env var.")
     else:
         bot.run(TOKEN)
+
 
 
 
