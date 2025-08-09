@@ -125,10 +125,18 @@ tournament_chapters = chapter_data.get("tournament_chapters", ["MugWar Circuit"]
 # Banter (from file only)
 # ==============================
 def get_banter_source(guild_id: str):
-    path = BANTER_DARK if dark_mode.get(guild_id, False) else BANTER_NORMAL
+    # In Test mode, the style can force which banter file we use
+    if test.get(guild_id, False):
+        style = test_style.get(guild_id, "normal")
+        use_dark = (style == "dark")
+    else:
+        use_dark = dark_mode.get(guild_id, False)
+
+    path = BANTER_DARK if use_dark else BANTER_NORMAL
     with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
         return data if isinstance(data, dict) else {}
+
 
 # ==============================
 # Small helpers (keep names)
@@ -819,8 +827,45 @@ async def test_off(interaction: discord.Interaction):
     gid = str(interaction.guild_id)
     was_on = test.get(gid, False)
     test[gid] = False
+
     if was_on:
-        # send the completion embed once when toggled off
+        # 1) Post standings similar to tournament off
+        tw = get_test_wins(gid)  # {user_id: wins}
+        if tw:
+            # Top 3
+            champs_embed = discord.Embed(
+                title="🏁 Test Mode — Top 3 Champs",
+                description="Final test standings.",
+                color=discord.Color.greyple()
+            )
+            top_3 = sorted(tw.items(), key=lambda x: x[1], reverse=True)[:3]
+            for user_id, wins in top_3:
+                member = interaction.guild.get_member(int(user_id))
+                if member:
+                    champs_embed.add_field(
+                        name=f"{member.display_name}",
+                        value=f"{wins} test win(s)",
+                        inline=False
+                    )
+            await interaction.channel.send(embed=champs_embed)
+
+            # Full results
+            results_embed = discord.Embed(
+                title="📜 Test Mode Results",
+                description="All players with test wins.",
+                color=discord.Color.greyple()
+            )
+            for user_id, wins in sorted(tw.items(), key=lambda x: x[1], reverse=True):
+                member = interaction.guild.get_member(int(user_id))
+                if member:
+                    results_embed.add_field(
+                        name=f"{member.display_name}",
+                        value=f"{wins} test win(s)",
+                        inline=False
+                    )
+            await interaction.channel.send(embed=results_embed)
+
+        # 2) “Test Run Complete” message (only when turning off)
         msg = (
             "*No crowns today, just drama testing. 🧃😏*\n"
             "Appreciate the rinse run—go flex that test win like it's canon. 😉\n"
@@ -832,7 +877,9 @@ async def test_off(interaction: discord.Interaction):
             description=msg,
             color=discord.Color.greyple()
         ))
+
     await interaction.response.send_message("🧪 Test mode disabled.", ephemeral=True)
+
 
 @bot.tree.command(name="delulumeter", description="Check your total Mug-Off flex stats")
 async def delulumeter(interaction: discord.Interaction):
@@ -943,3 +990,4 @@ if __name__ == "__main__":
         print("Set DISCORD_TOKEN env var.")
     else:
         bot.run(TOKEN)
+
