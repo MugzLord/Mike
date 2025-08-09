@@ -292,7 +292,7 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
     locked = locked.replace("[player]", f"**{random_player}**")
     await interaction.channel.send(f"{locked} {game_text}")
 
-    await asyncio.sleep(2)
+    await asyncio.sleep(8)
 
     sessions[guild_id]["original_players"] = sessions[guild_id]["players"].copy()
     for uid, nm in sessions[guild_id]["original_players"]:
@@ -509,7 +509,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
         # Send clapback bundle (no prize fields)
         if lines:
             left_line = random.choice(players_left_lines).replace("[x]", str(len(sessions[guild_id]["players"])))
-            lines.append(f"\n*{left_line}*")  # italic smaller look
+            lines.append(f"\n\n*{left_line}*")  # italic smaller look
 
             # normalize to EMOJI | text & sanitize any leftover brackets
             formatted = []
@@ -902,3 +902,4 @@ if __name__ == "__main__":
         print("Set DISCORD_TOKEN env var.")
     else:
         bot.run(TOKEN)
+
