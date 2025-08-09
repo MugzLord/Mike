@@ -44,11 +44,16 @@ if os.path.exists(WIN_FILE):
         user_credits = json.load(f)
     # migrate old flat format if needed
     if isinstance(user_credits, dict) and user_credits and all(isinstance(k, str) and k.isdigit() for k in user_credits.keys()):
-        user_credits = {"global": user_credits, "servers": {}, "tourney_wins": {}, "ap_wins": {}, "normal_wins": {}, "test_wins": {}}
+        user_credits = {
+            "global": user_credits, "servers": {},
+            "tourney_wins": {}, "ap_wins": {}, "normal_wins": {}, "test_wins": {}
+        }
 else:
-    user_credits = {"global": {}, "servers": {}, "tourney_wins": {}, "ap_wins": {}, "normal_wins": {}, "test_wins": {}}
+    user_credits = {
+        "global": {}, "servers": {},
+        "tourney_wins": {}, "ap_wins": {}, "normal_wins": {}, "test_wins": {}
+    }
 
-# ---- save/load helpers ----
 def save_credits():
     with open(WIN_FILE, "w", encoding="utf-8") as f:
         json.dump(user_credits, f, ensure_ascii=False, indent=2)
@@ -112,8 +117,8 @@ if os.path.exists(CHAPTER_FILE):
         chapter_data = json.load(f)
 else:
     chapter_data = {}
-normal_chapters = chapter_data.get("normal_chapters", ["The VU Vanity"])  # used only on Prize Pool card
-tournament_chapters = chapter_data.get("tournament_chapters", ["MugWar Circuit"])  # Prize Pool
+normal_chapters = chapter_data.get("normal_chapters", ["The VU Vanity"])  # Prize Pool only
+tournament_chapters = chapter_data.get("tournament_chapters", ["MugWar Circuit"])
 
 # ==============================
 # Banter (from file only)
@@ -127,7 +132,6 @@ def get_banter_source(guild_id: str):
 # ==============================
 # Small helpers (keep names)
 # ==============================
-
 def mode_colour(guild_id: str):
     if test.get(guild_id, False):
         return discord.Color.greyple()
@@ -136,7 +140,6 @@ def mode_colour(guild_id: str):
     if dark_mode.get(guild_id, False):
         return discord.Color.purple()
     return discord.Color.orange()
-
 
 def prize_for_mode(guild_id: str, start_count: int):
     if test.get(guild_id, False):
@@ -147,7 +150,6 @@ def prize_for_mode(guild_id: str, start_count: int):
         return "500"
     return str(50 * max(0, start_count))
 
-
 def current_chapter(guild_id: str):
     if test.get(guild_id, False):
         return "Test – No Crowns this time"
@@ -156,7 +158,6 @@ def current_chapter(guild_id: str):
     if dark_mode.get(guild_id, False):
         return "AP+ Edition"
     return random.choice(normal_chapters) if normal_chapters else "The VU Vanity"
-
 
 def add_pool_fields(embed: discord.Embed, guild_id: str, headcount: int):
     # ONLY for Prize Pool card
@@ -168,39 +169,50 @@ def add_pool_fields(embed: discord.Embed, guild_id: str, headcount: int):
         if brags:
             embed.add_field(name="Bragging Rights", value=random.choice(brags), inline=False)
 
-
 def safe_name(name: str):
     n = (name or "").strip()
-    return n if n else "Unknown Player"
+    return n if n else "Someone"
 
-# ensure any stray placeholders are replaced and pipe formatting is correct
-def fix_placeholders(text: str, mapping: dict) -> str:
-    variants = {
-        "[victim]": mapping.get("victim", "Unknown Player"),
-        "[victim1]": mapping.get("victim", "Unknown Player"),
-        "[victim2]": mapping.get("victim2", mapping.get("victim", "Unknown Player")),
-        "[killer]": mapping.get("killer", "Unknown Player"),
-        "[player]": mapping.get("player", "Unknown Player"),
-        "[name]": mapping.get("player", "Unknown Player"),
-        "[a]": mapping.get("a", "Unknown Player"),
-        "[b]": mapping.get("b", "Unknown Player"),
+# --- stable name resolution / formatting / placeholder fill ---
+def name_from_cache(channel, guild_id: str, uid: int, fallback_name: str = None):
+    member = channel.guild.get_member(int(uid)) if channel and channel.guild else None
+    if member and getattr(member, "display_name", None):
+        return member.display_name
+    cache = sessions.get(guild_id, {}).get("name_cache", {})
+    if cache.get(str(uid)):
+        return cache[str(uid)]
+    if fallback_name:
+        return fallback_name
+    return "Someone"
+
+def fmt(emoji: str, body: str) -> str:
+    body = body.strip()
+    if body.endswith("|"):
+        body = body[:-1].rstrip()
+    return f"{emoji} | {body}"
+
+def fill(text: str, **kw) -> str:
+    repl = {
+        "killer": kw.get("killer", "Someone"),
+        "victim": kw.get("victim", "Someone"),
+        "victim1": kw.get("victim1", kw.get("victim", "Someone")),
+        "victim2": kw.get("victim2", kw.get("victim", "Someone")),
+        "player": kw.get("player", "Someone"),
+        "name":   kw.get("player", "Someone"),
+        "a":      kw.get("a", kw.get("player", "Someone")),
+        "b":      kw.get("b", kw.get("player", "Someone")),
     }
-    for k, v in variants.items():
-        text = text.replace(k, v)
-    return text
-
-def with_pipe(emoji: str, text: str) -> str:
-    return f"{emoji} | {text}"
+    for k, v in repl.items():
+        text = text.replace(f"[{k}]", v)
+    return re.sub(r"\[[^\[\]]+\]", "Someone", text)
 
 # ==============================
-# Ready
+# Ready + Sync
 # ==============================
 async def _sync_all():
     try:
-        # Per-guild sync for instant availability
         for g in bot.guilds:
             await bot.tree.sync(guild=g)
-        # Global sync as fallback
         await bot.tree.sync()
         print(f"✅ Commands synced for {len(bot.guilds)} guild(s).")
     except Exception as e:
@@ -247,6 +259,7 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
             disp = safe_name(getattr(user, "display_name", None) or getattr(user, "name", None))
             if not any(uid == user.id for uid, _ in sessions[guild_id]["players"]):
                 sessions[guild_id]["players"].append((user.id, disp))
+                sessions[guild_id].setdefault("name_cache", {})[str(user.id)] = disp  # cache
         except asyncio.TimeoutError:
             pass
 
@@ -282,6 +295,9 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
     await asyncio.sleep(2)
 
     sessions[guild_id]["original_players"] = sessions[guild_id]["players"].copy()
+    for uid, nm in sessions[guild_id]["original_players"]:
+        sessions[guild_id].setdefault("name_cache", {})[str(uid)] = safe_name(nm)
+
     try:
         await run_mugoff(interaction.channel, guild_id)
     except Exception as e:
@@ -349,108 +365,118 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
 
             roll = random.randint(0, 10)
 
-            # Clapback Miss
+            # Clapback Miss (JSON: [player])
             if roll == 0 and len(sessions[guild_id]["players"]) > 0:
                 if not miss_pool: miss_pool = pool("clapback_miss")
                 target = random.choice(sessions[guild_id]["players"])
-                name = safe_name(target[1])
-                line = fix_placeholders(random.choice(miss_pool), {"player": name})
+                tname = name_from_cache(channel, guild_id, target[0], target[1])
+                raw = random.choice(miss_pool)
+                line = fill(raw, player=tname, name=tname)
                 if line.strip():
-                    lines.append(with_pipe("🤡", line))
+                    lines.append(fmt("🤡", line))
                 continue
 
-            # Self Kill
+            # Self Kill (JSON: [player])
             if roll == 1 and len(sessions[guild_id]["players"]) >= 2:
                 if not self_kill_pool: self_kill_pool = pool("self_kill")
-                victim = random.choice(sessions[guild_id]["players"]) 
-                vname = safe_name(victim[1])
+                victim = random.choice(sessions[guild_id]["players"])
+                vname = name_from_cache(channel, guild_id, victim[0], victim[1])
 
                 role = sessions[guild_id].get("revived_roles", {}).get(victim[0])
                 if role == "spectral_camouflage" and random.random() < 0.5:
-                    lines.append(with_pipe("👻", f"{vname} ghosted the mug with **Spectral Camouflage**!"))
+                    lines.append(fmt("👻", f"{vname} ghosted the mug with **Spectral Camouflage**!"))
                     continue
                 if role == "delulu_shield":
                     remaining = sessions[guild_id].get("immunity_rounds", {}).get(victim[0], 0)
                     if remaining > 0:
                         sessions[guild_id]["immunity_rounds"][victim[0]] = remaining - 1
-                        lines.append(with_pipe("🛡️", f"{vname} dodged the mug with **Delulu Shield**!"))
+                        lines.append(fmt("🛡️", f"{vname} dodged the mug with **Delulu Shield**!"))
                         continue
 
-                out_line = random.choice(self_kill_pool).replace("[player]", f"~~{vname}~~")
+                raw = random.choice(self_kill_pool)
+                out_line = fill(raw, player=f"~~{vname}~~")
                 sessions[guild_id]["players"].remove(victim)
                 sessions[guild_id]["ranks"].insert(0, victim)
                 eliminations_this_embed += 1
                 total_kills += 1
                 if out_line.strip():
-                    lines.append(with_pipe("🔪", out_line))
+                    lines.append(fmt("🔪", out_line))
                 continue
 
-            # Two Kills
+            # Two Kills (JSON: [killer] [victim1] [victim2])
             if 2 <= roll <= 4 and len(sessions[guild_id]["players"]) >= 3:
-                killer = random.choice(sessions[guild_id]["players"]) 
-                kname = safe_name(killer[1])
+                killer = random.choice(sessions[guild_id]["players"])
                 others = [p for p in sessions[guild_id]["players"] if p != killer]
                 victims = random.sample(others, 2)
-                v1 = safe_name(victims[0][1]); v2 = safe_name(victims[1][1])
+                kname = name_from_cache(channel, guild_id, killer[0], killer[1])
+                v1 = name_from_cache(channel, guild_id, victims[0][0], victims[0][1])
+                v2 = name_from_cache(channel, guild_id, victims[1][0], victims[1][1])
                 if not two_kills_pool: two_kills_pool = pool("two_kills")
-                line = random.choice(two_kills_pool)\
-                    .replace("[killer]", f"**{kname}**")\
-                    .replace("[victim1]", f"~~{v1}~~")\
-                    .replace("[victim2]", f"~~{v2}~~")\
-                    .replace("[victim]", f"~~{v1}~~")
+                raw = random.choice(two_kills_pool)
+                line = fill(
+                    raw,
+                    killer=f"**{kname}**",
+                    victim1=f"~~{v1}~~",
+                    victim2=f"~~{v2}~~",
+                    victim=f"~~{v1}~~"
+                )
                 for v in victims:
                     sessions[guild_id]["players"].remove(v)
                     sessions[guild_id]["ranks"].insert(0, v)
                 eliminations_this_embed += 2
                 total_kills += 2
                 if line.strip():
-                    lines.append(with_pipe("💀🪦", line))
+                    lines.append(fmt("💀🪦", line))
                 continue
 
-            # One Kill
+            # One Kill (JSON: [killer] [victim])
             if 5 <= roll <= 6 and len(sessions[guild_id]["players"]) >= 2:
-                killer = random.choice(sessions[guild_id]["players"]) 
+                killer = random.choice(sessions[guild_id]["players"])
                 candidates = [p for p in sessions[guild_id]["players"] if p != killer]
                 victim = random.choice(candidates)
-                kname = safe_name(killer[1])
-                vname = safe_name(victim[1])
-                if not one_kill_pool: one_kill_pool = pool("one_kill")
+                kname = name_from_cache(channel, guild_id, killer[0], killer[1])
+                vname = name_from_cache(channel, guild_id, victim[0], victim[1])
 
                 role = sessions[guild_id].get("revived_roles", {}).get(victim[0])
                 if role == "delulu_shield":
                     remaining = sessions[guild_id].get("immunity_rounds", {}).get(victim[0], 0)
                     if remaining > 0:
                         sessions[guild_id]["immunity_rounds"][victim[0]] = remaining - 1
-                        lines.append(with_pipe("🛡️", f"{vname} dodged the mug with **Delulu Shield**!"))
+                        lines.append(fmt("🛡️", f"{vname} dodged the mug with **Delulu Shield**!"))
                         continue
                 if role == "spectral_camouflage" and random.random() < 0.5:
-                    lines.append(with_pipe("👻", f"{vname} ghosted the mug with **Spectral Camouflage**!"))
+                    lines.append(fmt("👻", f"{vname} ghosted the mug with **Spectral Camouflage**!"))
                     continue
 
-                out_line = random.choice(one_kill_pool)\
-                    .replace("[killer]", f"**{kname}**")\
-                    .replace("[victim1]", f"~~{vname}~~")\
-                    .replace("[victim]", f"~~{vname}~~")
+                if not one_kill_pool: one_kill_pool = pool("one_kill")
+                raw = random.choice(one_kill_pool)
+                out_line = fill(
+                    raw,
+                    killer=f"**{kname}**",
+                    victim=f"~~{vname}~~",
+                    victim1=f"~~{vname}~~"
+                )
                 sessions[guild_id]["players"].remove(victim)
                 sessions[guild_id]["ranks"].insert(0, victim)
                 eliminations_this_embed += 1
                 total_kills += 1
                 if out_line.strip():
-                    lines.append(with_pipe("☠️", out_line))
+                    lines.append(fmt("☠️", out_line))
                 continue
 
-            # Solo Kill Fallback
+            # Solo Kill Fallback (JSON: if you use [player] or [victim], both are filled)
             if len(sessions[guild_id]["players"]) > 1:
                 if not solo_pool: solo_pool = pool("solo_kills")
-                victim = random.choice(sessions[guild_id]["players"]) 
-                vname = safe_name(victim[1])
-                out_line = random.choice(solo_pool).replace("[player]", f"~~{vname}~~")
+                victim = random.choice(sessions[guild_id]["players"])
+                vname = name_from_cache(channel, guild_id, victim[0], victim[1])
+                raw = random.choice(solo_pool)
+                out_line = fill(raw, player=f"~~{vname}~~", victim=f"~~{vname}~~")
                 sessions[guild_id]["players"].remove(victim)
                 sessions[guild_id]["ranks"].insert(0, victim)
                 eliminations_this_embed += 1
                 total_kills += 1
                 if out_line.strip():
-                    lines.append(with_pipe("☠️", out_line))
+                    lines.append(fmt("☠️", out_line))
 
         # --- Revival triggers (deterministic) ---
         revival_possible = len(sessions[guild_id]["ranks"]) >= 2 and sessions[guild_id]["revivals_used"] < max_revives
@@ -469,8 +495,10 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
             sessions[guild_id]["players"].append(b)
             sessions[guild_id]["revivals_used"] += 1
 
-            an = safe_name(a[1]); bn = safe_name(b[1])
-            rline = random.choice(revive_pool).replace("[a]", f"**{an}**").replace("[b]", f"**{bn}**")
+            an = name_from_cache(channel, guild_id, a[0], a[1])
+            bn = name_from_cache(channel, guild_id, b[0], b[1])
+            raw = random.choice(revive_pool)
+            rline = fill(raw, player=f"**{an}** & **{bn}**", a=f"**{an}**", b=f"**{bn}**")
             rev_embed = discord.Embed(
                 title="🧟 Rise from the Dead",
                 description=rline,
@@ -481,10 +509,9 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
         # Send clapback bundle (no prize fields)
         if lines:
             left_line = random.choice(players_left_lines).replace("[x]", str(len(sessions[guild_id]["players"])))
-            # add a blank line then an italic players_left for smaller look
-            lines.append(f"\n*{left_line}*")
+            lines.append(f"\n*{left_line}*")  # italic smaller look
 
-            # normalize to EMOJI | text
+            # normalize to EMOJI | text & sanitize any leftover brackets
             formatted = []
             for l in lines:
                 l = l.rstrip().rstrip("|").strip()
@@ -492,8 +519,8 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                     emoji, rest = l.split(" ", 1)
                 else:
                     emoji, rest = "•", l
-                rest = re.sub(r"\[(victim1|victim2|victim|killer|player|name)\]", "Unknown Player", rest)
-                formatted.append(with_pipe(emoji, rest))
+                rest = re.sub(r"\[[^\[\]]+\]", "Someone", rest)
+                formatted.append(fmt(emoji, rest))
 
             desc = "\n".join(formatted) if formatted else "—"
             embed = discord.Embed(
@@ -507,10 +534,11 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
 
     # Winner stage
     champ = sessions[guild_id]["players"][0]
-    winner_name = safe_name(champ[1])
+    winner_name = name_from_cache(channel, guild_id, champ[0], champ[1])
     game_text = f" (Game {tournament_mode[guild_id]['game_numbers']})" if tournament_mode.get(guild_id, {}).get("active", False) else ""
 
-    burn = random.choice(banter.get("winner_burns", ["[player] wins by pure sauce."])).replace("[player]", winner_name)
+    burn = random.choice(banter.get("winner_burns", ["[player] wins by pure sauce."]))
+    burn = fill(burn, player=winner_name)
     last_laugh = discord.Embed(
         title=f"👑 Last Laugh 👑{game_text}",
         description=burn,
@@ -518,7 +546,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     )
     await channel.send(embed=last_laugh)
 
-    member = discord.utils.get(channel.guild.members, display_name=winner_name)
+    member = discord.utils.get(channel.guild.members, id=int(champ[0]))
     champ_mention = member.mention if member else winner_name
 
     if tournament_mode.get(guild_id, {}).get("active", False):
@@ -614,7 +642,7 @@ async def announce_winner(channel: discord.TextChannel, champ_mention: str, tota
                 color=discord.Color.purple()
             ))
 
-    # Normal mode still shows Top Rinsers (per game) — not cross-game crowns
+    # Normal mode still shows Top Rinsers (per game)
     if not is_tourney and not is_dark and not is_test:
         top_rinsers = sessions.get(gid, {}).get("ranks", [])[-3:]
         if top_rinsers:
@@ -631,7 +659,6 @@ async def announce_winner(channel: discord.TextChannel, champ_mention: str, tota
 # ==============================
 # Slash Commands (prefix = slash)
 # ==============================
-# Admin: force-sync commands if Discord caches weirdly
 @bot.tree.command(name="sync", description="Force re-sync of slash commands in this server (admin only)")
 @app_commands.checks.has_permissions(administrator=True)
 async def sync_cmd(interaction: discord.Interaction):
@@ -641,7 +668,6 @@ async def sync_cmd(interaction: discord.Interaction):
     except Exception as e:
         await interaction.response.send_message(f"❌ Sync failed: {e}", ephemeral=True)
 
-# ==============================
 @bot.tree.command(name="mugoff", description="Start a Mug-Off")
 async def mugoff(interaction: discord.Interaction):
     guild_id = str(interaction.guild_id)
@@ -659,6 +685,7 @@ async def mugoff(interaction: discord.Interaction):
         return
 
     if tournament_mode.get(guild_id, {}).get("active", False):
+        # Game numbers start at 1
         tournament_mode[guild_id]["game_numbers"] = tournament_mode[guild_id].get("game_numbers", 0) + 1
         game_text = f" (Game {tournament_mode[guild_id]['game_numbers']})"
     else:
@@ -679,6 +706,7 @@ async def mugoff(interaction: discord.Interaction):
     sessions[guild_id]["dark_mode"] = dark_mode.get(guild_id, False)
     sessions[guild_id]["test_mode"] = test.get(guild_id, False)
     sessions[guild_id]["banter"] = get_banter_source(guild_id)
+    sessions[guild_id]["name_cache"] = {}  # NEW: id -> name
 
     banter = sessions[guild_id]["banter"]
     join_prompt = random.choice(banter.get("join_prompt", ["Tap ⚔️ to join."]))
