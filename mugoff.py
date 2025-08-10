@@ -2,7 +2,7 @@
 # Notes:
 # - No structural rewrites; same feature set, clear grouping
 # - Game numbering: only Tournament, Dark/AP, and Test modes; resets on OFF
-# - "Slide here" link on join prompt and warnings
+# - "Slide here" removed from the **join prompt only**; kept on 30s/15s warnings (per request)
 # - 30s/15s warnings emitted only by collector (no duplicates)
 # - Crowns only for Tournament/Dark/Test; Normal shows Top Rinsers
 # - Wins tracked per-mode separately (normal / tourney / ap / test)
@@ -213,14 +213,18 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
     else:
         game_text = ""
 
-    slide_url = sessions[guild_id].get("slide_url", "https://YOUR_SLIDE_URL")
+    # keep slide link available for 30s/15s warnings
+    slide_url = sessions[guild_id].get("slide_url") or "https://YOUR_SLIDE_URL"
 
-    def check(r, u):
-        return (
-            r.message_id == join_message.id and
-            str(r.emoji) in ("⚔️",) and
-            not u.bot
-        )
+    def check(reaction, user):
+        # accept both variants of crossed swords (with/without VS16)
+        valid = {"⚔", "⚔️"}
+        try:
+            msg_ok = reaction.message.id == join_message.id
+        except AttributeError:
+            # fallback if a different event type slips through
+            msg_ok = False
+        return msg_ok and str(reaction.emoji) in valid and not user.bot
 
     seen = set(uid for uid, _ in sessions[guild_id]["players"])  # keep any pre-added
 
@@ -239,18 +243,22 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
         except Exception:
             pass
 
-        # one-liner teasers + warnings with slide link
-        if not warned_30 and remaining <= 30 and remaining > 15:
+        # one-liner teasers + warnings (WITH slide link on 30s/15s)
+        if not warned_30 and 30 >= remaining > 15:
             warned_30 = True
-            desc = f"{random.choice(one_liners) if one_liners else 'Almost time...'}\n\n🔗 [Slide here]({slide_url})"
+            desc = f"{random.choice(one_liners) if one_liners else 'Almost time...'}
+
+🔗 [Slide here]({slide_url})"
             await interaction.channel.send(embed=safe_embed(
                 title=f"⏳ 30 Seconds Left!{game_text}",
                 description=desc,
                 color=mode_colour(guild_id)
             ))
-        if not warned_15 and remaining <= 15 and remaining > 0:
+        if not warned_15 and 15 >= remaining > 0:
             warned_15 = True
-            desc = f"{random.choice(one_liners) if one_liners else 'Last call...'}\n\n🔗 [Slide here]({slide_url})"
+            desc = f"{random.choice(one_liners) if one_liners else 'Last call...'}
+
+🔗 [Slide here]({slide_url})"
             await interaction.channel.send(embed=safe_embed(
                 title=f"⏳ 15 Seconds Left!{game_text}",
                 description=desc,
@@ -357,7 +365,7 @@ async def mugoff(interaction: discord.Interaction):
 
     embed = safe_embed(
         title=title,
-        description=f"{join_prompt}\n\n🔗 [Slide here]({slide_url})",
+        description=f"{join_prompt}",
         color=mode_colour(guild_id)
     )
     await interaction.response.send_message(embed=embed)
