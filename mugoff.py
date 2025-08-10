@@ -820,76 +820,76 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     await channel.send(embed=last)
 
         # Crowns per mode; Normal shows Top Rinsers
-        gid = guild_id
-        is_tourney = tournament_mode.get(gid, {}).get("active", False)
-        is_dark = dark_mode.get(gid, False)
-        is_test = test.get(gid, False)
-    
-        if is_tourney:
-            crown = get_tourney_wins(gid)
-            lines_c = []
-            for pid, wins in sorted(crown.items(), key=lambda x: x[1], reverse=True):
-                if wins:
-                    member = channel.guild.get_member(int(pid))
-                    name = member.display_name if member else f"Player {pid}"
-                    lines_c.append(f"**{name}** - {wins} win{'s' if wins != 1 else ''}")
-            if lines_c:
-                await channel.send(embed=safe_embed(
-                    title="👑 Crown Holder 👑",
-                    description="\n".join(lines_c),
-                    color=discord.Color.gold()
-                ))
-    
-        elif is_dark:
-            crown = get_ap_wins(gid)
-            lines_c = []
-            for pid, wins in sorted(crown.items(), key=lambda x: x[1], reverse=True):
-                if wins:
-                    member = channel.guild.get_member(int(pid))
-                    name = member.display_name if member else f"Player {pid}"
-                    lines_c.append(f"**{name}** - {wins} win{'s' if wins != 1 else ''}")
-            if lines_c:
-                await channel.send(embed=safe_embed(
-                    title="👑 APCrown Holder 👑",
-                    description="\n".join(lines_c),
-                    color=discord.Color.purple()
-                ))
-    
-        elif is_test:
-            # Test mode: winners from the just-finished game only (not cumulative)
-            disp_no = sessions.get(gid, {}).get("current_game_no")
-            title_txt = f"🧪 Test Game Winners (Game {disp_no})" if disp_no else "🧪 Test Game Winners"
+    gid = guild_id
+    is_tourney = tournament_mode.get(gid, {}).get("active", False)
+    is_dark = dark_mode.get(gid, False)
+    is_test = test.get(gid, False)
+
+    if is_tourney:
+        crown = get_tourney_wins(gid)
+        lines_c = []
+        for pid, wins in sorted(crown.items(), key=lambda x: x[1], reverse=True):
+            if wins:
+                member = channel.guild.get_member(int(pid))
+                name = member.display_name if member else f"Player {pid}"
+                lines_c.append(f"**{name}** - {wins} win{'s' if wins != 1 else ''}")
+        if lines_c:
             await channel.send(embed=safe_embed(
-                title=title_txt,
-                description=f"• {winner_name}",
-                color=discord.Color.teal()
+                title="👑 Crown Holder 👑",
+                description="\n".join(lines_c),
+                color=discord.Color.gold()
             ))
-    
-        # Normal Top Rinsers
-        if not is_tourney and not is_dark and not is_test:
-            top_rinsers = sessions.get(gid, {}).get("ranks", [])[-3:]
-            if top_rinsers:
-                top_text = "\n".join(
-                    f"🥇 {safe_name(r[1])}" if i == 2 else
-                    f"🥈 {safe_name(r[1])}" if i == 1 else
-                    f"🥉 {safe_name(r[1])}"
-                    for i, r in enumerate(reversed(top_rinsers))
-                )
-                await channel.send(embed=safe_embed(
-                    title="🔥 Top Rinsers 👌",
-                    description=top_text,
-                    color=discord.Color.orange()
-                ))
-    
-        # final prize shout
-        if total_prize > 0:
+
+    elif is_dark:
+        crown = get_ap_wins(gid)
+        lines_c = []
+        for pid, wins in sorted(crown.items(), key=lambda x: x[1], reverse=True):
+            if wins:
+                member = channel.guild.get_member(int(pid))
+                name = member.display_name if member else f"Player {pid}"
+                lines_c.append(f"**{name}** - {wins} win{'s' if wins != 1 else ''}")
+        if lines_c:
             await channel.send(embed=safe_embed(
-                title="🎁 Winner's Prize",
-                description=f"**{winner_name}** — {total_prize} Creds"
+                title="👑 APCrown Holder 👑",
+                description="\n".join(lines_c),
+                color=discord.Color.purple()
             ))
-    
-        sessions[guild_id]["running"] = False
-        sessions[guild_id]["phase"] = "idle"
+
+    elif is_test:
+        # Test mode: winners from the just-finished game only (not cumulative)
+        disp_no = sessions.get(gid, {}).get("current_game_no")
+        title_txt = f"🧪 Test Game Winners (Game {disp_no})" if disp_no else "🧪 Test Game Winners"
+        await channel.send(embed=safe_embed(
+            title=title_txt,
+            description=f"• {winner_name}",
+            color=discord.Color.teal()
+        ))
+
+    # Normal Top Rinsers
+    if not is_tourney and not is_dark and not is_test:
+        top_rinsers = sessions.get(gid, {}).get("ranks", [])[-3:]
+        if top_rinsers:
+            top_text = "\n".join(
+                f"🥇 {safe_name(r[1])}" if i == 2 else
+                f"🥈 {safe_name(r[1])}" if i == 1 else
+                f"🥉 {safe_name(r[1])}"
+                for i, r in enumerate(reversed(top_rinsers))
+            )
+            await channel.send(embed=safe_embed(
+                title="🔥 Top Rinsers 👌",
+                description=top_text,
+                color=discord.Color.orange()
+            ))
+
+    # final prize shout
+    if total_prize > 0:
+        await channel.send(embed=safe_embed(
+            title="🎁 Winner's Prize",
+            description=f"**{winner_name}** — {total_prize} Creds"
+        ))
+
+    sessions[guild_id]["running"] = False
+    sessions[guild_id]["phase"] = "idle"
 
 
 # ==============================
@@ -913,4 +913,5 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
