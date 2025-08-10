@@ -693,6 +693,9 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                 vname = sessions[guild_id]["name_cache"].get(str(victim[0]), safe_name(victim[1]))
                 raw = random.choice(self_kill_pool)
                 out_line = fill(raw, player=f"~~{vname}~~")
+                # ensure victim is visibly struck even if template lacks [player]
+                if "[player]" not in raw and "~~" not in out_line:
+                    out_line = f"{out_line} — ~~{vname}~~"
                 sessions[guild_id]["ranks"].insert(0, victim)
                 sessions[guild_id]["players"].remove(victim)
                 eliminations_this_embed += 1
@@ -709,6 +712,9 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                 vname = sessions[guild_id]["name_cache"].get(str(victim[0]), safe_name(victim[1]))
                 raw = random.choice(solo_pool)
                 out_line = fill(raw, killer=f"**{kname}**", victim=f"~~{vname}~~")
+                # ensure victim is visibly struck even if template lacks [victim]
+                if "[victim]" not in raw and "~~" not in out_line:
+                    out_line = f"{out_line} — ~~{vname}~~"
                 sessions[guild_id]["players"].remove(victim)
                 sessions[guild_id]["ranks"].insert(0, victim)
                 eliminations_this_embed += 1
@@ -725,6 +731,9 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                 n2 = sessions[guild_id]["name_cache"].get(str(v2[0]), safe_name(v2[1]))
                 raw = random.choice(two_kill_pool)
                 out_line = fill(raw, killer=f"**{kname}**", victim1=f"~~{n1}~~", victim2=f"~~{n2}~~")
+                # ensure both victims are struck even if template lacks victim tokens
+                if ("[victim1]" not in raw and "[victim2]" not in raw) and "~~" not in out_line:
+                    out_line = f"{out_line} — ~~{n1}~~ & ~~{n2}~~"
                 sessions[guild_id]["players"].remove(v1)
                 sessions[guild_id]["players"].remove(v2)
                 sessions[guild_id]["ranks"].insert(0, v1)
@@ -835,7 +844,25 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                 name = member.display_name if member else f"Player {pid}"
                 lines_c.append(f"**{name}** - {wins} win{'s' if wins != 1 else ''}")
         if lines_c:
-            await channel.send(embed=safe_embed(title="👑 APCrown Holder 👑", description="\n".join(lines_c), color=discord.Color.purple()))
+            await channel.send(embed=safe_embed(title="👑 APCrown Holder 👑", description="
+".join(lines_c), color=discord.Color.purple()))
+    elif is_test:
+        # Test mode: list ALL players who have at least one Test win (names only)
+        tb = get_test_wins(gid)
+        winners = []
+        for uid, w in tb.items():
+            if w and int(w) > 0:
+                member = channel.guild.get_member(int(uid))
+                name = member.display_name if member else f"Player {uid}"
+                winners.append(f"• {name}")
+        if winners:
+            winners_sorted = sorted(winners, key=lambda s: s.lower())
+            await channel.send(embed=safe_embed(
+                title="🧪 Test Mode Winners",
+                description="
+".join(winners_sorted),
+                color=discord.Color.teal()
+            ))
 
     # Normal Top Rinsers
     if not is_tourney and not is_dark and not is_test:
