@@ -604,10 +604,11 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     else:
         game_text = ""
 
-    locked_line = random.choice(banter.get("players_locked", banter.get("one_liners", ["Players locked."])))
+    locked_line_raw = random.choice(banter.get("players_locked", banter.get("one_liners", ["Players locked."])))
+    locked_line = resolve_placeholders(locked_line_raw, guild_id)
     await channel.send(embed=safe_embed(
         title=f"🔒 Players Locked{game_text}",
-        description=f"{locked_line}\nHeadcount: {headcount}",
+        description=f"{locked_line}",
         color=mode_colour(guild_id)
     ))
 
