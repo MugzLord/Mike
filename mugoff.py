@@ -246,19 +246,7 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
         # one-liner teasers + warnings (WITH slide link on 30s/15s)
         if not warned_30 and 30 >= remaining > 15:
             warned_30 = True
-            desc = f"{random.choice(one_liners) if one_liners else 'Almost time...'}
-
-🔗 [Slide here]({slide_url})"
-            await interaction.channel.send(embed=safe_embed(
-                title=f"⏳ 30 Seconds Left!{game_text}",
-                description=desc,
-                color=mode_colour(guild_id)
-            ))
-        if not warned_15 and 15 >= remaining > 0:
-            warned_15 = True
-            desc = f"{random.choice(one_liners) if one_liners else 'Last call...'}
-
-🔗 [Slide here]({slide_url})"
+            desc = f"{random.choice(one_liners) if one_liners else 'Last call...'}\n\n⚔️ [Slide here]({slide_url})"
             await interaction.channel.send(embed=safe_embed(
                 title=f"⏳ 15 Seconds Left!{game_text}",
                 description=desc,
