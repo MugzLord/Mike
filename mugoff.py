@@ -278,6 +278,19 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
             ))
 
         await asyncio.sleep(0.35)
+    # final reconciliation: include any users who reacted that we might've missed (race conditions)
+    try:
+        fresh = await interaction.channel.fetch_message(join_message.id)
+        for rxn in fresh.reactions:
+            if str(rxn.emoji) in {"⚔", "⚔️"}:
+                async for u in rxn.users(limit=None):
+                    if not u.bot and u.id not in seen:
+                        display = getattr(u, "display_name", u.name)
+                        sessions[guild_id]["players"].append((u.id, display))
+                        sessions[guild_id].setdefault("name_cache", {})[str(u.id)] = display
+                        seen.add(u.id)
+    except Exception:
+        pass
 
     # lock players
     players = list(dict.fromkeys(sessions[guild_id]["players"]))
