@@ -509,8 +509,7 @@ async def test_on(interaction: discord.Interaction, style: app_commands.Choice[s
     test_style[gid] = (style.value if style else "normal")
     pretty = {"normal": "Normal", "tournament": "Tournament", "dark": "Dark/AP"}[test_style[gid]]
     await interaction.response.send_message(
-        f"🧪 Test mode enabled — style: **{pretty}**.
-Chapters show *Test – No Crowns this time*.",
+        f"🧪 Test mode enabled — style: **{pretty}**.\nChapters show *Test – No Crowns this time*.",
         ephemeral=True
     )
 
@@ -608,8 +607,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     locked_line = random.choice(banter.get("players_locked", banter.get("one_liners", ["Players locked."])))
     await channel.send(embed=safe_embed(
         title=f"🔒 Players Locked{game_text}",
-        description=f"{locked_line}
-Headcount: {headcount}",
+        description=f"{locked_line}\nHeadcount: {headcount}",
         color=mode_colour(guild_id)
     ))
 
