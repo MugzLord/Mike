@@ -145,12 +145,14 @@ def chapter_for_mode(guild_id: str):
 # ==============================
 
 def get_banter_source(guild_id: str):
-    # Test: style decides which banter file we use
-    if test.get(guild_id, False):
+    # Dark mode ALWAYS uses adult banter; otherwise Test 'dark' style uses adult; else normal.
+    if dark_mode.get(guild_id, False):
+        use_dark = True
+    elif test.get(guild_id, False):
         style = test_style.get(guild_id, "normal")
         use_dark = (style == "dark")
     else:
-        use_dark = dark_mode.get(guild_id, False)
+        use_dark = False
 
     path = BANTER_ADULT_FILE if use_dark else BANTER_FILE
     if os.path.exists(path):
@@ -167,7 +169,8 @@ def get_banter_source(guild_id: str):
         "one_kill": ["[killer] packed [victim] neatly."],
         "two_kills": ["[killer] and [killer2] tag-teamed [victim1] & [victim2]."],
         "self_kill": ["[player] tripped over their own ego."],
-        "revive_banter": ["[player] clawed back from the archive."]
+        "revive_banter": ["[player] clawed back from the archive."],
+        "players_locked": ["Players locked."]
     }
 
 # ==============================
@@ -192,6 +195,21 @@ def mode_colour(guild_id: str):
         return discord.Color.teal()
     return discord.Color.blurple()
 
+def resolve_placeholders(text: str, guild_id: str) -> str:
+    """Replace any leftover [tokens] with a real participant name so 'Someone' never shows."""
+    tokens = re.findall(r"\[([^\[\]]+)\]", text)
+    if not tokens:
+        return text
+    roster = sessions.get(guild_id, {}).get("players") or sessions.get(guild_id, {}).get("original_players") or []
+    if roster:
+        uid, nm = random.choice(roster)
+        rep = f"**{sessions[guild_id]['name_cache'].get(str(uid), safe_name(nm))}**"
+    else:
+        rep = "player"
+    for tok in tokens:
+        text = text.replace(f"[{tok}]", rep)
+    return text
+
 # ==============================
 # Collector (join window + warnings)
 # ==============================
@@ -203,18 +221,13 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
     warned_30 = False
     warned_15 = False
 
-    # Compute game_text for warnings (modes only)
-    if tournament_mode.get(guild_id, {}).get("active", False):
-        game_text = f" (Game {tournament_mode[guild_id].get('game_numbers', 1)})"
-    elif dark_mode.get(guild_id, False):
-        game_text = f" (Game {dark_games.get(guild_id, 1)})"
-    elif test.get(guild_id, False):
-        game_text = f" (Game {test_games.get(guild_id, 1)})"
-    else:
-        game_text = ""
+    # Compute game_text for warnings (modes only) using expected number stored earlier
+    exp_no = sessions[guild_id].get("expected_game_no")
+    game_text = f" (Game {exp_no})" if exp_no else ""
 
     # keep slide link available for 30s/15s warnings
-    slide_url = sessions[guild_id].get("slide_url") or "https://YOUR_SLIDE_URL"
+    # Always use the real join message link for warnings
+    slide_url = getattr(join_message, "jump_url", None) or sessions[guild_id].get("slide_url") or ""
 
     def check(reaction, user):
         # accept both variants of crossed swords (with/without VS16)
@@ -244,9 +257,20 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
             pass
 
         # one-liner teasers + warnings (WITH slide link on 30s/15s)
+        # 30 seconds warning
         if not warned_30 and 30 >= remaining > 15:
             warned_30 = True
-            desc = f"{random.choice(one_liners) if one_liners else 'Last call...'}\n\n⚔️ [Slide here]({slide_url})"
+            desc = f"{random.choice(one_liners) if one_liners else 'Almost time...'}\n\n🔗 [Slide here]({slide_url})"
+            await interaction.channel.send(embed=safe_embed(
+                title=f"⏳ 30 Seconds Left!{game_text}",
+                description=desc,
+                color=mode_colour(guild_id)
+            ))
+
+        # 15 seconds warning
+        if not warned_15 and 15 >= remaining > 0:
+            warned_15 = True
+            desc = f"{random.choice(one_liners) if one_liners else 'Last call...'}\n\n🔗 [Slide here]({slide_url})"
             await interaction.channel.send(embed=safe_embed(
                 title=f"⏳ 15 Seconds Left!{game_text}",
                 description=desc,
@@ -260,9 +284,10 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
     if len(players) < MIN_PLAYERS:
         await interaction.channel.send(embed=safe_embed(
             title="🪞 Not Enough Mugs to Rinse",
-            description="Need at least 2 players to start."
+            description="You can’t have a mug-off with just one poser. Grab a few more delulus first."
         ))
         sessions[guild_id]["running"] = False
+        sessions[guild_id]["phase"] = "idle"
         return False
 
     sessions[guild_id]["players"] = players
@@ -289,19 +314,23 @@ async def mugoff(interaction: discord.Interaction):
         "players": [], "ranks": [], "running": False, "revived_roles": {},
         "revived_players": [], "immunity_rounds": {}, "revenge_targets": {},
         "revivals_used": 0, "original_players": [], "used_revenge": set(),
-        "round_num": 0, "banter": get_banter_source(guild_id),
+        "round_num": 0, "banter": get_banter_source(guild_id), "phase": "idle",
     })
 
-    if sessions[guild_id]["running"] and not tournament_mode.get(guild_id, {}).get("active", False):
-        await interaction.response.send_message("A Mug-Off is already running!", ephemeral=True)
+    if sessions[guild_id].get("phase") in ("joining", "running"):
+        await interaction.response.send_message("A Mug-Off is already in progress. Please wait for it to finish.", ephemeral=True)
         return
 
-    # Tournament game number increments here
+    # We DO NOT increment any game counters until players are locked.
+    # Compute the *expected* game number (for titles/warnings only).
+    expected_no = None
     if tournament_mode.get(guild_id, {}).get("active", False):
-        tournament_mode[guild_id]["game_numbers"] = tournament_mode[guild_id].get("game_numbers", 0) + 1
-        game_text = f" (Game {tournament_mode[guild_id]['game_numbers']})"
-    else:
-        game_text = ""
+        expected_no = tournament_mode[guild_id].get("game_numbers", 0) + 1
+    elif dark_mode.get(guild_id, False):
+        expected_no = dark_games.get(guild_id, 0) + 1
+    elif test.get(guild_id, False):
+        expected_no = test_games.get(guild_id, 0) + 1
+    sessions[guild_id]["expected_game_no"] = expected_no
 
     sessions[guild_id]["players"] = []
     sessions[guild_id]["ranks"] = []
@@ -321,35 +350,28 @@ async def mugoff(interaction: discord.Interaction):
     banter = sessions[guild_id]["banter"]
     join_prompt = random.choice(banter.get("join_prompt", ["60 seconds — tap ⚔️ to join."]))
 
-    # Per-mode numbering (Dark/Test here; Tourney handled above)
-    if tournament_mode.get(guild_id, {}).get("active", False):
-        jt = f" (Game {tournament_mode[guild_id]['game_numbers']})"
-    elif dark_mode.get(guild_id, False):
-        num = dark_games.get(guild_id, 0) + 1
-        dark_games[guild_id] = num
-        jt = f" (Game {num})"
-    elif test.get(guild_id, False):
-        num = test_games.get(guild_id, 0) + 1
-        test_games[guild_id] = num
-        jt = f" (Game {num})"
+    # Per-mode numbering in title uses expected number; counters are not incremented yet
+    if expected_no:
+        jt = f" (Game {expected_no})"
     else:
         jt = ""
 
-    # Title logic per mode
-    if test.get(guild_id, False):
-        pretty = {"normal": "Test Edition", "tournament": "Test Tournament", "dark": "Test AP Edition"}.get(
-            test_style.get(guild_id, "normal"), "Test Edition")
-        title = f"💀 MUG-OFF {pretty}{jt} 💀"
-    elif tournament_mode.get(guild_id, {}).get("active", False):
+    # Title logic per mode (tournament > dark > test > normal)
+    if tournament_mode.get(guild_id, {}).get("active", False):
         title = f"💀 MUG-OFF Live{jt} 💀"
     elif dark_mode.get(guild_id, False):
         title = f"💀 MUG-OFF AP Edition{jt} 💀"
+    elif test.get(guild_id, False):
+        pretty = {"normal": "Test Edition", "tournament": "Test Tournament", "dark": "Test AP Edition"}.get(
+            test_style.get(guild_id, "normal"), "Test Edition")
+        title = f"💀 MUG-OFF {pretty}{jt} 💀"
     else:
         title = f"💀 MUG-OFF Live 💀"
 
-    # Slide link (persist)
-    slide_url = sessions[guild_id].get("slide_url") or "https://YOUR_SLIDE_URL"
-    sessions[guild_id]["slide_url"] = slide_url
+    # mark session as joining
+    sessions[guild_id]["phase"] = "joining"
+
+    # Slide link will be set to the join message jump URL right after we fetch it.
 
     embed = safe_embed(
         title=title,
@@ -359,6 +381,8 @@ async def mugoff(interaction: discord.Interaction):
     await interaction.response.send_message(embed=embed)
 
     join_msg = await interaction.original_response()
+    # Persist the real jump URL from the first embed (join prompt)
+    sessions[guild_id]["slide_url"] = getattr(join_msg, "jump_url", None) or sessions[guild_id].get("slide_url")
     try:
         await join_msg.add_reaction("⚔️")
     except Exception:
@@ -369,7 +393,21 @@ async def mugoff(interaction: discord.Interaction):
     # Collect
     ok = await collect_reactions(interaction, join_msg, guild_id)
     if not ok:
+        sessions[guild_id]["phase"] = "idle"
         return
+
+    # increment game number now that players are locked
+    expected_no = sessions[guild_id].get("expected_game_no")
+    if expected_no:
+        if tournament_mode.get(guild_id, {}).get("active", False):
+            tournament_mode[guild_id]["game_numbers"] = expected_no
+        elif dark_mode.get(guild_id, False):
+            dark_games[guild_id] = expected_no
+        elif test.get(guild_id, False):
+            test_games[guild_id] = expected_no
+        sessions[guild_id]["current_game_no"] = expected_no
+
+    sessions[guild_id]["phase"] = "running"
 
     # Cache names
     sessions[guild_id]["original_players"] = sessions[guild_id]["players"].copy()
@@ -381,11 +419,20 @@ async def mugoff(interaction: discord.Interaction):
     except Exception as e:
         await interaction.channel.send(f"❌ Mug-Off crashed: `{e}`")
         sessions[guild_id]["running"] = False
+        sessions[guild_id]["phase"] = "idle"
 
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
 async def mugwar_on(interaction: discord.Interaction):
     guild_id = str(interaction.guild_id)
+    if sessions.get(guild_id, {}).get("phase") in ("joining", "running"):
+        await interaction.response.send_message("A game is currently in progress. Finish it before switching to Tournament.", ephemeral=True)
+        return
+    # Enable tournament; disable other modes and reset their counters
     tournament_mode[guild_id] = {"active": True, "game_numbers": 0}
+    dark_mode[guild_id] = False
+    dark_games[guild_id] = 0
+    test[guild_id] = False
+    test_games[guild_id] = 0
     await interaction.response.send_message("🏁 MugWar Tournament started!", ephemeral=True)
 
 @bot.tree.command(name="mugwar_off", description="End the current tournament")
@@ -416,14 +463,21 @@ async def mugwar_off(interaction: discord.Interaction):
     # reset tournament counter/state
     tournament_mode[guild_id]["active"] = False
     tournament_mode[guild_id]["game_numbers"] = 0
-    await interaction.followup.send("✅ MugWar Tournament ended!", ephemeral=True)
+    await interaction.response.send_message("✅ MugWar Tournament ended!", ephemeral=True)
 
 # ----- Dark Mode toggles -----
 @bot.tree.command(name="dark_on", description="Enable Dark (AP+) Edition mode for this server.")
 async def dark_on_cmd(interaction: discord.Interaction):
     guild_id = str(interaction.guild_id)
+    if sessions.get(guild_id, {}).get("phase") in ("joining", "running"):
+        await interaction.response.send_message("A game is currently in progress. Finish it before switching to Dark mode.", ephemeral=True)
+        return
+    # Enable dark; disable other modes and reset their counters
     dark_mode[guild_id] = True
     dark_games[guild_id] = 0
+    tournament_mode[guild_id] = {"active": False, "game_numbers": 0}
+    test[guild_id] = False
+    test_games[guild_id] = 0
     await interaction.response.send_message("🌑 Dark (AP+) Edition is now enabled for this server.", ephemeral=True)
 
 @bot.tree.command(name="dark_off", description="Disable Dark (AP+) Edition mode for this server.")
@@ -443,12 +497,20 @@ async def dark_off_cmd(interaction: discord.Interaction):
 ])
 async def test_on(interaction: discord.Interaction, style: app_commands.Choice[str] = None):
     gid = str(interaction.guild_id)
+    if sessions.get(gid, {}).get("phase") in ("joining", "running"):
+        await interaction.response.send_message("A game is currently in progress. Finish it before switching to Test mode.", ephemeral=True)
+        return
+    # Enable test; disable other modes and reset their counters
     test[gid] = True
     test_games[gid] = 0
+    tournament_mode[gid] = {"active": False, "game_numbers": 0}
+    dark_mode[gid] = False
+    dark_games[gid] = 0
     test_style[gid] = (style.value if style else "normal")
     pretty = {"normal": "Normal", "tournament": "Tournament", "dark": "Dark/AP"}[test_style[gid]]
     await interaction.response.send_message(
-        f"🧪 Test mode enabled — style: **{pretty}**.\nChapters show *Test – No Crowns this time*.",
+        f"🧪 Test mode enabled — style: **{pretty}**.
+Chapters show *Test – No Crowns this time*.",
         ephemeral=True
     )
 
@@ -502,14 +564,54 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
 
     headcount = len(sessions[guild_id]["players"])  # initial count
 
-    # Prize Pool (only embed with fields, keep simple)
-    pool = safe_embed(title="💰 Mug-Off Prize Pool 💰", description="Let the rinsing begin.", color=mode_colour(guild_id))
+    # Prize Pool (mode-specific formatting)
+    is_tourney = tournament_mode.get(guild_id, {}).get("active", False)
+    is_dark = dark_mode.get(guild_id, False)
+    is_test = test.get(guild_id, False)
+
     chapter = chapter_for_mode(guild_id)
-    prize_pool = 500 if (tournament_mode.get(guild_id, {}).get("active", False) or dark_mode.get(guild_id, False)) else 50 * headcount
-    pool.add_field(name="Prize", value=f"{prize_pool} Creds", inline=True)
-    pool.add_field(name="Headcount", value=str(headcount), inline=True)
-    pool.add_field(name="Chapter", value=chapter, inline=True)
+    prize_pool = 500 if (is_tourney or is_dark) else 50 * headcount
+
+    if is_dark:
+        # Dark/AP: Headcount, Chapter (mode name), Disclaimer from adult banter
+        disclaimer = random.choice(banter.get("disclaimer", ["Adults only. Proceed if you like it spicy."]))
+        desc = f"**Headcount:** {headcount}\n**Chapter:** AP Edition\n**Disclaimer:** {disclaimer}"
+    elif is_tourney:
+        # Tournament: Normal layout + Bragging Rights (ALWAYS from banter.json)
+        try:
+            with open(BANTER_FILE, "r", encoding="utf-8") as f:
+                base_banter = json.load(f)
+        except Exception:
+            base_banter = {}
+        brag = random.choice(base_banter.get("bragging_rights", ["Bragging rights secured."]))
+        desc = f"**Prize:** {prize_pool} Creds\n**Headcount:** {headcount}\n**Chapter:** {chapter}\n**Bragging Rights:** {brag}"
+    else:
+        # Normal: Prize, Headcount, Chapter
+        desc = f"**Prize:** {prize_pool} Creds\n**Headcount:** {headcount}\n**Chapter:** {chapter}"
+
+    pool = safe_embed(title="💰 Mug-Off Prize Pool 💰", description=desc, color=mode_colour(guild_id))
     await channel.send(embed=pool)
+
+    # Players locked banner (after pool)
+    if tournament_mode.get(guild_id, {}).get("active", False):
+        game_no = tournament_mode[guild_id].get("game_numbers", 1)
+        game_text = f" (Game {game_no})"
+    elif dark_mode.get(guild_id, False):
+        game_no = dark_games.get(guild_id, 1)
+        game_text = f" (Game {game_no})"
+    elif test.get(guild_id, False):
+        game_no = test_games.get(guild_id, 1)
+        game_text = f" (Game {game_no})"
+    else:
+        game_text = ""
+
+    locked_line = random.choice(banter.get("players_locked", banter.get("one_liners", ["Players locked."])))
+    await channel.send(embed=safe_embed(
+        title=f"🔒 Players Locked{game_text}",
+        description=f"{locked_line}
+Headcount: {headcount}",
+        color=mode_colour(guild_id)
+    ))
 
     # Pools
     def get_pool(key):
@@ -643,7 +745,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
         if lines_out:
             left_line = random.choice(players_left_lines).replace("[x]", str(len(sessions[guild_id]["players"])))
             lines_out.append(f"\n\n*{left_line}*")
-            # normalize "EMOJI | text" and sanitize remnants
+            # normalize lines, ensure any leftover [tokens] become real names
             formatted = []
             for l in lines_out:
                 l = l.rstrip().rstrip("|").strip()
@@ -651,7 +753,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                     emoji, rest = l.split(" ", 1)
                 else:
                     emoji, rest = "•", l
-                rest = re.sub(r"\[[^\[\]]+\]", "Someone", rest)
+                rest = resolve_placeholders(rest, guild_id)
                 formatted.append(f"{emoji} {rest}")
 
             desc = "\n".join(formatted) if formatted else "—"
@@ -741,6 +843,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
         ))
 
     sessions[guild_id]["running"] = False
+    sessions[guild_id]["phase"] = "idle"
 
 # ==============================
 # Help (optional)
