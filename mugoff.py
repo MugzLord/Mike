@@ -842,15 +842,15 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                 total_credits += credits
                 lines_c.append(f"**{name}** — {wins} win{'s' if wins != 1 else ''} ({credits} credits)")
         
-        if lines_c:
-            desc = "\n".join(lines_c) + f"\n\n**Total credits awarded:** {total_credits}"
-            await channel.send(
+       if lines_c:
+            await interaction.channel.send(
                 embed=safe_embed(
-                    title="📜 MugWar Tournament Results",
-                    description=desc,
-                    color=discord.Color.orange()
+                    title="👑 Crown Holder 👑",               # <- was "📜 MugWar Tournament Results"
+                    description="\n".join(lines_c) + f"\n\n**Total credits awarded:** {total_credits}",
+                    color=discord.Color.gold()                # optional: gold fits the crown
                 )
             )
+
     elif is_dark:
         crown = get_ap_wins(gid)
         lines_c = []
@@ -924,6 +924,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
