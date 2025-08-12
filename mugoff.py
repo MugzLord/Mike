@@ -470,7 +470,11 @@ async def mugwar_off(interaction: discord.Interaction):
         )
     await interaction.channel.send(embed=results)
 
-    final_embed = safe_embed(title="✅ MugWar is officially over", description="Legends were made. 😏")
+    final_embed = safe_embed(
+        title="✅ MugWar is officially over",
+        description="Legends were made, most likely sheer dumb luck. 😏\n🏆 Winners, don’t get comfy. Drop @MikeyMoon a message on VU to claim your shiny prizes...",
+        color=discord.Color.green()
+    )
     await interaction.channel.send(embed=final_embed)
 
     # reset tournament counter/state
@@ -828,18 +832,25 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     if is_tourney:
         crown = get_tourney_wins(gid)
         lines_c = []
+        total_credits = 0
+        
         for pid, wins in sorted(crown.items(), key=lambda x: x[1], reverse=True):
             if wins:
                 member = channel.guild.get_member(int(pid))
                 name = member.display_name if member else f"Player {pid}"
-                lines_c.append(f"**{name}** - {wins} win{'s' if wins != 1 else ''}")
+                credits = wins * 500  # 500 creds per win
+                total_credits += credits
+                lines_c.append(f"**{name}** — {wins} win{'s' if wins != 1 else ''} ({credits} credits)")
+        
         if lines_c:
-            await channel.send(embed=safe_embed(
-                title="👑 Crown Holder 👑",
-                description="\n".join(lines_c),
-                color=discord.Color.gold()
-            ))
-
+            desc = "\n".join(lines_c) + f"\n\n**Total credits awarded:** {total_credits}"
+            await channel.send(
+                embed=safe_embed(
+                    title="📜 MugWar Tournament Results",
+                    description=desc,
+                    color=discord.Color.orange()
+                )
+            )
     elif is_dark:
         crown = get_ap_wins(gid)
         lines_c = []
@@ -913,5 +924,6 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
