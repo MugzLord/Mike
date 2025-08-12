@@ -829,27 +829,39 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     is_dark = dark_mode.get(gid, False)
     is_test = test.get(gid, False)
 
-    if is_tourney:
-        crown = get_tourney_wins(gid)
-        lines_c = []
-        total_credits = 0
-        
-        for pid, wins in sorted(crown.items(), key=lambda x: x[1], reverse=True):
-            if wins:
-                member = channel.guild.get_member(int(pid))
-                name = member.display_name if member else f"Player {pid}"
-                credits = wins * 500  # 500 creds per win
-                total_credits += credits
-                lines_c.append(f"**{name}** — {wins} win{'s' if wins != 1 else ''} ({credits} credits)")
-        
-       if lines_c:
-            await interaction.channel.send(
-                embed=safe_embed(
-                    title="👑 Crown Holder 👑",               # <- was "📜 MugWar Tournament Results"
-                    description="\n".join(lines_c) + f"\n\n**Total credits awarded:** {total_credits}",
-                    color=discord.Color.gold()                # optional: gold fits the crown
-                )
+    # MID-GAME: Crown Holder (wins only)
+if is_tourney:
+    # already sent: await interaction.channel.send(embed=results)
+
+# END-OF-TOURNAMENT: Crown Holder with wins + credits
+    crown = get_tourney_wins(guild_id)  # or gid if that's what you use
+    lines_c = []
+    total_wins = 0
+    total_credits = 0
+    
+    for pid, wins in sorted(crown.items(), key=lambda x: x[1], reverse=True):
+        if wins:
+            member = interaction.guild.get_member(int(pid))
+            name = member.display_name if member else f"Player {pid}"
+            total_wins += wins
+            credits = wins * 500
+            total_credits += credits
+            lines_c.append(
+                f"**{name}** — {wins} win{'s' if wins != 1 else ''} ({credits} credits)"
             )
+    
+    if lines_c:
+        await interaction.channel.send(
+            embed=safe_embed(
+                title="👑 Crown Holder 👑",
+                description=(
+                    "\n".join(lines_c)
+                    + f"\n\n**Total wins:** {total_wins}"
+                    + f"\n**Total credits awarded:** {total_credits}"
+                ),
+                color=discord.Color.gold()
+            )
+        )
 
     elif is_dark:
         crown = get_ap_wins(gid)
@@ -924,6 +936,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
