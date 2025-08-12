@@ -2,7 +2,7 @@
 # Notes:
 # - No structural rewrites; same feature set, clear grouping
 # - Game numbering: only Tournament, Dark/AP, and Test modes; resets on OFF
-# - "Slide here" removed from the **join prompt only**; kept on 30s/15s warnings (per request)
+# - "Slide here" removed from the join prompt only; kept on 30s/15s warnings
 # - 30s/15s warnings emitted only by collector (no duplicates)
 # - Crowns only for Tournament/Dark/Test; Normal shows Top Rinsers
 # - Wins tracked per-mode separately (normal / tourney / ap / test)
@@ -77,7 +77,6 @@ def save_credits():
         json.dump(user_credits, f, ensure_ascii=False, indent=2)
 
 # ---- helpers to get per-mode wins ----
-
 def _wins_bucket(key: str, guild_id: str):
     return user_credits.setdefault(key, {}).setdefault(str(guild_id), {})
 
@@ -143,7 +142,6 @@ def chapter_for_mode(guild_id: str):
 # ==============================
 # Banter source
 # ==============================
-
 def get_banter_source(guild_id: str):
     # Dark mode ALWAYS uses adult banter; otherwise Test 'dark' style uses adult; else normal.
     if dark_mode.get(guild_id, False):
@@ -176,7 +174,6 @@ def get_banter_source(guild_id: str):
 # ==============================
 # Utility
 # ==============================
-
 def safe_embed(title: str = None, description: str = None, color: int = 0x2b2d31):
     if not description or not str(description).strip():
         description = "\u200b"
@@ -235,7 +232,6 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
         try:
             msg_ok = reaction.message.id == join_message.id
         except AttributeError:
-            # fallback if a different event type slips through
             msg_ok = False
         return msg_ok and str(reaction.emoji) in valid and not user.bot
 
@@ -278,6 +274,7 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
             ))
 
         await asyncio.sleep(0.35)
+
     # final reconciliation: include any users who reacted that we might've missed (race conditions)
     try:
         fresh = await interaction.channel.fetch_message(join_message.id)
@@ -384,13 +381,7 @@ async def mugoff(interaction: discord.Interaction):
     # mark session as joining
     sessions[guild_id]["phase"] = "joining"
 
-    # Slide link will be set to the join message jump URL right after we fetch it.
-
-    embed = safe_embed(
-        title=title,
-        description=f"{join_prompt}",
-        color=mode_colour(guild_id)
-    )
+    embed = safe_embed(title=title, description=f"{join_prompt}", color=mode_colour(guild_id))
     await interaction.response.send_message(embed=embed)
 
     join_msg = await interaction.original_response()
@@ -453,23 +444,36 @@ async def mugwar_off(interaction: discord.Interaction):
     guild_id = str(interaction.guild.id)
     tourney = get_tourney_wins(guild_id)
 
+    # 🏆 Top 3
     champs_embed = safe_embed(title="🏆 Top 3 MugWar Champs")
     top_3 = sorted(tourney.items(), key=lambda x: x[1], reverse=True)[:3]
     if top_3:
         champs_embed.description = "\n".join(
-            f"**{(interaction.guild.get_member(int(uid)).display_name if interaction.guild.get_member(int(uid)) else 'Player ' + uid)}** — {w} win{'s' if w!=1 else ''}"
+            f"**{(interaction.guild.get_member(int(uid)).display_name if interaction.guild.get_member(int(uid)) else 'Player ' + uid)}** — {w} win{'s' if w != 1 else ''}"
             for uid, w in top_3
         )
     await interaction.channel.send(embed=champs_embed)
 
-    results = safe_embed(title="📜 MugWar Tournament Results")
-    if tourney:
-        results.description = "\n".join(
-            f"{(interaction.guild.get_member(int(uid)).display_name if interaction.guild.get_member(int(uid)) else 'Player ' + uid)} — {w}"
-            for uid, w in sorted(tourney.items(), key=lambda x: x[1], reverse=True)
-        )
-    await interaction.channel.send(embed=results)
+    # 👑 Crown Holder — wins + credits + totals
+    lines, total_wins, total_credits = [], 0, 0
+    for uid, w in sorted(tourney.items(), key=lambda x: x[1], reverse=True):
+        if w:
+            m = interaction.guild.get_member(int(uid))
+            name = m.display_name if m else f"Player {uid}"
+            total_wins += w
+            creds = w * 500
+            total_credits += creds
+            lines.append(f"**{name}** — {w} win{'s' if w != 1 else ''} ({creds} credits)")
 
+    if lines:
+        crown_embed = safe_embed(
+            title="👑 Crown Holder 👑",
+            description="\n".join(lines) + f"\n\n**Total wins:** {total_wins}\n**Total credits awarded:** {total_credits}",
+            color=discord.Color.gold()
+        )
+        await interaction.channel.send(embed=crown_embed)
+
+    # ✅ Closing message
     final_embed = safe_embed(
         title="✅ MugWar is officially over",
         description="Legends were made, most likely sheer dumb luck. 😏\n🏆 Winners, don’t get comfy. Drop @MikeyMoon a message on VU to claim your shiny prizes...",
@@ -823,63 +827,48 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     last = safe_embed(title=f"👑 Last Laugh{game_text}", description=burn, color=mode_colour(guild_id))
     await channel.send(embed=last)
 
-        # Crowns per mode; Normal shows Top Rinsers
+    # ---- Crown summaries (mid-game) ----
     gid = guild_id
     is_tourney = tournament_mode.get(gid, {}).get("active", False)
     is_dark = dark_mode.get(gid, False)
     is_test = test.get(gid, False)
 
-    # MID-GAME: Crown Holder (wins only)
-if is_tourney:
-    # already sent: await interaction.channel.send(embed=results)
-
-# END-OF-TOURNAMENT: Crown Holder with wins + credits
-    crown = get_tourney_wins(guild_id)  # or gid if that's what you use
-    lines_c = []
-    total_wins = 0
-    total_credits = 0
-    
-    for pid, wins in sorted(crown.items(), key=lambda x: x[1], reverse=True):
-        if wins:
-            member = interaction.guild.get_member(int(pid))
-            name = member.display_name if member else f"Player {pid}"
-            total_wins += wins
-            credits = wins * 500
-            total_credits += credits
-            lines_c.append(
-                f"**{name}** — {wins} win{'s' if wins != 1 else ''} ({credits} credits)"
-            )
-    
-    if lines_c:
-        await interaction.channel.send(
-            embed=safe_embed(
-                title="👑 Crown Holder 👑",
-                description=(
-                    "\n".join(lines_c)
-                    + f"\n\n**Total wins:** {total_wins}"
-                    + f"\n**Total credits awarded:** {total_credits}"
-                ),
-                color=discord.Color.gold()
-            )
-        )
-
-    elif is_dark:
-        crown = get_ap_wins(gid)
-        lines_c = []
+    if is_tourney:
+        # Tournament: wins only + total wins (NO credits mid-game)
+        crown = get_tourney_wins(gid)
+        lines_c, total_wins = [], 0
         for pid, wins in sorted(crown.items(), key=lambda x: x[1], reverse=True):
             if wins:
                 member = channel.guild.get_member(int(pid))
                 name = member.display_name if member else f"Player {pid}"
-                lines_c.append(f"**{name}** - {wins} win{'s' if wins != 1 else ''}")
+                total_wins += wins
+                lines_c.append(f"**{name}** — {wins} win{'s' if wins != 1 else ''}")
         if lines_c:
             await channel.send(embed=safe_embed(
-                title="👑 APCrown Holder 👑",
-                description="\n".join(lines_c),
+                title="👑 Crown Holder 👑",
+                description="\n".join(lines_c) + f"\n\n**Total wins:** {total_wins}",
+                color=discord.Color.gold()
+            ))
+
+    elif is_dark:
+        # AP/Dark: wins only + total wins
+        crown = get_ap_wins(gid)
+        lines_c, total_wins = [], 0
+        for pid, wins in sorted(crown.items(), key=lambda x: x[1], reverse=True):
+            if wins:
+                member = channel.guild.get_member(int(pid))
+                name = member.display_name if member else f"Player {pid}"
+                total_wins += wins
+                lines_c.append(f"**{name}** — {wins} win{'s' if wins != 1 else ''}")
+        if lines_c:
+            await channel.send(embed=safe_embed(
+                title="👑 AP Crown Holder 👑",
+                description="\n".join(lines_c) + f"\n\n**Total wins:** {total_wins}",
                 color=discord.Color.purple()
             ))
 
     elif is_test:
-        # Test mode: winners from the just-finished game only (not cumulative)
+        # Test: show winner of this game only
         disp_no = sessions.get(gid, {}).get("current_game_no")
         title_txt = f"🧪 Test Game Winners (Game {disp_no})" if disp_no else "🧪 Test Game Winners"
         await channel.send(embed=safe_embed(
@@ -914,7 +903,6 @@ if is_tourney:
     sessions[guild_id]["running"] = False
     sessions[guild_id]["phase"] = "idle"
 
-
 # ==============================
 # Help (optional)
 # ==============================
@@ -936,8 +924,3 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
-
-
-
-
-
