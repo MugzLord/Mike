@@ -843,23 +843,27 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     is_dark = dark_mode.get(gid, False)
     is_test = test.get(gid, False)
 
-    if is_tourney:
-    # Show only THIS game's crown holder (no accumulation)
-    await channel.send(embed=safe_embed(
-        title="👑 Crown Holder 👑",
-        description=f"**{winner_name}**",
-        color=discord.Color.gold()
-    ))
+       # ---- Crown summaries (mid-game) ----
+    gid = guild_id
+    is_tourney = tournament_mode.get(gid, {}).get("active", False)
+    is_dark = dark_mode.get(gid, False)
+    is_test = test.get(gid, False)
 
+    if is_tourney:
+        # Show only THIS game's winner (no accumulation)
+        await channel.send(embed=safe_embed(
+            title="👑 Crown Holder 👑",
+            description=f"**{winner_name}**",
+            color=discord.Color.gold()
+        ))
 
     elif is_dark:
-    # Show only THIS game's crown holder (no accumulation)
-    await channel.send(embed=safe_embed(
-        title="👑 AP Crown Holder 👑",
-        description=f"**{winner_name}**",
-        color=discord.Color.purple()
-    ))
-
+        # Show only THIS game's winner (no accumulation)
+        await channel.send(embed=safe_embed(
+            title="👑 AP Crown Holder 👑",
+            description=f"**{winner_name}**",
+            color=discord.Color.purple()
+        ))
 
     elif is_test:
         # Test: show winner of this game only
@@ -870,6 +874,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
             description=f"• {winner_name}",
             color=discord.Color.teal()
         ))
+
 
     # Normal Top Rinsers
     if not is_tourney and not is_dark and not is_test:
@@ -918,5 +923,6 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
