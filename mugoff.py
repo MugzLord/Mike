@@ -429,15 +429,25 @@ async def mugoff(interaction: discord.Interaction):
 async def mugwar_on(interaction: discord.Interaction):
     guild_id = str(interaction.guild_id)
     if sessions.get(guild_id, {}).get("phase") in ("joining", "running"):
-        await interaction.response.send_message("A game is currently in progress. Finish it before switching to Tournament.", ephemeral=True)
+        await interaction.response.send_message(
+            "A game is currently in progress. Finish it before switching to Tournament.", ephemeral=True
+        )
         return
+
     # Enable tournament; disable other modes and reset their counters
     tournament_mode[guild_id] = {"active": True, "game_numbers": 0}
     dark_mode[guild_id] = False
     dark_games[guild_id] = 0
     test[guild_id] = False
     test_games[guild_id] = 0
+
+    # 🔁 NEW: clear this guild's previous tournament wins so Game 1 shows only one winner
+    tw = get_tourney_wins(guild_id)
+    tw.clear()
+    save_credits()
+
     await interaction.response.send_message("🏁 MugWar Tournament started!", ephemeral=True)
+
 
 @bot.tree.command(name="mugwar_off", description="End the current tournament")
 async def mugwar_off(interaction: discord.Interaction):
@@ -924,3 +934,4 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
