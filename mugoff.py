@@ -486,7 +486,7 @@ async def mugwar_off(interaction: discord.Interaction):
     # ✅ Closing message
     final_embed = safe_embed(
         title="✅ MugWar is officially over",
-        description="Legends were made, most likely sheer dumb luck. 😏\n🏆 Winners, don’t get comfy. Drop @MikeyMoon a message on VU to claim your shiny prizes...",
+        description="Legends were made, most likely sheer dumb luck. 😏\n🏆 Enjoy it while it lasts, winners, you’ll be dethroned soon enough. Claim your prize from @YaEli on VU before she spends it on catnip or dodgy dance bundles. 🐾💃",
         color=discord.Color.green()
     )
     await interaction.channel.send(embed=final_embed)
@@ -852,10 +852,13 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     if is_tourney:
         # Show only THIS game's winner (no accumulation)
         await channel.send(embed=safe_embed(
-            title="👑 Crown Holder 👑",
-            description=f"**{winner_name}**",
-            color=discord.Color.gold()
-        ))
+    title="👑 Crown Holder 👑",
+    description="\n".join(
+        f"{safe_name(r[1])} — {wins} win = {wins * 2} wishlist gifts 🎁"
+        for r, wins in winners_list
+    ) + f"\n\nTotal wishlist gifts awarded: {total_prize_all * 2}",
+    color=discord.Color.gold()
+))
 
     elif is_dark:
         # Show only THIS game's winner (no accumulation)
@@ -892,11 +895,14 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
                 color=discord.Color.orange()
             ))
 
-    # final prize shout
-    if total_prize > 0:
+    # final prize shout (show wishlist gifts instead of credits)
+    if total_prize > 0:  # keep this as the gate so Test mode still hides the prize
         await channel.send(embed=safe_embed(
             title="🎁 Winner's Prize",
-            description=f"**{winner_name}** — {total_prize} Creds"
+            description=(
+                f"**{winner_name}** — 1 WIN = 2 wishlist gifts 🎁\n"
+                "✨ Each win adds +2 wishlist products to your rewards 💎"
+            )
         ))
 
     sessions[guild_id]["running"] = False
@@ -923,6 +929,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
