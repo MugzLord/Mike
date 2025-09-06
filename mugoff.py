@@ -854,25 +854,39 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     is_test = test.get(gid, False)
     
     if is_tourney:
-        # show THIS game's winner with their cumulative tournament wins
-        wins = get_tourney_wins(gid).get(str(champ[0]), 0)
+        # List everyone with tourney wins so far (this tournament)y6t5r
+        tw = get_tourney_wins(gid)
+        lines = []
+        for uid, w in sorted(tw.items(), key=lambda x: x[1], reverse=True):
+            if w:
+                m = channel.guild.get_member(int(uid)) if channel.guild else None
+                name = m.display_name if m else f"Player {uid}"
+                lines.append(f"**{name}** — {w} win{'s' if w != 1 else ''}")
+        desc = "\n".join(lines) if lines else f"**{winner_name}** — 1 win"
         await channel.send(embed=safe_embed(
             title="👑 Crown Holder 👑",
-            description=f"**{winner_name}** — {wins} win{'s' if wins != 1 else ''}",
+            description=desc,
             color=discord.Color.gold()
         ))
     
     elif is_dark:
-        # AP/Dark crown: name + cumulative AP wins
-        wins = get_ap_wins(gid).get(str(champ[0]), 0)
+        # List everyone with AP/Dark wins so far
+        aw = get_ap_wins(gid)
+        lines = []
+        for uid, w in sorted(aw.items(), key=lambda x: x[1], reverse=True):
+            if w:
+                m = channel.guild.get_member(int(uid)) if channel.guild else None
+                name = m.display_name if m else f"Player {uid}"
+                lines.append(f"**{name}** — {w} win{'s' if w != 1 else ''}")
+        desc = "\n".join(lines) if lines else f"**{winner_name}** — 1 win"
         await channel.send(embed=safe_embed(
             title="👑 AP Crown Holder 👑",
-            description=f"**{winner_name}** — {wins} win{'s' if wins != 1 else ''}",
+            description=desc,
             color=discord.Color.purple()
         ))
     
     elif is_test:
-        # keep test as a simple list for the current game
+        # Keep test simple (per-game listing)
         disp_no = sessions.get(gid, {}).get("current_game_no")
         title_txt = f"🧪 Test Game Winners (Game {disp_no})" if disp_no else "🧪 Test Game Winners"
         await channel.send(embed=safe_embed(
@@ -880,7 +894,6 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
             description=f"• {winner_name}",
             color=discord.Color.teal()
         ))
-
 
 
     # Normal Top Rinsers
@@ -933,6 +946,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
