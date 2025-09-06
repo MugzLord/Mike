@@ -847,7 +847,6 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     is_dark = dark_mode.get(gid, False)
     is_test = test.get(gid, False)
 
-       # ---- Crown summaries (mid-game) ----
     # ---- Crown summaries (mid-game) ----
     gid = guild_id
     is_tourney = tournament_mode.get(gid, {}).get("active", False)
@@ -855,24 +854,25 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     is_test = test.get(gid, False)
     
     if is_tourney:
-        # Show only THIS game's winner (no accumulation)
+        # show THIS game's winner with their cumulative tournament wins
+        wins = get_tourney_wins(gid).get(str(champ[0]), 0)
         await channel.send(embed=safe_embed(
             title="👑 Crown Holder 👑",
-            description=(
-                f"**{winner_name}** — 1 WIN = 2 wishlist gifts 🎁\n"
-                f"✨ Each win adds +2 wishlist products to your rewards 💎"
-            ),
+            description=f"**{winner_name}** — {wins} win{'s' if wins != 1 else ''}",
             color=discord.Color.gold()
         ))
     
     elif is_dark:
+        # AP/Dark crown: name + cumulative AP wins
+        wins = get_ap_wins(gid).get(str(champ[0]), 0)
         await channel.send(embed=safe_embed(
             title="👑 AP Crown Holder 👑",
-            description=f"**{winner_name}**",
+            description=f"**{winner_name}** — {wins} win{'s' if wins != 1 else ''}",
             color=discord.Color.purple()
         ))
     
     elif is_test:
+        # keep test as a simple list for the current game
         disp_no = sessions.get(gid, {}).get("current_game_no")
         title_txt = f"🧪 Test Game Winners (Game {disp_no})" if disp_no else "🧪 Test Game Winners"
         await channel.send(embed=safe_embed(
@@ -933,6 +933,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
