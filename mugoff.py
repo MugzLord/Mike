@@ -252,28 +252,39 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
         except Exception:
             pass
 
-        # one-liner teasers + warnings (WITH slide link on 30s/15s)
-        # 30 seconds warning
-        if not warned_30 and 30 >= remaining > 15:
-            warned_30 = True
-            desc = f"{random.choice(one_liners) if one_liners else 'Almost time...'}\n\n🔗 [Slide here]({slide_url})"
-            await interaction.channel.send(embed=safe_embed(
-                title=f"⏳ 30 Seconds Left!{game_text}",
-                description=desc,
-                color=mode_colour(guild_id)
-            ))
+        import time
 
-        # 15 seconds warning
-        if not warned_15 and 15 >= remaining > 0:
-            warned_15 = True
-            desc = f"{random.choice(one_liners) if one_liners else 'Last call...'}\n\n🔗 [Slide here]({slide_url})"
-            await interaction.channel.send(embed=safe_embed(
-                title=f"⏳ 15 Seconds Left!{game_text}",
-                description=desc,
-                color=mode_colour(guild_id)
-            ))
-
-        await asyncio.sleep(0.35)
+        # ---- countdown loop (non-blocking warnings + guaranteed exit) ----
+        deadline = time.monotonic() + 60  # 60s join window
+        warned_30 = warned_30 if 'warned_30' in locals() else False
+        warned_15 = warned_15 if 'warned_15' in locals() else False
+        
+        while True:
+            remaining = int(deadline - time.monotonic())
+            if remaining <= 0:
+                break
+        
+            # 30 seconds warning
+            if (not warned_30) and (remaining <= 30) and (remaining > 15):
+                warned_30 = True
+                desc = f"{random.choice(one_liners) if one_liners else 'Almost time...'}\n\n🔗 [Slide here]({slide_url})"
+                await interaction.channel.send(embed=safe_embed_embed(
+                    title=f"⏳ 30 Seconds Left!{game_text}",
+                    description=desc,
+                    color=mode_colour(guild_id)
+                ))
+        
+            # 15 seconds warning
+            if (not warned_15) and (remaining <= 15):
+                warned_15 = True
+                desc = f"{random.choice(one_liners) if one_liners else 'Last call...'}\n\n🔗 [Slide here]({slide_url})"
+                await interaction.channel.send(embed=safe_embed_embed(
+                    title=f"⏳ 15 Seconds Left!{game_text}",
+                    description=desc,
+                    color=mode_colour(guild_id)
+                ))
+        
+            await asyncio.sleep(1)
 
     # final reconciliation: include any users who reacted that we might've missed (race conditions)
     try:
@@ -929,6 +940,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
