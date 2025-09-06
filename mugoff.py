@@ -31,6 +31,8 @@ MIN_PLAYERS = 2
 JOIN_DURATION = 60  # seconds
 CLAPBACK_INTERVAL = 8  # seconds between clapbacks
 
+# Lock the Chapter label (set to None to go back to dynamic chapters)
+CHAPTER_LOCK = "IMVU Giveaways Edition
 # ==============================
 # Bot / Intents
 # ==============================
@@ -605,12 +607,12 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     is_dark = dark_mode.get(guild_id, False)
     is_test = test.get(guild_id, False)
 
-    chapter = chapter_for_mode(guild_id)
+    chapter = CHAPTER_LOCK or chapter_for_mode(guild_id)
     reward_text = "**Reward:** 1 WIN = 2 wishlist gifts 🎁\n✨ Each win adds +2 wishlist products to your rewards 💎"
     
     if is_dark:
         disclaimer = random.choice(banter.get("disclaimer", ["Adults only. Proceed if you like it spicy."]))
-        desc = f"{reward_text}\n**Headcount:** {headcount}\n**Chapter:** AP Edition\n**Disclaimer:** {disclaimer}"
+        desc = f"{reward_text}\n**Headcount:** {headcount}\n**Chapter:** {chapter}\n**Disclaimer:** {disclaimer}"
     elif is_tourney:
         try:
             with open(BANTER_FILE, "r", encoding="utf-8") as f:
@@ -621,6 +623,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
         desc = f"{reward_text}\n**Headcount:** {headcount}\n**Chapter:** {chapter}\n**Bragging Rights:** {brag}"
     else:
         desc = f"{reward_text}\n**Headcount:** {headcount}\n**Chapter:** {chapter}"
+
 
 
     pool = safe_embed(title="💰 Mug-Off Prize Pool 💰", description=desc, color=mode_colour(guild_id))
@@ -946,6 +949,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
