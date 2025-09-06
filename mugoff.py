@@ -465,28 +465,33 @@ async def mugwar_off(interaction: discord.Interaction):
         )
     await interaction.channel.send(embed=champs_embed)
 
-        # 👑 Crown Holder — wins → wishlist gifts (no "Total wins")
-        lines, total_gifts = [], 0
-        for uid, w in sorted(tourney.items(), key=lambda x: x[1], reverse=True):
-            if w:
-                m = interaction.guild.get_member(int(uid))
-                name = m.display_name if m else f"Player {uid}"
-                gifts = w * 2
-                total_gifts += gifts
-                lines.append(f"**{name}** — {w} win{'s' if w != 1 else ''} = {gifts} wishlist gifts 🎁")
-    
-        if lines:
-            crown_embed = safe_embed(
-                title="👑 Crown Holder 👑",
-                description="\n".join(lines) + f"\n\n**Total wishlist gifts awarded:** {total_gifts}",
-                color=discord.Color.gold()
-            )
-            await interaction.channel.send(embed=crown_embed)
+    # 👑 Crown Holder — wishlist gifts (no 'Total wins')
+    lines = []
+    total_gifts = 0
+    for uid, w in sorted(tourney.items(), key=lambda x: x[1], reverse=True):
+        if w:
+            m = interaction.guild.get_member(int(uid))
+            name = m.display_name if m else f"Player {uid}"
+            gifts = w * 2
+            total_gifts += gifts
+            lines.append(f"**{name}** — {w} win{'s' if w != 1 else ''} = {gifts} wishlist gifts 🎁")
+
+    if lines:
+        crown_embed = safe_embed(
+            title="👑 Crown Holder 👑",
+            description="\n".join(lines) + f"\n\n**Total wishlist gifts awarded:** {total_gifts}",
+            color=discord.Color.gold()
+        )
+        await interaction.channel.send(embed=crown_embed)
 
     # ✅ Closing message
     final_embed = safe_embed(
         title="✅ MugWar is officially over",
-        description="Legends were made, most likely sheer dumb luck. 😏\n🏆 Enjoy it while it lasts, winners, you’ll be dethroned soon enough. Claim your prize from @YaEli on VU before she spends it on catnip or dodgy dance bundles. 🐾💃",
+        description=(
+            "Legends were made, most likely sheer dumb luck. 😏\n"
+            "🏆 Enjoy it while it lasts, winners, you’ll be dethroned soon enough. "
+            "Claim your prize from @YaEli on VU before she spends it on catnip or dodgy dance bundles. 🐾💃"
+        ),
         color=discord.Color.green()
     )
     await interaction.channel.send(embed=final_embed)
@@ -495,6 +500,7 @@ async def mugwar_off(interaction: discord.Interaction):
     tournament_mode[guild_id]["active"] = False
     tournament_mode[guild_id]["game_numbers"] = 0
     await interaction.response.send_message("✅ MugWar Tournament ended!", ephemeral=True)
+
 
 # ----- Dark Mode toggles -----
 @bot.tree.command(name="dark_on", description="Enable Dark (AP+) Edition mode for this server.")
@@ -929,6 +935,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
