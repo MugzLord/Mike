@@ -32,7 +32,7 @@ JOIN_DURATION = 60  # seconds
 CLAPBACK_INTERVAL = 8  # seconds between clapbacks
 
 # Lock the Chapter label (set to None to go back to dynamic chapters)
-CHAPTER_LOCK = "IMVU Giveaways Edition
+CHAPTER_LOCK = "IMVU Giveaways Edition"
 # ==============================
 # Bot / Intents
 # ==============================
@@ -949,6 +949,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
