@@ -214,20 +214,19 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
     guild_id = str(guild_id)
     banter = sessions[guild_id]["banter"]
     one_liners = banter.get("one_liners", [])
+
+    # 60s window, one set of warnings
     end_time = discord.utils.utcnow().timestamp() + JOIN_DURATION
     warned_30 = False
     warned_15 = False
 
-    # Compute game_text for warnings (modes only) using expected number stored earlier
     exp_no = sessions[guild_id].get("expected_game_no")
     game_text = f" (Game {exp_no})" if exp_no else ""
 
-    # keep slide link available for 30s/15s warnings
-    # Always use the real join message link for warnings
+    # use the real join embed URL for “Slide here”
     slide_url = getattr(join_message, "jump_url", None) or sessions[guild_id].get("slide_url") or ""
 
     def check(reaction, user):
-        # accept both variants of crossed swords (with/without VS16)
         valid = {"⚔", "⚔️"}
         try:
             msg_ok = reaction.message.id == join_message.id
@@ -235,11 +234,15 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
             msg_ok = False
         return msg_ok and str(reaction.emoji) in valid and not user.bot
 
-    seen = set(uid for uid, _ in sessions[guild_id]["players"])  # keep any pre-added
+    seen = set(uid for uid, _ in sessions[guild_id]["players"])
 
-    while discord.utils.utcnow().timestamp() < end_time:
-        remaining = int(end_time - discord.utils.utcnow().timestamp())
+    while True:
+        now = discord.utils.utcnow().timestamp()
+        remaining = int(end_time - now)
+        if remaining <= 0:
+            break
 
+        # non-blocking “wait_for”; we tick every 1s regardless
         try:
             reaction, user = await bot.wait_for("reaction_add", timeout=1.0, check=check)
             if user.id not in seen:
@@ -252,41 +255,27 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
         except Exception:
             pass
 
-        import time
+        # 30s warning (fires once)
+        if (not warned_30) and (remaining <= 30) and (remaining > 15):
+            warned_30 = True
+            desc = f"{random.choice(one_liners) if one_liners else 'Almost time...'}\n\n🔗 [Slide here]({slide_url})"
+            await interaction.channel.send(embed=safe_embed(
+                title=f"⏳ 30 Seconds Left!{game_text}",
+                description=desc,
+                color=mode_colour(guild_id)
+            ))
 
-        # ---- countdown loop (non-blocking warnings + guaranteed exit) ----
-        deadline = time.monotonic() + 60  # 60s join window
-        warned_30 = warned_30 if 'warned_30' in locals() else False
-        warned_15 = warned_15 if 'warned_15' in locals() else False
-        
-        while True:
-            remaining = int(deadline - time.monotonic())
-            if remaining <= 0:
-                break
-        
-            # 30 seconds warning
-            if (not warned_30) and (remaining <= 30) and (remaining > 15):
-                warned_30 = True
-                desc = f"{random.choice(one_liners) if one_liners else 'Almost time...'}\n\n🔗 [Slide here]({slide_url})"
-                await interaction.channel.send(embed=safe_embed_embed(
-                    title=f"⏳ 30 Seconds Left!{game_text}",
-                    description=desc,
-                    color=mode_colour(guild_id)
-                ))
-        
-            # 15 seconds warning
-            if (not warned_15) and (remaining <= 15):
-                warned_15 = True
-                desc = f"{random.choice(one_liners) if one_liners else 'Last call...'}\n\n🔗 [Slide here]({slide_url})"
-                await interaction.channel.send(embed=safe_embed_embed(
-                    title=f"⏳ 15 Seconds Left!{game_text}",
-                    description=desc,
-                    color=mode_colour(guild_id)
-                ))
-        
-            await asyncio.sleep(1)
+        # 15s warning (fires once)
+        if (not warned_15) and (remaining <= 15):
+            warned_15 = True
+            desc = f"{random.choice(one_liners) if one_liners else 'Last call...'}\n\n🔗 [Slide here]({slide_url})"
+            await interaction.channel.send(embed=safe_embed(
+                title=f"⏳ 15 Seconds Left!{game_text}",
+                description=desc,
+                color=mode_colour(guild_id)
+            ))
 
-    # final reconciliation: include any users who reacted that we might've missed (race conditions)
+    # final reconciliation: include anyone who reacted
     try:
         fresh = await interaction.channel.fetch_message(join_message.id)
         for rxn in fresh.reactions:
@@ -313,6 +302,7 @@ async def collect_reactions(interaction: discord.Interaction, join_message: disc
 
     sessions[guild_id]["players"] = players
     return True
+
 
 # ==============================
 # Slash Commands
@@ -475,24 +465,23 @@ async def mugwar_off(interaction: discord.Interaction):
         )
     await interaction.channel.send(embed=champs_embed)
 
-    # 👑 Crown Holder — wins + credits + totals
-    lines, total_wins, total_credits = [], 0, 0
-    for uid, w in sorted(tourney.items(), key=lambda x: x[1], reverse=True):
-        if w:
-            m = interaction.guild.get_member(int(uid))
-            name = m.display_name if m else f"Player {uid}"
-            total_wins += w
-            creds = w * 500
-            total_credits += creds
-            lines.append(f"**{name}** — {w} win{'s' if w != 1 else ''} ({creds} credits)")
-
-    if lines:
-        crown_embed = safe_embed(
-            title="👑 Crown Holder 👑",
-            description="\n".join(lines) + f"\n\n**Total wins:** {total_wins}\n**Total credits awarded:** {total_credits}",
-            color=discord.Color.gold()
-        )
-        await interaction.channel.send(embed=crown_embed)
+        # 👑 Crown Holder — wins → wishlist gifts (no "Total wins")
+        lines, total_gifts = [], 0
+        for uid, w in sorted(tourney.items(), key=lambda x: x[1], reverse=True):
+            if w:
+                m = interaction.guild.get_member(int(uid))
+                name = m.display_name if m else f"Player {uid}"
+                gifts = w * 2
+                total_gifts += gifts
+                lines.append(f"**{name}** — {w} win{'s' if w != 1 else ''} = {gifts} wishlist gifts 🎁")
+    
+        if lines:
+            crown_embed = safe_embed(
+                title="👑 Crown Holder 👑",
+                description="\n".join(lines) + f"\n\n**Total wishlist gifts awarded:** {total_gifts}",
+                color=discord.Color.gold()
+            )
+            await interaction.channel.send(embed=crown_embed)
 
     # ✅ Closing message
     final_embed = safe_embed(
@@ -940,6 +929,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
