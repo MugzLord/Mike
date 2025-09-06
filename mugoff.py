@@ -606,24 +606,22 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     is_test = test.get(guild_id, False)
 
     chapter = chapter_for_mode(guild_id)
-    prize_pool = 500 if (is_tourney or is_dark) else 50 * headcount
-
+    reward_text = "**Reward:** 1 WIN = 2 wishlist gifts 🎁\n✨ Each win adds +2 wishlist products to your rewards 💎"
+    
     if is_dark:
-        # Dark/AP: Headcount, Chapter (mode name), Disclaimer from adult banter
         disclaimer = random.choice(banter.get("disclaimer", ["Adults only. Proceed if you like it spicy."]))
-        desc = f"**Headcount:** {headcount}\n**Chapter:** AP Edition\n**Disclaimer:** {disclaimer}"
+        desc = f"{reward_text}\n**Headcount:** {headcount}\n**Chapter:** AP Edition\n**Disclaimer:** {disclaimer}"
     elif is_tourney:
-        # Tournament: Normal layout + Bragging Rights (ALWAYS from banter.json)
         try:
             with open(BANTER_FILE, "r", encoding="utf-8") as f:
                 base_banter = json.load(f)
         except Exception:
             base_banter = {}
         brag = random.choice(base_banter.get("bragging_rights", ["Bragging rights secured."]))
-        desc = f"**Prize:** {prize_pool} Creds\n**Headcount:** {headcount}\n**Chapter:** {chapter}\n**Bragging Rights:** {brag}"
+        desc = f"{reward_text}\n**Headcount:** {headcount}\n**Chapter:** {chapter}\n**Bragging Rights:** {brag}"
     else:
-        # Normal: Prize, Headcount, Chapter
-        desc = f"**Prize:** {prize_pool} Creds\n**Headcount:** {headcount}\n**Chapter:** {chapter}"
+        desc = f"{reward_text}\n**Headcount:** {headcount}\n**Chapter:** {chapter}"
+
 
     pool = safe_embed(title="💰 Mug-Off Prize Pool 💰", description=desc, color=mode_colour(guild_id))
     await channel.send(embed=pool)
@@ -850,32 +848,31 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     is_test = test.get(gid, False)
 
        # ---- Crown summaries (mid-game) ----
+    # ---- Crown summaries (mid-game) ----
     gid = guild_id
     is_tourney = tournament_mode.get(gid, {}).get("active", False)
     is_dark = dark_mode.get(gid, False)
     is_test = test.get(gid, False)
-
+    
     if is_tourney:
         # Show only THIS game's winner (no accumulation)
         await channel.send(embed=safe_embed(
-    title="👑 Crown Holder 👑",
-    description="\n".join(
-        f"{safe_name(r[1])} — {wins} win = {wins * 2} wishlist gifts 🎁"
-        for r, wins in winners_list
-    ) + f"\n\nTotal wishlist gifts awarded: {total_prize_all * 2}",
-    color=discord.Color.gold()
-))
-
+            title="👑 Crown Holder 👑",
+            description=(
+                f"**{winner_name}** — 1 WIN = 2 wishlist gifts 🎁\n"
+                f"✨ Each win adds +2 wishlist products to your rewards 💎"
+            ),
+            color=discord.Color.gold()
+        ))
+    
     elif is_dark:
-        # Show only THIS game's winner (no accumulation)
         await channel.send(embed=safe_embed(
             title="👑 AP Crown Holder 👑",
             description=f"**{winner_name}**",
             color=discord.Color.purple()
         ))
-
+    
     elif is_test:
-        # Test: show winner of this game only
         disp_no = sessions.get(gid, {}).get("current_game_no")
         title_txt = f"🧪 Test Game Winners (Game {disp_no})" if disp_no else "🧪 Test Game Winners"
         await channel.send(embed=safe_embed(
@@ -883,6 +880,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
             description=f"• {winner_name}",
             color=discord.Color.teal()
         ))
+
 
 
     # Normal Top Rinsers
@@ -935,6 +933,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
