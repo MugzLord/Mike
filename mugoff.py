@@ -1118,7 +1118,6 @@ async def banter_check(ctx):
     if not msg:
         msg.append("⚠️ banter file loaded but shape looks odd.")
     await ctx.send("\n".join(msg))
-
 # ==============================
 # Run
 # ==============================
@@ -1127,6 +1126,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
