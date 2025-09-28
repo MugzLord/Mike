@@ -36,6 +36,10 @@ CHAPTER_LOCK = "IMVU Giveaways Edition"
 # ==============================
 # Bot / Intents
 # ==============================
+NEWS_CHANNEL_ID = int(os.getenv("NEWS_CHANNEL_ID", "0"))
+
+INTENTS.guilds = True
+INTENTS.messages = True  # make sure this is on
 intents = discord.Intents.default()
 intents.message_content = True
 intents.members = True
@@ -121,6 +125,32 @@ def add_test_win(user_id: int, guild_id: str):
     wins = get_test_wins(guild_id)
     wins[str(user_id)] = wins.get(str(user_id), 0) + 1
     save_credits()
+    
+NEWS_JSON_PATH = os.getenv("NEWS_JSON_PATH", "mugoff_news.json")
+
+def load_news_store():
+    try:
+        with open(NEWS_JSON_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {"news_banter": []}
+
+def save_news_store(store):
+    with open(NEWS_JSON_PATH, "w", encoding="utf-8") as f:
+        json.dump(store, f, ensure_ascii=False, indent=2)
+
+import re
+
+def tidy_news_line(text: str) -> str:
+    # prefer short, punchy—trim whitespace, collapse spaces
+    line = text.strip()
+    # remove discord markdown pings/basic formatting artefacts
+    line = re.sub(r"<@!?\d+>", "@user", line)         # anonymise mentions
+    line = re.sub(r"<#\d+>", "#channel", line)        # channel mentions
+    line = re.sub(r"\s+", " ", line)                  # collapse whitespace
+    # limit length so it fits your embeds neatly
+    return (line[:220] + "…") if len(line) > 221 else line
+
 
 # ==============================
 # Chapters
@@ -212,6 +242,42 @@ def resolve_placeholders(text: str, guild_id: str) -> str:
 # ==============================
 # Collector (join window + warnings)
 # ==============================
+@bot.event
+async def on_message(message: discord.Message):
+    # keep your existing on_message logic—just insert this guard early
+    if message.author.bot:
+        return
+
+    # If it's the news channel, harvest it
+    if NEWS_CHANNEL_ID and message.channel.id == NEWS_CHANNEL_ID:
+        store = load_news_store()
+        seen = set(store.get("news_banter", []))
+
+        candidates = []
+        if message.embeds:
+            for e in message.embeds:
+                if e.title: candidates.append(e.title)
+                if e.description: candidates.append(e.description)
+        if message.content:
+            candidates.append(message.content)
+
+        changed = False
+        for c in candidates:
+            line = tidy_news_line(c)
+            if len(line) >= 8 and line not in seen:
+                store["news_banter"].append(line)
+                seen.add(line)
+                changed = True
+
+        if changed:
+            # Optional: keep only the freshest N items
+            MAX_NEWS = int(os.getenv("MAX_NEWS_LINES", "120"))
+            store["news_banter"] = store["news_banter"][-MAX_NEWS:]
+            save_news_store(store)
+
+    # IMPORTANT: keep processing commands after custom on_message
+    await bot.process_commands(message)
+
 async def collect_reactions(interaction: discord.Interaction, join_message: discord.Message, guild_id: str):
     guild_id = str(guild_id)
     banter = sessions[guild_id]["banter"]
@@ -427,6 +493,50 @@ async def mugoff(interaction: discord.Interaction):
         await interaction.channel.send(f"❌ Mug-Off crashed: `{e}`")
         sessions[guild_id]["running"] = False
         sessions[guild_id]["phase"] = "idle"
+#news
+from discord.ext import commands
+
+@bot.command(name="refresh_news")
+@commands.has_permissions(manage_guild=True)
+async def refresh_news(ctx, limit: int = 50):
+    """Backfill recent news lines from the configured news channel."""
+    if not NEWS_CHANNEL_ID:
+        return await ctx.reply("NEWS_CHANNEL_ID is not set.")
+    ch = bot.get_channel(NEWS_CHANNEL_ID)
+    if not ch:
+        return await ctx.reply("I can't see the news channel. Check permissions/ID.")
+
+    store = load_news_store()
+    seen = set(store.get("news_banter", []))  # simple de-dup
+    added = 0
+
+    async for m in ch.history(limit=limit, oldest_first=False):
+        # prefer headline text from embed if present, else message content
+        candidates = []
+        if m.embeds:
+            for e in m.embeds:
+                if e.title: candidates.append(e.title)
+                if e.description: candidates.append(e.description)
+        if m.content:
+            candidates.append(m.content)
+
+        for c in candidates:
+            line = tidy_news_line(c)
+            if len(line) < 8:  # skip too-short bits
+                continue
+            if line in seen:
+                continue
+            store["news_banter"].append(line)
+            seen.add(line)
+            added += 1
+            if added >= limit:  # cap inserts
+                break
+
+        if added >= limit:
+            break
+
+    save_news_store(store)
+    await ctx.reply(f"News refreshed. Added {added} line(s). Total: {len(store['news_banter'])}.")
 
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
 async def mugwar_on(interaction: discord.Interaction):
@@ -949,6 +1059,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
