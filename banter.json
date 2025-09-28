@@ -48,8 +48,73 @@
     "Followers shrank like an avatar on low graphics, [player].",
     "Your Discover glow dimmed like those vanished bots, [player].",
     "From trending to tumbleweed - your feed is quiet, [player]."
-   
   ],
+  "one_kill": [
+    "[killer] spun the daily wheel and landed on [victim]'s clout - minus 14k. 🎡",
+    "[killer] ended [victim] like those 'lost 9k' rants in Notes. 🧟",
+    "[killer] clipped [victim] like a follower count - late, shrunken, disappointing. 📉",
+    "They whispered 'I had 12k once' and [killer] muted [victim] mid-sob. 😭",
+    "[killer] rose quicker than meltdown posts and dropped [victim] on sight. 🏃",
+    "Thanks for playing - [killer] left [victim] with 300 and a ghost army memory. 👻",
+    "[killer] hit harder than the purge - [victim] just cried louder. 💦",
+    "Like a pity party invite, [killer] RSVP’d and escorted [victim] out. 🏷️",
+    "[killer] treated [victim] like ghost clout - fake, flimsy, fading. 🪙",
+    "[killer] buffered once, then deleted [victim] like 'followers updating...'. ⏳",
+    "[killer] filed [victim] under 'empty brag screenshot'. 📂",
+    "[killer] pulled receipts, then pulled [victim] off the board. 💀",
+    "[killer] made [victim] a rant with zero reach. 🛠️",
+    "[killer] left [victim] alive, but missing 90 percent of their pride. 💸",
+    "[killer] walked [victim] back to group chats as a screenshot cautionary tale. 🏦",
+    "[killer] poked the ghost hype and it popped - sorry [victim]. 🧩",
+    "[killer] tested cry strength and [victim] snapped. 🪫",
+    "[killer] saved the logs, not [victim]. 📉",
+    "[killer] heard 'I was at 20k!' and answered by unaliving [victim]. 📢",
+    "[killer] reduced [victim] like old follower counts - laughed at and mugged. 🗡️",
+    "[killer] buried [victim] like bots that never followed back. ⚰️",
+    "[killer] turned [victim] into an unwanted meltdown reel. 🔄",
+    "[killer] proved clout addicts won’t stay quiet by silencing [victim]. 📣",
+    "[killer] returned [victim] to IG Notes with a dramatic, empty exit. ✉️",
+    "[killer] respawned the truth: nobody cares about [victim]'s lost bots. 🎭",
+    "[killer] finished the demo - [victim] is crying season content now. 📝",
+    "[killer] glitched [victim] out like their logic about 'real fame'. 🖥️",
+    "[killer] raised a hand, lowered [victim]'s numbers and excuses. 🪦",
+    "[killer] marked [victim] as spam DM - unwanted and ignored. 🏷️",
+    "[killer] met the delulu armor and still pierced [victim]. 🛡️"
+
+  ],
+  "self_kill": [
+    "[player] tripped on their own clout receipts and fell out of the round. 📉",
+    "[player] hit 'refresh followers' too hard and deleted themselves. 🔄",
+    "[player] tried to screenshot old numbers mid-fight and glitched out. 🖼️",
+    "[player] whispered 'I had 12k once' and rage-quit themselves. 😭",
+    "[player] posted a meltdown so big they self-eliminated. 💦",
+    "[player] unplugged their own hype like a ghost follower purge. 👻",
+    "[player] fumbled their flex and tripped the auto-delete. 🪙",
+    "[player] pressed 'shop me' instead of block and wiped out. 🛠️",
+    "[player] forgot the rules while bragging and fell on their own sword. ⚔️",
+    "[player] ran from drama and straight into self-mug. 🏃",
+    "[player] tried to ghost others and ghosted themselves. 🪦",
+    "[player] screamed 'support creators!' and logged off mid-round. 📢",
+    "[player] chased a fake stat and walked off the board. 🚪",
+    "[player] refreshed stats so many times they crashed out. 🧾",
+    "[player] posted another 'lost my fans' rant and exited themselves. ✉️",
+    "[player] bragged mid-fight and pressed self-destruct. 🧨",
+    "[player] fell harder than their follower count. 📉",
+    "[player] hashtagged their way out of the game. 🏷️",
+    "[player] ghost-flexed so hard they disappeared. 👻",
+    "[player] trended for one second then self-eliminated. ⚡",
+    "[player] went live to brag and disconnected themselves. 🎥",
+    "[player] scrolled old clout pics and walked off stage. 📂",
+    "[player] tried to dodge like a volunteer and hit exit. 🏚️",
+    "[player] spammed 'L4L?' once too often and got nuked. 💀",
+    "[player] called out a copycat then copy-deleted themselves. ✂️",
+    "[player] hit meltdown speedrun and took themselves out. 🏃‍♂️",
+    "[player] blocked the wrong person and blocked themselves. 🚫",
+    "[player] posted 'RIP my numbers' and became a statistic. 📝",
+    "[player] got lost in their own flex and slipped off the map. 🗺️",
+    "[player] hit 'upload proof' and instead uploaded their exit. 📤"
+  ],
+
   "two_kills": [
     "[killer] wiped [victim1] and [victim2] quicker than 15k shrank to 400 overnight.",
     "[killer] deleted [victim1] and [victim2] like 12k ghosts vanishing to 800.",
@@ -479,5 +544,6 @@
     "[x] left | Trend-flopped. Still here."
   ]
 }
+
 
 
