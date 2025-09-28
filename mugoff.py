@@ -18,6 +18,14 @@ import json
 import os
 import re
 
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+
+def _path(rel: str | os.PathLike) -> Path:
+    # Always read files next to mugoff.py unless an absolute path is given
+    p = Path(rel)
+    return p if p.is_absolute() else (BASE_DIR / p)
 
 # ==============================
 # Config / Files
@@ -185,24 +193,29 @@ def get_banter_source(guild_id: str):
     else:
         use_dark = False
 
-    path = BANTER_ADULT_FILE if use_dark else BANTER_FILE
-    if os.path.exists(path):
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    # fallback skeletons
-    return {
-        "join_prompt": ["Tap ⚔️ to join."],
-        "one_liners": ["Almost time...", "Last call..."],
-        "winner_burns": ["[player] wins by pure sauce."],
-        "players_left": ["[x] left | Keep rinsing."],
-        "clapback_miss": ["[player] tried a clapback and missed."],
-        "solo_kills": ["[killer] erased [victim] like they were a bad edit."],
-        "one_kill": ["[killer] packed [victim] neatly."],
-        "two_kills": ["[killer] and [killer2] tag-teamed [victim1] & [victim2]."],
-        "self_kill": ["[player] tripped over their own ego."],
-        "revive_banter": ["[player] clawed back from the archive."],
-        "players_locked": ["Players locked."]
-    }
+    path = _path(BANTER_ADULT_FILE if use_dark else BANTER_FILE)
+    try:
+        with path.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+        # tiny debug so you can confirm it’s the new file
+        print(f"[banter] loaded {path} keys={list(data.keys())[:6]}")
+        return data
+    except Exception as e:
+        print(f"[banter] load failed at {path}: {e} — using fallback")
+        return {
+            "join_prompt": ["Tap ⚔️ to join."],
+            "one_liners": ["Almost time...", "Last call..."],
+            "winner_burns": ["[player] wins by pure sauce."],
+            "players_left": ["[x] left | Keep rinsing."],
+            "clapback_miss": ["[player] tried a clapback and missed."],
+            "solo_kills": ["[killer] erased [victim] like they were a bad edit."],
+            "one_kill": ["[killer] packed [victim] neatly."],
+            "two_kills": ["[killer] and [killer2] tag-teamed [victim1] & [victim2]."],
+            "self_kill": ["[player] tripped over their own ego."],
+            "revive_banter": ["[player] clawed back from the archive."],
+            "players_locked": ["Players locked."]
+        }
+
 
 # ==============================
 # Utility
@@ -495,7 +508,6 @@ async def mugoff(interaction: discord.Interaction):
         sessions[guild_id]["running"] = False
         sessions[guild_id]["phase"] = "idle"
 #news
-from discord.ext import commands
 
 @bot.command(name="refresh_news")
 @commands.has_permissions(manage_guild=True)
@@ -726,10 +738,13 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
         desc = f"{reward_text}\n**Headcount:** {headcount}\n**Chapter:** {chapter}\n**Disclaimer:** {disclaimer}"
     elif is_tourney:
         try:
-            with open(BANTER_FILE, "r", encoding="utf-8") as f:
+            with _path(BANTER_FILE).open("r", encoding="utf-8") as f:
                 base_banter = json.load(f)
-        except Exception:
+        except Exception as e:
+            print(f"[banter] tourney brag load failed: {e}")
             base_banter = {}
+
+
         brag = random.choice(base_banter.get("bragging_rights", ["Bragging rights secured."]))
         desc = f"{reward_text}\n**Headcount:** {headcount}\n**Chapter:** {chapter}\n**Bragging Rights:** {brag}"
     else:
@@ -1052,6 +1067,18 @@ async def mughelp(interaction: discord.Interaction):
     )
     await interaction.response.send_message(txt, ephemeral=True)
 
+
+@bot.command(name="banter_preview")
+@commands.is_owner()
+async def banter_preview(ctx, key: str = "winner_burns", idx: int = 0):
+    src = get_banter_source(str(ctx.guild.id))  # reads from disk every time
+    pool = src.get(key, [])
+    if not pool:
+        return await ctx.send(f"ℹ️ `{key}` is missing or empty.")
+    idx = max(0, min(idx, len(pool)-1))
+    await ctx.send(f"🔎 {key}[{idx}]: {pool[idx][:200]}")
+
+
 # ==============================
 # Run
 # ==============================
@@ -1060,6 +1087,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
