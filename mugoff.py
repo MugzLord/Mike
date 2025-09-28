@@ -1078,6 +1078,46 @@ async def banter_preview(ctx, key: str = "winner_burns", idx: int = 0):
     idx = max(0, min(idx, len(pool)-1))
     await ctx.send(f"🔎 {key}[{idx}]: {pool[idx][:200]}")
 
+from discord.ext import commands
+
+EXPECTED_KEYS = [
+    "join_prompt","one_liners","winner_burns","players_left","clapback_miss",
+    "solo_kills","one_kill","two_kills","self_kill","revive_banter","players_locked"
+]
+
+@bot.command(name="banter_where")
+@commands.is_owner()
+async def banter_where(ctx):
+    gid = str(ctx.guild.id)
+    use_dark = dark_mode.get(gid, False) or (test.get(gid, False) and test_style.get(gid, "normal") == "dark")
+    from pathlib import Path
+    p = (_path(BANTER_ADULT_FILE if use_dark else BANTER_FILE)).resolve()
+    await ctx.send(f"📦 loading from: `{p}`\n🌓 mode file: `{'banter_adult.json' if use_dark else 'banter.json'}`")
+
+@bot.command(name="banter_preview")
+@commands.is_owner()
+async def banter_preview(ctx, key: str = "winner_burns", idx: int = 0):
+    src = get_banter_source(str(ctx.guild.id))  # reads from disk right now
+    pool = src.get(key, [])
+    if not pool:
+        return await ctx.send(f"ℹ️ `{key}` missing or empty.")
+    idx = max(0, min(idx, len(pool)-1))
+    await ctx.send(f"🔎 {key}[{idx}]: {pool[idx][:190]}")
+
+@bot.command(name="banter_check")
+@commands.is_owner()
+async def banter_check(ctx):
+    src = get_banter_source(str(ctx.guild.id))
+    missing = [k for k in EXPECTED_KEYS if k not in src]
+    counts = ", ".join(f"{k}:{len(src.get(k, []))}" for k in EXPECTED_KEYS if k in src and isinstance(src[k], list))
+    msg = []
+    if missing:
+        msg.append("❌ Missing keys: " + ", ".join(missing))
+    if counts:
+        msg.append("✅ Counts: " + counts)
+    if not msg:
+        msg.append("⚠️ banter file loaded but shape looks odd.")
+    await ctx.send("\n".join(msg))
 
 # ==============================
 # Run
@@ -1087,6 +1127,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
