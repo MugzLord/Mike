@@ -27,6 +27,63 @@ def _path(rel: str | os.PathLike) -> Path:
     p = Path(rel)
     return p if p.is_absolute() else (BASE_DIR / p)
 
+#added for failed reload
+print("BANTER PATH:", os.path.abspath("banter.json"))
+
+import hashlib, json
+def _hash_file(p): 
+    with open(p,"rb") as f: return hashlib.sha256(f.read()).hexdigest()
+print("BANTER SHA256:", _hash_file("banter.json"))
+
+# ===== BANTER LIVE-RELOAD (drop under imports) =====
+import time
+
+# You can still set these in Railway env if your files live in subfolders
+BANTER_PATH = os.getenv("BANTER_PATH", "banter.json")
+BANTER_AP_PATH = os.getenv("BANTER_AP_PATH", "banter_adult.json")
+
+# Per-path cache: { path: {"data": dict, "mtime": float} }
+_BANTER_BANK = {}
+_BANTER_LOAD_ERRORS = 0
+
+def _load_banter_for_path(path: str) -> dict:
+    """Load & cache a banter file by absolute/relative path, live-reloading on mtime change."""
+    global _BANTER_BANK, _BANTER_LOAD_ERRORS
+    try:
+        ap = os.path.abspath(path)
+        mtime = os.path.getmtime(ap)
+        slot = _BANTER_BANK.get(ap)
+        if (slot is None) or (slot.get("mtime") != mtime):
+            with open(ap, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, dict):
+                data = {}
+            _BANTER_BANK[ap] = {"data": data, "mtime": mtime}
+            print(f"[BANTER] loaded {ap} mtime={mtime} keys={list(data.keys())[:8]}")
+        return _BANTER_BANK[ap]["data"]
+    except Exception as e:
+        _BANTER_LOAD_ERRORS += 1
+        print(f"[BANTER] load error ({_BANTER_LOAD_ERRORS}) for {path}: {e}")
+        return {}
+
+def get_banter_value(key: str, default=None):
+    """Kept for compatibility if you ever call it; reads the default (normal) file."""
+    data = _load_banter_for_path(BANTER_PATH)
+    return data.get(key, default)
+
+def _hash_file(p):
+    import hashlib
+    with open(p, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+print("BANTER PATH:", os.path.abspath(BANTER_PATH))
+try:
+    print("BANTER SHA256:", _hash_file(BANTER_PATH))
+except Exception as _e:
+    print("BANTER SHA256: <unavailable>", _e)
+# ================================================
+
+
 # ==============================
 # Config / Files
 # ==============================
@@ -184,7 +241,11 @@ def chapter_for_mode(guild_id: str):
 # Banter source
 # ==============================
 def get_banter_source(guild_id: str):
-    # Dark mode ALWAYS uses adult banter; otherwise Test 'dark' style uses adult; else normal.
+    """
+    Picks the correct file for the current mode (normal vs dark/AP vs test-dark),
+    and returns the live-reloaded dict from the per-path cache.
+    """
+    # Decide mode
     if dark_mode.get(guild_id, False):
         use_dark = True
     elif test.get(guild_id, False):
@@ -193,15 +254,15 @@ def get_banter_source(guild_id: str):
     else:
         use_dark = False
 
-    path = _path(BANTER_ADULT_FILE if use_dark else BANTER_FILE)
-    try:
-        with path.open("r", encoding="utf-8") as f:
-            data = json.load(f)
-        # tiny debug so you can confirm it’s the new file
-        print(f"[banter] loaded {path} keys={list(data.keys())[:6]}")
-        return data
-    except Exception as e:
-        print(f"[banter] load failed at {path}: {e} — using fallback")
+    # Resolve the path (env overrides allowed)
+    raw_path = BANTER_AP_PATH if use_dark else BANTER_PATH
+    path = _path(raw_path)  # keep your existing helper to resolve relative to this file
+
+    data = _load_banter_for_path(str(path))
+
+    # Fallback (same as your original) — only if file failed to load
+    if not data:
+        print(f"[banter] load failed at {path} — using fallback")
         return {
             "join_prompt": ["Tap ⚔️ to join."],
             "one_liners": ["Almost time...", "Last call..."],
@@ -216,6 +277,7 @@ def get_banter_source(guild_id: str):
             "players_locked": ["Players locked."]
         }
 
+    return data
 
 # ==============================
 # Utility
@@ -736,21 +798,12 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     if is_dark:
         disclaimer = random.choice(banter.get("disclaimer", ["Adults only. Proceed if you like it spicy."]))
         desc = f"{reward_text}\n**Headcount:** {headcount}\n**Chapter:** {chapter}\n**Disclaimer:** {disclaimer}"
+        
     elif is_tourney:
-        try:
-            with _path(BANTER_FILE).open("r", encoding="utf-8") as f:
-                base_banter = json.load(f)
-        except Exception as e:
-            print(f"[banter] tourney brag load failed: {e}")
-            base_banter = {}
-
-
-        brag = random.choice(base_banter.get("bragging_rights", ["Bragging rights secured."]))
-        desc = f"{reward_text}\n**Headcount:** {headcount}\n**Chapter:** {chapter}\n**Bragging Rights:** {brag}"
-    else:
-        desc = f"{reward_text}\n**Headcount:** {headcount}\n**Chapter:** {chapter}"
-
-
+    # Pull from live cache (normal banter file is the source for bragging_rights)
+    base_banter = _load_banter_for_path(str(_path(BANTER_PATH)))
+    brag = random.choice(base_banter.get("bragging_rights", ["Bragging rights secured."]))
+    desc = f"{reward_text}\n**Headcount:** {headcount}\n**Chapter:** {chapter}\n**Bragging Rights:** {brag}"
 
     pool = safe_embed(title="💰 Mug-Off Prize Pool 💰", description=desc, color=mode_colour(guild_id))
     await channel.send(embed=pool)
@@ -1057,6 +1110,22 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
 # ==============================
 # Help (optional)
 # ==============================
+@bot.tree.command(name="reload_banter", description="Reload banter files (normal/AP) and report their mtimes")
+async def reload_banter(interaction: discord.Interaction):
+    # Touch both paths; loader will decide if it needs to re-read
+    norm = _load_banter_for_path(str(_path(BANTER_PATH)))
+    ap   = _load_banter_for_path(str(_path(BANTER_AP_PATH)))
+
+    # Peek mtimes from the bank (nice to see in logs)
+    ap_norm = os.path.abspath(str(_path(BANTER_PATH)))
+    ap_ap   = os.path.abspath(str(_path(BANTER_AP_PATH)))
+    mtn = _BANTER_BANK.get(ap_norm, {}).get("mtime")
+    mta = _BANTER_BANK.get(ap_ap, {}).get("mtime")
+    await interaction.response.send_message(
+        f"✅ Reloaded.\n• normal: `{ap_norm}` mtime={mtn}\n• AP: `{ap_ap}` mtime={mta}",
+        ephemeral=True
+    )
+
 @bot.tree.command(name="mughelp", description="Show the Mug-Off command summary")
 async def mughelp(interaction: discord.Interaction):
     txt = (
@@ -1118,6 +1187,10 @@ async def banter_check(ctx):
     if not msg:
         msg.append("⚠️ banter file loaded but shape looks odd.")
     await ctx.send("\n".join(msg))
+
+# prime the cache on boot
+_load_banter_from_disk()
+
 # ==============================
 # Run
 # ==============================
@@ -1126,6 +1199,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
