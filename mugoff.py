@@ -104,8 +104,7 @@ CHAPTER_LOCK = "IMVU Giveaways Edition"
 # ==============================
 NEWS_CHANNEL_ID = int(os.getenv("NEWS_CHANNEL_ID", "0"))
 
-INTENTS.guilds = True
-INTENTS.messages = True  # make sure this is on
+
 intents = discord.Intents.default()
 intents.message_content = True
 intents.members = True
@@ -1135,6 +1134,30 @@ async def mughelp(interaction: discord.Interaction):
         "**/test_on** [style], **/test_style** [style], **/test_off** — Test mode controls.\n"
     )
     await interaction.response.send_message(txt, ephemeral=True)
+@bot.event
+async def on_ready():
+    try:
+        n_path = os.path.abspath(str(_path(BANTER_PATH)))
+        a_path = os.path.abspath(str(_path(BANTER_AP_PATH)))
+
+        import hashlib
+        def _md5(p):
+            with open(p, "rb") as f:
+                return hashlib.md5(f.read()).hexdigest()
+
+        print(f"[READY] {bot.user} online | guilds={len(bot.guilds)}")
+        print(f"[BANTER] normal: {n_path} md5={_md5(n_path)}")
+        print(f"[BANTER] AP    : {a_path} md5={_md5(a_path)}")
+
+        # optional: make sure slash commands are in every guild
+        for g in bot.guilds:
+            try:
+                await bot.tree.sync(guild=g)
+            except Exception as e:
+                print(f"[SYNC] {g.name} ({g.id}) failed: {e}")
+
+    except Exception as e:
+        print("[READY] boot checks error:", e)
 
 
 @bot.command(name="banter_preview")
@@ -1188,8 +1211,9 @@ async def banter_check(ctx):
         msg.append("⚠️ banter file loaded but shape looks odd.")
     await ctx.send("\n".join(msg))
 
-# prime the cache on boot
-_load_banter_from_disk()
+# prime the cache on boot (safe if files missing)
+_load_banter_for_path(str(_path(BANTER_PATH)))
+_load_banter_for_path(str(_path(BANTER_AP_PATH)))
 
 # ==============================
 # Run
@@ -1199,6 +1223,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
