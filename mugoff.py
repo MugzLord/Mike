@@ -1170,8 +1170,6 @@ async def banter_preview(ctx, key: str = "winner_burns", idx: int = 0):
     idx = max(0, min(idx, len(pool)-1))
     await ctx.send(f"🔎 {key}[{idx}]: {pool[idx][:200]}")
 
-from discord.ext import commands
-
 EXPECTED_KEYS = [
     "join_prompt","one_liners","winner_burns","players_left","clapback_miss",
     "solo_kills","one_kill","two_kills","self_kill","revive_banter","players_locked"
@@ -1223,6 +1221,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
