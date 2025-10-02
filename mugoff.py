@@ -799,26 +799,26 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
         desc = f"{reward_text}\n**Headcount:** {headcount}\n**Chapter:** {chapter}\n**Disclaimer:** {disclaimer}"
         
     elif is_tourney:
-    # Pull from live cache (normal banter file is the source for bragging_rights)
-    base_banter = _load_banter_for_path(str(_path(BANTER_PATH)))
-    brag = random.choice(base_banter.get("bragging_rights", ["Bragging rights secured."]))
-    desc = f"{reward_text}\n**Headcount:** {headcount}\n**Chapter:** {chapter}\n**Bragging Rights:** {brag}"
-
-    pool = safe_embed(title="💰 Mug-Off Prize Pool 💰", description=desc, color=mode_colour(guild_id))
-    await channel.send(embed=pool)
-
-    # Players locked banner (after pool)
-    if tournament_mode.get(guild_id, {}).get("active", False):
-        game_no = tournament_mode[guild_id].get("game_numbers", 1)
-        game_text = f" (Game {game_no})"
-    elif dark_mode.get(guild_id, False):
-        game_no = dark_games.get(guild_id, 1)
-        game_text = f" (Game {game_no})"
-    elif test.get(guild_id, False):
-        game_no = test_games.get(guild_id, 1)
-        game_text = f" (Game {game_no})"
-    else:
-        game_text = ""
+        # Pull from live cache (normal banter file is the source for bragging_rights)
+        base_banter = _load_banter_for_path(str(_path(BANTER_PATH)))
+        brag = random.choice(base_banter.get("bragging_rights", ["Bragging rights secured."]))
+        desc = f"{reward_text}\n**Headcount:** {headcount}\n**Chapter:** {chapter}\n**Bragging Rights:** {brag}"
+    
+        pool = safe_embed(title="💰 Mug-Off Prize Pool 💰", description=desc, color=mode_colour(guild_id))
+        await channel.send(embed=pool)
+    
+        # Players locked banner (after pool)
+        if tournament_mode.get(guild_id, {}).get("active", False):
+            game_no = tournament_mode[guild_id].get("game_numbers", 1)
+            game_text = f" (Game {game_no})"
+        elif dark_mode.get(guild_id, False):
+            game_no = dark_games.get(guild_id, 1)
+            game_text = f" (Game {game_no})"
+        elif test.get(guild_id, False):
+            game_no = test_games.get(guild_id, 1)
+            game_text = f" (Game {game_no})"
+        else:
+            game_text = ""
 
     locked_line_raw = random.choice(banter.get("players_locked", banter.get("one_liners", ["Players locked."])))
     locked_line = resolve_placeholders(locked_line_raw, guild_id)
@@ -1223,6 +1223,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
