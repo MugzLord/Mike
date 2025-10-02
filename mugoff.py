@@ -785,7 +785,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
 
     chapter = CHAPTER_LOCK or chapter_for_mode(guild_id)
     reward_text = "**Reward:** 1 WIN = 2 wishlist gifts 🎁\n✨ Each win adds +2 wishlist products to your rewards 💎"
-    
+
     if is_dark:
         disclaimer = random.choice(banter.get("disclaimer", ["Adults only. Proceed if you like it spicy."]))
         desc = f"{reward_text}\n**Headcount:** {headcount}\n**Chapter:** {chapter}\n**Disclaimer:** {disclaimer}"
@@ -798,19 +798,19 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     
         pool = safe_embed(title="💰 Mug-Off Prize Pool 💰", description=desc, color=mode_colour(guild_id))
         await channel.send(embed=pool)
-    
-        # Players locked banner (after pool)
-        if tournament_mode.get(guild_id, {}).get("active", False):
-            game_no = tournament_mode[guild_id].get("game_numbers", 1)
-            game_text = f" (Game {game_no})"
-        elif dark_mode.get(guild_id, False):
-            game_no = dark_games.get(guild_id, 1)
-            game_text = f" (Game {game_no})"
-        elif test.get(guild_id, False):
-            game_no = test_games.get(guild_id, 1)
-            game_text = f" (Game {game_no})"
-        else:
-            game_text = ""
+
+    # Players locked banner (after pool) — compute game_text for ALL modes
+    if tournament_mode.get(guild_id, {}).get("active", False):
+        game_no = tournament_mode[guild_id].get("game_numbers", 1)
+        game_text = f" (Game {game_no})"
+    elif dark_mode.get(guild_id, False):
+        game_no = dark_games.get(guild_id, 1)
+        game_text = f" (Game {game_no})"
+    elif test.get(guild_id, False):
+        game_no = test_games.get(guild_id, 1)
+        game_text = f" (Game {game_no})"
+    else:
+        game_text = ""
 
     locked_line_raw = random.choice(banter.get("players_locked", banter.get("one_liners", ["Players locked."])))
     locked_line = resolve_placeholders(locked_line_raw, guild_id)
@@ -1019,14 +1019,6 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     is_tourney = tournament_mode.get(gid, {}).get("active", False)
     is_dark = dark_mode.get(gid, False)
     is_test = test.get(gid, False)
-
-    # ---- Crown summaries (mid-game) ----
-    gid = guild_id
-    is_tourney = tournament_mode.get(gid, {}).get("active", False)
-    is_dark = dark_mode.get(gid, False)
-    is_test = test.get(gid, False)
-
-    game_text = ""  # <-- add this so it's always defined
     
     if is_tourney:
         # List everyone with tourney wins so far (this tournament)
@@ -1128,6 +1120,7 @@ async def mughelp(interaction: discord.Interaction):
         "**/test_on** [style], **/test_style** [style], **/test_off** — Test mode controls.\n"
     )
     await interaction.response.send_message(txt, ephemeral=True)
+
 @bot.event
 async def on_ready():
     try:
@@ -1154,6 +1147,13 @@ async def on_ready():
         print("[READY] boot checks error:", e)
 
 
+# ===== Banter utilities (owner) =====
+
+EXPECTED_KEYS = [
+    "join_prompt","one_liners","winner_burns","players_left","clapback_miss",
+    "solo_kills","one_kill","two_kills","self_kill","revive_banter","players_locked"
+]
+
 @bot.command(name="banter_where")
 @commands.is_owner()
 async def banter_where(ctx):
@@ -1163,15 +1163,17 @@ async def banter_where(ctx):
     p = (_path(BANTER_ADULT_FILE if use_dark else BANTER_FILE)).resolve()
     await ctx.send(f"📦 loading from: `{p}`\n🌓 mode file: `{'banter_adult.json' if use_dark else 'banter.json'}`")
 
-@bot.command(name="banter_preview")
-@commands.is_owner()
-async def banter_preview(ctx, key: str = "winner_burns", idx: int = 0):
-    src = get_banter_source(str(ctx.guild.id))  # reads from disk right now
-    pool = src.get(key, [])
-    if not pool:
-        return await ctx.send(f"ℹ️ `{key}` missing or empty.")
-    idx = max(0, min(idx, len(pool)-1))
-    await ctx.send(f"🔎 {key}[{idx}]: {pool[idx][:190]}")
+# Guarded: prevent duplicate registration on double-import
+if not bot.get_command("banter_preview"):
+    @bot.command(name="banter_preview")
+    @commands.is_owner()
+    async def banter_preview(ctx, key: str = "winner_burns", idx: int = 0):
+        src = get_banter_source(str(ctx.guild.id))  # reads from disk right now
+        pool = src.get(key, [])
+        if not pool:
+            return await ctx.send(f"ℹ️ `{key}` missing or empty.")
+        idx = max(0, min(idx, len(pool)-1))
+        await ctx.send(f"🔎 {key}[{idx}]: {pool[idx][:190]}")
 
 @bot.command(name="banter_check")
 @commands.is_owner()
@@ -1200,25 +1202,3 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
