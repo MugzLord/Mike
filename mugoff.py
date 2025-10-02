@@ -27,14 +27,6 @@ def _path(rel: str | os.PathLike) -> Path:
     p = Path(rel)
     return p if p.is_absolute() else (BASE_DIR / p)
 
-#added for failed reload
-print("BANTER PATH:", os.path.abspath("banter.json"))
-
-import hashlib, json
-def _hash_file(p): 
-    with open(p,"rb") as f: return hashlib.sha256(f.read()).hexdigest()
-print("BANTER SHA256:", _hash_file("banter.json"))
-
 # ===== BANTER LIVE-RELOAD (drop under imports) =====
 import time
 
@@ -1033,9 +1025,11 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     is_tourney = tournament_mode.get(gid, {}).get("active", False)
     is_dark = dark_mode.get(gid, False)
     is_test = test.get(gid, False)
+
+    game_text = ""  # <-- add this so it's always defined
     
     if is_tourney:
-        # List everyone with tourney wins so far (this tournament)y6t5r
+        # List everyone with tourney wins so far (this tournament)
         tw = get_tourney_wins(gid)
         lines = []
         for uid, w in sorted(tw.items(), key=lambda x: x[1], reverse=True):
@@ -1160,21 +1154,6 @@ async def on_ready():
         print("[READY] boot checks error:", e)
 
 
-@bot.command(name="banter_preview")
-@commands.is_owner()
-async def banter_preview(ctx, key: str = "winner_burns", idx: int = 0):
-    src = get_banter_source(str(ctx.guild.id))  # reads from disk every time
-    pool = src.get(key, [])
-    if not pool:
-        return await ctx.send(f"ℹ️ `{key}` is missing or empty.")
-    idx = max(0, min(idx, len(pool)-1))
-    await ctx.send(f"🔎 {key}[{idx}]: {pool[idx][:200]}")
-
-EXPECTED_KEYS = [
-    "join_prompt","one_liners","winner_burns","players_left","clapback_miss",
-    "solo_kills","one_kill","two_kills","self_kill","revive_banter","players_locked"
-]
-
 @bot.command(name="banter_where")
 @commands.is_owner()
 async def banter_where(ctx):
@@ -1221,6 +1200,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
