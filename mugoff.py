@@ -630,54 +630,61 @@ async def mugwar_on(interaction: discord.Interaction):
 
 @bot.tree.command(name="mugwar_off", description="End the current tournament")
 async def mugwar_off(interaction: discord.Interaction):
-    guild_id = str(interaction.guild.id)
-    tourney = get_tourney_wins(guild_id)
+    await interaction.response.defer(ephemeral=True)  # ✅ ack within 3s
 
-    # 🏆 Top 3
-    champs_embed = safe_embed(title="🏆 Top 3 MugWar Champs")
-    top_3 = sorted(tourney.items(), key=lambda x: x[1], reverse=True)[:3]
-    if top_3:
-        champs_embed.description = "\n".join(
-            f"**{(interaction.guild.get_member(int(uid)).display_name if interaction.guild.get_member(int(uid)) else 'Player ' + uid)}** — {w} win{'s' if w != 1 else ''}"
-            for uid, w in top_3
+    try:
+        guild_id = str(interaction.guild_id)  # ✅ consistent id
+        tourney = get_tourney_wins(guild_id)
+
+        # 🏆 Top 3
+        champs_embed = safe_embed(title="🏆 Top 3 MugWar Champs")
+        top_3 = sorted(tourney.items(), key=lambda x: x[1], reverse=True)[:3]
+        if top_3:
+            champs_embed.description = "\n".join(
+                f"**{(interaction.guild.get_member(int(uid)).display_name if interaction.guild.get_member(int(uid)) else 'Player ' + uid)}** — {w} win{'s' if w != 1 else ''}"
+                for uid, w in top_3
+            )
+        await interaction.channel.send(embed=champs_embed)
+
+        # 👑 Crown Holder — wishlist gifts
+        lines, total_gifts = [], 0
+        for uid, w in sorted(tourney.items(), key=lambda x: x[1], reverse=True):
+            if w:
+                m = interaction.guild.get_member(int(uid))
+                name = m.display_name if m else f"Player {uid}"
+                gifts = w * 2
+                total_gifts += gifts
+                lines.append(f"**{name}** — {w} win{'s' if w != 1 else ''} = {gifts} wishlist gifts 🎁")
+
+        if lines:
+            crown_embed = safe_embed(
+                title="👑 Crown Holder 👑",
+                description="\n".join(lines) + f"\n\n**Total wishlist gifts awarded:** {total_gifts}",
+                color=discord.Color.gold()
+            )
+            await interaction.channel.send(embed=crown_embed)
+
+        # ✅ Closing message
+        final_embed = safe_embed(
+            title="✅ MugWar is officially over",
+            description=(
+                "Legends were made, most likely sheer dumb luck. 😏\n"
+                "🏆 Enjoy it while it lasts, winners, you’ll be dethroned soon enough. "
+                "Claim your prize from @YaEli on VU before she spends it on catnip or dodgy dance bundles. 🐾💃"
+            ),
+            color=discord.Color.green()
         )
-    await interaction.channel.send(embed=champs_embed)
+        await interaction.channel.send(embed=final_embed)
 
-    # 👑 Crown Holder — wishlist gifts (no 'Total wins')
-    lines = []
-    total_gifts = 0
-    for uid, w in sorted(tourney.items(), key=lambda x: x[1], reverse=True):
-        if w:
-            m = interaction.guild.get_member(int(uid))
-            name = m.display_name if m else f"Player {uid}"
-            gifts = w * 2
-            total_gifts += gifts
-            lines.append(f"**{name}** — {w} win{'s' if w != 1 else ''} = {gifts} wishlist gifts 🎁")
+        # reset tournament counter/state (robust if key missing)
+        tm = tournament_mode.setdefault(guild_id, {"active": False, "game_numbers": 0})
+        tm["active"] = False
+        tm["game_numbers"] = 0
 
-    if lines:
-        crown_embed = safe_embed(
-            title="👑 Crown Holder 👑",
-            description="\n".join(lines) + f"\n\n**Total wishlist gifts awarded:** {total_gifts}",
-            color=discord.Color.gold()
-        )
-        await interaction.channel.send(embed=crown_embed)
+        await interaction.followup.send("✅ MugWar Tournament ended!", ephemeral=True)  # ✅ always replies
+    except Exception as e:
+        await interaction.followup.send(f"❌ MugWar off failed: `{e}`", ephemeral=True)
 
-    # ✅ Closing message
-    final_embed = safe_embed(
-        title="✅ MugWar is officially over",
-        description=(
-            "Legends were made, most likely sheer dumb luck. 😏\n"
-            "🏆 Enjoy it while it lasts, winners, you’ll be dethroned soon enough. "
-            "Claim your prize from @YaEli on VU before she spends it on catnip or dodgy dance bundles. 🐾💃"
-        ),
-        color=discord.Color.green()
-    )
-    await interaction.channel.send(embed=final_embed)
-
-    # reset tournament counter/state
-    tournament_mode[guild_id]["active"] = False
-    tournament_mode[guild_id]["game_numbers"] = 0
-    await interaction.response.send_message("✅ MugWar Tournament ended!", ephemeral=True)
 
 
 # ----- Dark Mode toggles -----
@@ -745,29 +752,41 @@ async def test_style_cmd(interaction: discord.Interaction, style: app_commands.C
 
 @bot.tree.command(name="test_off", description="Disable Test mode")
 async def test_off(interaction: discord.Interaction):
+    await interaction.response.defer(ephemeral=True)  # ✅ ack quickly
+
+    try:
+        gid = str(interaction.guild_id)
+        test[gid] = False
+        test_games[gid] = 0
+
+        tw = get_test_wins(gid)
+        champs = sorted(tw.items(), key=lambda x: x[1], reverse=True)[:3]
+        champs_embed = safe_embed(title="🏆 Top 3 Test Champs")
+        if champs:
+            champs_embed.description = "\n".join(
+                f"**{(interaction.guild.get_member(int(uid)).display_name if interaction.guild.get_member(int(uid)) else 'Player ' + uid)}** — {w}"
+                for uid, w in champs
+            )
+        await interaction.channel.send(embed=champs_embed)
+
+        results = safe_embed(title="📜 Test Run Results")
+        if tw:
+            results.description = "\n".join(
+                f"{(interaction.guild.get_member(int(uid)).display_name if interaction.guild.get_member(int(uid)) else 'Player ' + uid)} — {w}"
+                for uid, w in sorted(tw.items(), key=lambda x: x[1], reverse=True)
+            )
+        await interaction.channel.send(embed=results)
+
+        await interaction.followup.send("⚔️ Test run complete.", ephemeral=True)  # ✅ guaranteed reply
+    except Exception as e:
+        await interaction.followup.send(f"❌ Test off failed: `{e}`", ephemeral=True)
+
+@bot.tree.command(name="force_reset", description="Force-clear a stuck Mug-Off session (admin only)")
+@app_commands.checks.has_permissions(administrator=True)
+async def force_reset(interaction: discord.Interaction):
     gid = str(interaction.guild_id)
-    test[gid] = False
-    test_games[gid] = 0
-
-    tw = get_test_wins(gid)
-    champs = sorted(tw.items(), key=lambda x: x[1], reverse=True)[:3]
-    champs_embed = safe_embed(title="🏆 Top 3 Test Champs")
-    if champs:
-        champs_embed.description = "\n".join(
-            f"**{(interaction.guild.get_member(int(uid)).display_name if interaction.guild.get_member(int(uid)) else 'Player ' + uid)}** — {w}"
-            for uid, w in champs
-        )
-    await interaction.channel.send(embed=champs_embed)
-
-    results = safe_embed(title="📜 Test Run Results")
-    if tw:
-        results.description = "\n".join(
-            f"{(interaction.guild.get_member(int(uid)).display_name if interaction.guild.get_member(int(uid)) else 'Player ' + uid)} — {w}"
-            for uid, w in sorted(tw.items(), key=lambda x: x[1], reverse=True)
-        )
-    await interaction.channel.send(embed=results)
-
-    await interaction.response.send_message("⚔️ Test run complete.", ephemeral=True)
+    sessions[gid] = {"phase": "idle", "running": False, "players": []}
+    await interaction.response.send_message("🔄 Session force-reset.", ephemeral=True)
 
 # ==============================
 # GAME LOOP
@@ -1202,4 +1221,5 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
