@@ -724,7 +724,7 @@ async def test_on(interaction: discord.Interaction, style: app_commands.Choice[s
     test_style[gid] = (style.value if style else "normal")
     pretty = {"normal": "Normal", "tournament": "Tournament", "dark": "Dark/AP"}[test_style[gid]]
     await interaction.response.send_message(
-        f"🧪 Test mode enabled — style: **{pretty}**.\nChapters show *Test – No Crowns this time*.",
+        f"⚔️ Test mode enabled — style: **{pretty}**.\nChapters show *Test – No Crowns this time*.",
         ephemeral=True
     )
 
@@ -767,7 +767,7 @@ async def test_off(interaction: discord.Interaction):
         )
     await interaction.channel.send(embed=results)
 
-    await interaction.response.send_message("🧪 Test run complete.", ephemeral=True)
+    await interaction.response.send_message("⚔️ Test run complete.", ephemeral=True)
 
 # ==============================
 # GAME LOOP
@@ -1202,3 +1202,4 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
