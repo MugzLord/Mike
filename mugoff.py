@@ -276,7 +276,14 @@ def get_banter_source(guild_id: str):
 def safe_embed(title: str = None, description: str = None, color: int = 0x2b2d31):
     if not description or not str(description).strip():
         description = "\u200b"
+    else:
+        # Remove ONLY the stray prize line if some other file adds it
+        if isinstance(description, str) and "Each win adds" in description:
+            description = "\n".join(
+                ln for ln in description.splitlines() if "Each win adds" not in ln
+            ).strip() or "\u200b"
     return discord.Embed(title=title, description=description, color=color)
+
 
 def safe_name(name: str):
     n = (name or "").strip()
@@ -1221,6 +1228,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
