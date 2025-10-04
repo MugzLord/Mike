@@ -803,7 +803,7 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
     is_test = test.get(guild_id, False)
 
     chapter = CHAPTER_LOCK or chapter_for_mode(guild_id)
-    reward_text = "**Reward:** 1 WIN = 2 wishlist gifts 🎁\n✨ Each win adds +2 wishlist products to your rewards 💎"
+    reward_text = "**Reward:** 1 WIN = 2 wishlist gifts 🎁" 
 
     if is_dark:
         disclaimer = random.choice(banter.get("disclaimer", ["Adults only. Proceed if you like it spicy."]))
@@ -1103,8 +1103,8 @@ async def run_mugoff(channel: discord.TextChannel, guild_id: str):
         await channel.send(embed=safe_embed(
             title="🎁 Winner's Prize",
             description=(
-                f"**{winner_name}** — 1 WIN = 2 wishlist gifts 🎁\n"
-                "✨ Each win adds +2 wishlist products to your rewards 💎"
+                f"**{winner_name}** — 1 WIN = 2 wishlist gifts 🎁"
+                
             )
         ))
 
@@ -1221,5 +1221,6 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
