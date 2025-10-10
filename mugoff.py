@@ -675,9 +675,9 @@ async def mugwar_off(interaction: discord.Interaction):
         final_embed = safe_embed(
             title="✅ MugWar is officially over",
             description=(
-                "Legends were made, most likely sheer dumb luck. 😏\n"
-                "🏆 Enjoy it while it lasts, winners, you’ll be dethroned soon enough. "
-                "Claim your prize from @YaEli on VU before she spends it on catnip or dodgy dance bundles. 🐾💃"
+                "Legends today, lobby snacks tomorrow. 😏\n"
+                "🏆 Enjoy the crown—timer's ticking. "
+                "Sip your victory while it's hot; claim with @YaEli before the caffeine kicks in and she upgrades emotes ☕💃"
             ),
             color=discord.Color.green()
         )
@@ -1228,6 +1228,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
