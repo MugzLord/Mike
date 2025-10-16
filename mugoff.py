@@ -228,6 +228,19 @@ def chapter_for_mode(guild_id: str):
         return random.choice(chapter_data.get("dark_chapters", ["After Hours Arena"]))
     return random.choice(normal_chapters)
 
+def _unstick_session(gid: str):
+    """If the per-guild session looks stuck, nudge it back to idle."""
+    s = sessions.get(gid)
+    if not s:
+        return
+    phase = s.get("phase")
+    # If phase says busy but nothing is actually running (or no players),
+    # treat it as stale and reset to idle.
+    if phase in ("joining", "running"):
+        if not s.get("running") or not s.get("players"):
+            s["phase"] = "idle"
+
+
 # ==============================
 # Banter source
 # ==============================
@@ -614,6 +627,9 @@ async def refresh_news(ctx, limit: int = 50):
 @bot.tree.command(name="mugwar_on", description="Start a new tournament")
 async def mugwar_on(interaction: discord.Interaction):
     guild_id = str(interaction.guild_id)
+    # NEW: clear any stale 'joining/running' phase
+    _unstick_session(guild_id)
+    
     if sessions.get(guild_id, {}).get("phase") in ("joining", "running"):
         await interaction.response.send_message(
             "A game is currently in progress. Finish it before switching to Tournament.", ephemeral=True
@@ -642,6 +658,13 @@ async def mugwar_off(interaction: discord.Interaction):
     try:
         guild_id = str(interaction.guild_id)  # ✅ consistent id
         tourney = get_tourney_wins(guild_id)
+
+        # --- ensure session is idle in this guild ---
+        s = sessions.setdefault(guild_id, {})
+        s["running"] = False
+        s["phase"] = "idle"
+        s.setdefault("players", [])
+
 
         # 🏆 Top 3
         champs_embed = safe_embed(title="🏆 Top 3 MugWar Champs")
@@ -1228,6 +1251,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
