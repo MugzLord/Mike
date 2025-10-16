@@ -312,19 +312,48 @@ def mode_colour(guild_id: str):
     return discord.Color.blurple()
 
 def resolve_placeholders(text: str, guild_id: str) -> str:
-    """Replace any leftover [tokens] with a real participant name so 'Someone' never shows."""
+    """Replace any leftover [tokens] with real participant names.
+    Different tokens ([a], [b], [x], etc.) get different names when possible.
+    The same token repeated uses the same chosen name."""
     tokens = re.findall(r"\[([^\[\]]+)\]", text)
     if not tokens:
         return text
-    roster = sessions.get(guild_id, {}).get("players") or sessions.get(guild_id, {}).get("original_players") or []
-    if roster:
-        uid, nm = random.choice(roster)
-        rep = f"**{sessions[guild_id]['name_cache'].get(str(uid), safe_name(nm))}**"
-    else:
-        rep = "player"
+
+    sess = sessions.get(guild_id, {}) or {}
+    roster = (sess.get("players") or sess.get("original_players") or [])[:]  # [(id, name)]
+    name_cache = sess.get("name_cache", {})
+    # Build a pool of unique participants (by id)
+    pool = roster[:]
+    random.shuffle(pool)
+
+    mapping = {}  # token -> replacement string
+    used_ids = set()
+
+    def pick_name():
+        # Prefer unused players so tokens map to different people
+        for i, (uid, nm) in enumerate(pool):
+            if uid not in used_ids:
+                used_ids.add(uid)
+                return f"**{name_cache.get(str(uid), safe_name(nm))}**", i
+        # If we run out, allow reuse
+        if roster:
+            uid, nm = random.choice(roster)
+            return f"**{name_cache.get(str(uid), safe_name(nm))}**", None
+        return "player", None
+
     for tok in tokens:
+        if tok in mapping:
+            continue
+        rep, idx = pick_name()
+        mapping[tok] = rep
+        if idx is not None:
+            # optional: keep pool small so we don’t reuse same name too often
+            pool.pop(idx)
+
+    for tok, rep in mapping.items():
         text = text.replace(f"[{tok}]", rep)
     return text
+
 
 # ==============================
 # Collector (join window + warnings)
@@ -1251,6 +1280,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
