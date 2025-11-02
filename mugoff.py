@@ -68,11 +68,15 @@ def _hash_file(p):
     with open(p, "rb") as f:
         return hashlib.sha256(f.read()).hexdigest()
 
-print("BANTER PATH:", os.path.abspath(BANTER_PATH))
+_real_normal = _path(BANTER_PATH)
+_real_ap = _path(BANTER_AP_PATH)
+
+print("BANTER PATH:", _real_normal)
 try:
-    print("BANTER SHA256:", _hash_file(BANTER_PATH))
+    print("BANTER SHA256:", _hash_file(_real_normal))
 except Exception as _e:
     print("BANTER SHA256: <unavailable>", _e)
+
 # ================================================
 
 
@@ -261,7 +265,6 @@ def get_banter_source(guild_id: str):
     # Resolve the path (env overrides allowed)
     raw_path = BANTER_AP_PATH if use_dark else BANTER_PATH
     path = _path(raw_path)  # keep your existing helper to resolve relative to this file
-
     data = _load_banter_for_path(str(path))
 
     # Fallback (same as your original) — only if file failed to load
@@ -1304,6 +1307,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
