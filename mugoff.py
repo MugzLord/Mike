@@ -1232,6 +1232,30 @@ EXPECTED_KEYS = [
     "solo_kills","one_kill","two_kills","self_kill","revive_banter","players_locked"
 ]
 
+
+# make sure BANTER is global at the top
+BANTER = {}
+
+# ... your original load here
+with open("banter.json", "r", encoding="utf-8") as f:
+    BANTER = json.load(f)
+
+class Admin(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @app_commands.command(name="reload_banter", description="Reload banter.json without restarting the bot.")
+    @app_commands.checks.has_permissions(administrator=True)
+    async def reload_banter(self, interaction: discord.Interaction):
+        global BANTER
+        with open("banter.json", "r", encoding="utf-8") as f:
+            BANTER = json.load(f)
+        await interaction.response.send_message("Banter reloaded ✅", ephemeral=True)
+
+async def setup(bot):
+    await bot.add_cog(Admin(bot))
+
+
 @bot.command(name="banter_where")
 @commands.is_owner()
 async def banter_where(ctx):
@@ -1280,6 +1304,7 @@ if __name__ == "__main__":
         print("DISCORD_TOKEN env var not set.")
     else:
         bot.run(TOKEN)
+
 
 
 
