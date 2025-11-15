@@ -154,7 +154,7 @@ async def call_openai_chat(system_prompt: str, user_prompt: str) -> Optional[str
         "Content-Type": "application/json",
     }
     payload = {
-        "model": "gpt-4.1-mini",
+        "model": "gpt-5-nano",
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
@@ -755,18 +755,16 @@ async def join_countdown(interaction: discord.Interaction, view: MugOffJoinView,
             dark_mode=game_cfg.dark_mode,
             tournament=game_cfg.tournament_mode,
         )
-
+      
         if view.message:
             lobby_url = view.message.jump_url
-            join_line = f"Click the **⚔️ Join Mug-Off** button here: [Slide here]({lobby_url})"
+            # Make the text '⚔️ Join Mug-Off' itself the clickable link
+            join_line = f"Tap **[⚔️ Join Mug-Off]({lobby_url})** to join."
         else:
-            join_line = "Click the **⚔️ Join Mug-Off** button on the lobby message above."
-
-        desc = (
-            f"{seconds_left} seconds left to join.\n"
-            f"{line}\n\n"
-            f"{join_line}"
-        )
+            join_line = "Use the **⚔️ Join Mug-Off** button on the lobby message above."
+        
+        # One line that mentions the time left AND the banter
+        desc = f"{seconds_left} seconds left to join — {line}\n\n{join_line}"
 
         joined_count = len(gs.players)
         footer_line = await ai_banter(
@@ -869,7 +867,12 @@ async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoin
             description=prize_desc,
             colour=mugoff_embed_colour(gs.config.dark_mode),
         )
-        await channel.send(embed=prize_embed)
+
+        try:
+            await channel.send(embed=prize_embed)
+        except discord.HTTPException as e:
+            print(f"[MUGOFF] failed to send prize embed: {e}")
+
 
     locked_title = "Players Locked"
     if gs.config.tournament_mode and gs.config.current_game_number:
@@ -908,7 +911,15 @@ async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoin
         colour=mugoff_embed_colour(gs.config.dark_mode),
     )
     embed.set_footer(text=f"{locked_count} locked — {footer_line}")
-    await channel.send(embed=embed)
+
+    try:
+        await channel.send(embed=embed)
+    except discord.HTTPException as e:
+        print(f"[MUGOFF] failed to send locked embed: {e}")
+
+    # Even if Discord glitched on the embed, still run the game
+    await run_mugoff_game(channel, guild, gs)
+
 
     await run_mugoff_game(channel, guild, gs)
 
@@ -1104,7 +1115,7 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
             if desc_clap:
                 clap_title = f"Round {gs.round_number} — Clapback"
                 clap_embed = discord.Embed(
-                    title=f"⚔️ {clap_title}",
+                    title=clap_title,  # no sword icon,
                     description=desc_clap,
                     colour=mugoff_embed_colour(gs.config.dark_mode),
                 )
@@ -1316,5 +1327,6 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
