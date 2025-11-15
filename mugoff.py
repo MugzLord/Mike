@@ -663,7 +663,7 @@ async def mugoff_cmd(interaction: discord.Interaction):
         return
 
     channel = interaction.channel
-    if not isinstance(channel, discord.TextChannel):
+   if not isinstance(channel, Messageable):
         await interaction.response.send_message(
             "Please start Mug-Off in a normal text channel.",
             ephemeral=True,
@@ -750,7 +750,7 @@ async def join_countdown(
     This must NEVER crash, or the game will look 'stuck'.
     """
     channel = interaction.channel
-    if not isinstance(channel, discord.TextChannel):
+   if not isinstance(channel, Messageable):
         return
 
     TOTAL_SECONDS = 60
@@ -860,7 +860,7 @@ async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoin
 
     channel = interaction.channel
     guild = interaction.guild
-    if not isinstance(channel, discord.TextChannel) or not guild:
+    if not isinstance(channel, Messageable) or not guild:
         return
 
     gs.alive_ids = list(gs.players)
@@ -1331,6 +1331,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
