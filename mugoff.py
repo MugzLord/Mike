@@ -738,91 +738,112 @@ async def mugoff_cmd(interaction: discord.Interaction):
 
     asyncio.create_task(join_countdown(interaction, view, gs))
 
-async def join_countdown(interaction: discord.Interaction, view: MugOffJoinView, gs: GameState):
+async def join_countdown(
+    interaction: discord.Interaction,
+    view: "MugOffJoinView",
+    gs: GameState,
+):
+    """
+    Runs a ~60 second lobby countdown:
+    - Sends 30s and 15s warning embeds
+    - At the end, locks the lobby and starts the game
+    This must NEVER crash, or the game will look 'stuck'.
+    """
     channel = interaction.channel
     if not isinstance(channel, discord.TextChannel):
         return
 
-    game_cfg = gs.config
+    TOTAL_SECONDS = 60
+    CHECKPOINTS = {30, 15}
 
-    async def send_countdown_embed(seconds_left: int):
-        if not interaction.guild:
-            return
+    async def send_countdown_embed(seconds_left: int) -> None:
+        # Build banter line
+        try:
+            context = build_banter_context(channel)
+        except Exception as e:
+            print(f"[MUGOFF] context error in countdown: {e}")
+            context = ""
 
-        if game_cfg.tournament_mode and game_cfg.current_game_number:
-            title = f"{seconds_left} Seconds Left! (Game {game_cfg.current_game_number} of {game_cfg.total_tourney_games})"
-        else:
-            title = f"{seconds_left} Seconds Left!"
+        try:
+            line = await ai_banter(
+                event_type=f"join_{seconds_left}",
+                killer_name=None,
+                victim_name=None,
+                extra_context=context,
+                dark_mode=gs.config.dark_mode,
+                tournament=gs.config.tournament_mode,
+            )
+        except Exception as e:
+            print(f"[MUGOFF] ai_banter error in countdown: {e}")
+            line = None
 
-        context = build_banter_context(interaction)
-        evt = "join_30s" if seconds_left == 30 else "join_15s"
+        if not line:
+            line = "don’t be shy – jump in."
 
-        line = await ai_banter(
-            event_type=evt,
-            killer_name=None,
-            victim_name=None,
-            extra_context=context,
-            dark_mode=game_cfg.dark_mode,
-            tournament=game_cfg.tournament_mode,
-        )
-      
+        # Make the '⚔️ Join Mug-Off' text itself clickable if we have the lobby message
         if view.message:
             lobby_url = view.message.jump_url
-            # Make the text '⚔️ Join Mug-Off' itself the clickable link
             join_line = f"Tap **[⚔️ Join Mug-Off]({lobby_url})** to join."
         else:
             join_line = "Use the **⚔️ Join Mug-Off** button on the lobby message above."
-        
-        # One line that mentions the time left AND the banter
+
+        # One clean line: time + banter
         desc = f"{seconds_left} seconds left to join — {line}\n\n{join_line}"
 
+        if gs.config.tournament_mode and gs.config.current_game_number:
+            title = f"⏳ {seconds_left} Seconds Left! (Game {gs.config.current_game_number} of {gs.config.total_tourney_games})"
+        else:
+            title = f"⏳ {seconds_left} Seconds Left!"
+
+        # Footer banter (very short)
+        try:
+            footer_line = await ai_banter(
+                event_type="status_footer",
+                killer_name=None,
+                victim_name=None,
+                extra_context=context,
+                dark_mode=gs.config.dark_mode,
+                tournament=gs.config.tournament_mode,
+            )
+        except Exception as e:
+            print(f"[MUGOFF] footer banter error in countdown: {e}")
+            footer_line = "chaos"
+
         joined_count = len(gs.players)
-        footer_line = await ai_banter(
-            event_type="status_footer",
-            killer_name=None,
-            victim_name=None,
-            extra_context=context,
-            dark_mode=game_cfg.dark_mode,
-            tournament=game_cfg.tournament_mode,
-        )
 
         embed = discord.Embed(
-            title=f"⏳ {title}",
+            title=title,
             description=desc,
-            colour=mugoff_embed_colour(game_cfg.dark_mode),
+            colour=mugoff_embed_colour(gs.config.dark_mode),
         )
         embed.set_footer(text=f"{joined_count} joined — {footer_line}")
-        await channel.send(embed=embed)
 
-    await asyncio.sleep(30)
-    if view.locked:
-        return
-    await send_countdown_embed(30)
+        try:
+            await channel.send(embed=embed)
+        except discord.HTTPException as e:
+            # Discord 5xx / temporary hiccups should NOT kill the game
+            print(f"[MUGOFF] failed to send countdown embed: {e}")
 
-    await asyncio.sleep(15)
-    if view.locked:
-        return
-    await send_countdown_embed(15)
+    try:
+        remaining = TOTAL_SECONDS
+        # Sleep in small chunks so bot stays responsive
+        while remaining > 0:
+            await asyncio.sleep(5)
+            remaining -= 5
 
-    await asyncio.sleep(15)
-    if view.locked:
-        return
+            if remaining in CHECKPOINTS:
+                await send_countdown_embed(remaining)
 
-    if len(gs.players) >= 2:
-        await lock_and_start_game(interaction, view, gs)
-    else:
-        view.locked = True
-        for child in view.children:
-            if isinstance(child, discord.ui.Button):
-                child.disabled = True
-        if view.message:
-            try:
-                embed = view.message.embeds[0]
-                embed.set_footer(text="Lobby closed — not enough players joined.")
-                await view.message.edit(embed=embed, view=view)
-            except Exception as e:
-                print(f"[MUGOFF] failed to edit lobby on auto-cancel: {e}")
-        active_games.pop(gs.channel_id, None)
+        # Countdown over -> lock lobby + start game
+        try:
+            await lock_and_start_game(interaction, view, gs)
+        except Exception as e:
+            print(f"[MUGOFF] lock_and_start_game error: {e}")
+
+    except Exception as e:
+        # Absolutely last-resort guard so the task never dies silently
+        print(f"[MUGOFF] join_countdown crashed: {e}")
+
 
 async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoinView, gs: GameState):
     view.locked = True
@@ -940,19 +961,20 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
         await asyncio.sleep(3)
         gs.round_number += 1
 
-        # ---- Optional revival on rounds 2–3 ----
+        # Optional mid-game revive in rounds 2 or 3
         if gs.round_number in (2, 3) and len(gs.dead_ids) >= 1:
             if random.random() < 0.5:
                 await do_revive_event(channel, guild, gs)
 
-        # ---- Decide event type (solo / two-kill / self) ----
         alive = list(gs.alive_ids)
         random.shuffle(alive)
 
         event_type = "solo_kill"
         killer_id: Optional[int] = None
         victim_ids: List[int] = []
+        primary_clap_line: Optional[str] = None  # this will feed into the Clapback embed
 
+        # -------- choose event type (solo / self / two-kill) --------
         if len(alive) == 2:
             killer_id, victim_id = alive
             victim_ids = [victim_id]
@@ -960,23 +982,20 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
         else:
             roll = random.random()
             if roll < 0.15:
-                # self-KO
                 killer_id = random.choice(alive)
                 victim_ids = [killer_id]
                 event_type = "self_kill"
             elif roll < 0.35 and len(alive) >= 3:
-                # two-kill
                 sample = random.sample(alive, 3)
                 killer_id = sample[0]
                 victim_ids = sample[1:]
                 event_type = "two_kill"
             else:
-                # normal solo kill
                 killer_id, victim_id = random.sample(alive, 2)
                 victim_ids = [victim_id]
                 event_type = "solo_kill"
 
-        # ---- Revive shield protection ----
+        # Respect revive shields
         if gs.revive_shield:
             shielded_victims = [vid for vid in victim_ids if vid in gs.revive_shield]
             if shielded_victims:
@@ -996,12 +1015,9 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
 
         context = build_banter_context(channel)
 
-        # This will hold the *second line* (banter line) we want to reuse as clapback
-        kill_banter_line: Optional[str] = None
-
-        # ---- Build main round embed (kill) ----
+        # -------- build main kill description (no roast line on this embed) --------
         if event_type == "self_kill" and killer:
-            line = await ai_banter(
+            primary_clap_line = await ai_banter(
                 event_type="self_kill",
                 killer_name=killer.display_name,
                 victim_name=None,
@@ -1009,9 +1025,8 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                 dark_mode=gs.config.dark_mode,
                 tournament=gs.config.tournament_mode,
             )
-            kill_banter_line = line
 
-            desc = f"💣 ~~{killer.display_name}~~ just mugged themself off.\n{line}"
+            desc = f"💣 ~~{killer.display_name}~~ just mugged themself off."
 
             if killer_id in gs.alive_ids:
                 gs.alive_ids.remove(killer_id)
@@ -1022,20 +1037,21 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
             v_names = [m.display_name for m in victim_members if m]
             if v_names:
                 struck = " and ".join(f"~~{n}~~" for n in v_names)
+                plain_struck = " and ".join(v_names)
             else:
                 struck = "two others"
+                plain_struck = "two others"
 
-            line = await ai_banter(
+            primary_clap_line = await ai_banter(
                 event_type="two_kill",
                 killer_name=killer.display_name,
-                victim_name=struck,
+                victim_name=plain_struck,
                 extra_context=context,
                 dark_mode=gs.config.dark_mode,
                 tournament=gs.config.tournament_mode,
             )
-            kill_banter_line = line
 
-            desc = f"💥 **{killer.display_name}** just wiped {struck}.\n{line}"
+            desc = f"💥 **{killer.display_name}** just wiped {struck}."
 
             for vid in victim_ids:
                 if vid in gs.alive_ids:
@@ -1044,10 +1060,11 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                     gs.death_round[vid] = gs.round_number
 
         else:
-            # default: solo kill
+            # solo kill fallback
             if killer and victim_members and victim_members[0]:
                 victim = victim_members[0]
-                line = await ai_banter(
+
+                primary_clap_line = await ai_banter(
                     event_type="solo_kill",
                     killer_name=killer.display_name,
                     victim_name=victim.display_name,
@@ -1055,9 +1072,8 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                     dark_mode=gs.config.dark_mode,
                     tournament=gs.config.tournament_mode,
                 )
-                kill_banter_line = line
 
-                desc = f"⚔️ **{killer.display_name}** just took out ~~{victim.display_name}~~.\n{line}"
+                desc = f"⚔️ **{killer.display_name}** just took out ~~{victim.display_name}~~."
             else:
                 desc = "Someone just got removed in mysterious circumstances."
 
@@ -1067,7 +1083,7 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                     gs.dead_ids.append(vid)
                     gs.death_round[vid] = gs.round_number
 
-        # ---- Footer / title ----
+        # -------- footer line --------
         alive_count = len(gs.alive_ids)
         footer_line = await ai_banter(
             event_type="status_footer",
@@ -1078,6 +1094,7 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
             tournament=gs.config.tournament_mode,
         )
 
+        # Round title
         if gs.config.tournament_mode and gs.config.current_game_number:
             left = f"Round {gs.round_number}"
             right = f"Game {gs.config.current_game_number} of {gs.config.total_tourney_games}"
@@ -1093,29 +1110,24 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
         embed.set_footer(text=f"{alive_count} left — {footer_line}")
         await channel.send(embed=embed)
 
-        # ---- Clapback embed (uses the SECOND line, no kill line) ----
-        if killer and victim_ids and kill_banter_line:
+        # -------- Clapback embed (uses the roast line instead of main embed) --------
+        if killer and victim_ids:
             total_players = len(gs.players)
-
-            # Decide how many lines we want:
-            # small lobby -> 1 line, medium -> 2, big -> 3
-            max_lines = 1
-            if total_players >= 5:
-                max_lines = 2
-            if total_players >= 9:
-                max_lines = 3
+            victim_names = [m.display_name for m in victim_members if m]
+            joined_victims = " and ".join(victim_names) if victim_names else None
 
             lines: List[str] = []
 
-            # 1st line: reuse the kill banter line only (no "X took out Y").
-            lines.append(kill_banter_line)
+            # 1) use the roast from the kill itself as the primary clapback line
+            if primary_clap_line:
+                lines.append(primary_clap_line)
 
-            # 2nd line (optional) – crowd reaction / clapback miss
-            if max_lines >= 2:
+            # 2) if enough people, add a crowd reaction
+            if total_players >= 4:
                 crowd_line = await ai_banter(
                     event_type="clapback_crowd",
                     killer_name=killer.display_name,
-                    victim_name=None,
+                    victim_name=joined_victims,
                     extra_context=context,
                     dark_mode=gs.config.dark_mode,
                     tournament=gs.config.tournament_mode,
@@ -1123,13 +1135,15 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                 if crowd_line:
                     lines.append(crowd_line)
 
-            # 3rd line (optional) – AP+ disclaimer or extra spice
-            if max_lines >= 3:
-                extra_event = "clapback_ap_disclaimer" if gs.config.dark_mode else "clapback_extra"
+            # 3) big lobbies get a third line (extra / AP+ disclaimer)
+            if total_players >= 9:
+                extra_event = (
+                    "clapback_ap_disclaimer" if gs.config.dark_mode else "clapback_extra"
+                )
                 extra_line = await ai_banter(
                     event_type=extra_event,
                     killer_name=killer.display_name,
-                    victim_name=None,
+                    victim_name=joined_victims,
                     extra_context=context,
                     dark_mode=gs.config.dark_mode,
                     tournament=gs.config.tournament_mode,
@@ -1150,6 +1164,7 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
 
     await handle_game_end(channel, guild, gs)
     active_games.pop(gs.channel_id, None)
+
 
 # ------------- Revive logic -------------
 
@@ -1354,6 +1369,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
