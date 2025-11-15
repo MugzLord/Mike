@@ -844,30 +844,32 @@ async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoin
     locked_count = len(gs.alive_ids)
     context = build_banter_context(interaction)
 
-    prize_line = await ai_banter(
-        event_type="prize_pool",
-        killer_name=None,
-        victim_name=None,
-        extra_context=context,
-        dark_mode=gs.config.dark_mode,
-        tournament=gs.config.tournament_mode,
-    )
+    # Prize pool announcement only for Tournament mode
+    if gs.config.tournament_mode:
+        prize_line = await ai_banter(
+            event_type="prize_pool",
+            killer_name=None,
+            victim_name=None,
+            extra_context=context,
+            dark_mode=gs.config.dark_mode,
+            tournament=gs.config.tournament_mode,
+        )
 
-    chapter_name = guild.name if guild else "This server"
+        chapter_name = guild.name if guild else "This server"
 
-    prize_desc = (
-        "**Reward:** 1 WIN = 2 wishlist gifts 🎁\n"
-        f"**Headcount:** {locked_count}\n"
-        f"**Chapter:** {chapter_name}\n"
-        f"**Bragging Rights:** {prize_line}"
-    )
+        prize_desc = (
+            "**Reward:** 1 WIN = 2 wishlist gifts 🎁\n"
+            f"**Headcount:** {locked_count}\n"
+            f"**Chapter:** {chapter_name}\n"
+            f"**Bragging Rights:** {prize_line}"
+        )
 
-    prize_embed = discord.Embed(
-        title="💰 Mug-Off Prize Pool 💰",
-        description=prize_desc,
-        colour=mugoff_embed_colour(gs.config.dark_mode),
-    )
-    await channel.send(embed=prize_embed)
+        prize_embed = discord.Embed(
+            title="💰 Mug-Off Prize Pool 💰",
+            description=prize_desc,
+            colour=mugoff_embed_colour(gs.config.dark_mode),
+        )
+        await channel.send(embed=prize_embed)
 
     locked_title = "Players Locked"
     if gs.config.tournament_mode and gs.config.current_game_number:
@@ -1314,4 +1316,5 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
