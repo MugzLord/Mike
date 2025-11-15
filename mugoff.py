@@ -156,7 +156,6 @@ class GameState:
 active_games: Dict[int, GameState] = {}  # channel_id -> GameState
 
 # ------------- OpenAI helpers (internal, no AI mention outward) -------------
-
 async def ai_banter(
     event_type: str,
     killer_name: Optional[str] = None,
@@ -167,18 +166,23 @@ async def ai_banter(
 ) -> str:
     """
     Generate one short banter line.
+
     event_type examples:
       - "join_30s", "join_15s", "players_locked"
       - "solo_kill", "two_kill", "self_kill"
       - "revival", "graveyard_miss"
       - "clapback_main", "clapback_crowd", "clapback_ap_disclaimer", "clapback_extra"
+      - "prize_pool"
       - "winner", "tournament_winner"
       - "status_footer"
+
     Dark mode = IMVU AP+ style: sultry, teasing, still PG-13.
     """
-    # Fallback if no API key
-     if oa_client is None:
+
+    # -------- Fallback if no API key or OpenAI disabled --------
+    if oa_client is None:
         base = killer_name or victim_name or "Someone"
+
         if event_type == "solo_kill" and killer_name and victim_name:
             return f"{killer_name} just mugged off {victim_name} so hard the lobby went quiet."
         if event_type == "two_kill" and killer_name and victim_name:
@@ -191,7 +195,6 @@ async def ai_banter(
             return "This victory hits harder than any runner-up trying to act like they matter."
         if event_type == "status_footer":
             return "chaos"
-
         if event_type.startswith("join_"):
             return "hit the sword."
         if event_type == "players_locked":
@@ -200,9 +203,10 @@ async def ai_banter(
             return f"{killer_name} just escaped the graveyard, again."
         if event_type.startswith("clapback") and killer_name:
             return f"{killer_name} added insult to injury without even trying."
+
         return f"{base} just caused problems on purpose."
-    
-    # Build context flags
+
+    # -------- Build context flags for OpenAI --------
     flags: List[str] = [f"event_type={event_type}"]
     if killer_name:
         flags.append(f"name1={killer_name}")
@@ -261,6 +265,7 @@ async def ai_banter(
         )
         return resp.choices[0].message.content.strip()
 
+    # -------- Call OpenAI safely --------
     try:
         line = await loop.run_in_executor(None, _call)
         if "\n" in line:
@@ -273,7 +278,9 @@ async def ai_banter(
             words = line.split()
             words = words[:3]
             line = " ".join(words) if words else "chaos"
+
         return line
+
     except Exception as e:
         print(f"[MUGOFF AI] error: {e}")
         base = killer_name or victim_name or "Someone"
@@ -1402,4 +1409,5 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
