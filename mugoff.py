@@ -32,6 +32,12 @@ INTENTS.message_content = True
 
 bot = commands.Bot(command_prefix="!", intents=INTENTS)
 
+def mugoff_embed_colour(dark_mode: bool) -> discord.Colour:
+    """
+    Normal = bright gold, Dark/AP+ = darker purple tone.
+    """
+    return discord.Colour.dark_purple() if dark_mode else discord.Colour.gold()
+
 # ------------- DB helpers (wins / MugWar stats) -------------
 
 def db():
@@ -100,6 +106,8 @@ class GuildConfig:
     dark_mode: bool = False
     topic: str = ""
     news_channel_id: Optional[int] = None
+    total_games: Optional[int] = None  # planned games for MugWar (optional)
+
 
 guild_configs: Dict[int, GuildConfig] = {}
 
@@ -169,7 +177,7 @@ async def ai_banter(
     Dark mode = IMVU AP+ style: sultry, teasing, still PG-13.
     """
     # Fallback if no API key
-    if oa_client is None:
+     if oa_client is None:
         base = killer_name or victim_name or "Someone"
         if event_type == "solo_kill" and killer_name and victim_name:
             return f"{killer_name} just mugged off {victim_name} so hard the lobby went quiet."
@@ -179,8 +187,11 @@ async def ai_banter(
             return f"{killer_name} managed to mug themself off before anyone else had the chance."
         if event_type in ("winner", "tournament_winner") and killer_name:
             return f"{killer_name} walks away with the crown while everyone else pretends they weren’t trying."
+        if event_type == "prize_pool":
+            return "This victory hits harder than any runner-up trying to act like they matter."
         if event_type == "status_footer":
             return "chaos"
+
         if event_type.startswith("join_"):
             return "hit the sword."
         if event_type == "players_locked":
@@ -409,8 +420,7 @@ class MugOffJoinView(discord.ui.View):
         self.game_cfg = game_cfg
         self.game_state = game_state
         self.message: Optional[discord.Message] = None
-        self.locked: bool = False
-        self.force_start: bool = False
+        self.locked: bool = False  # join locked when countdown finishes
 
     async def on_timeout(self) -> None:
         # Should not normally time out (we manually lock)
@@ -499,6 +509,13 @@ class MugoffConfigModal(discord.ui.Modal, title="Mug-Off Configuration"):
         max_length=10,
         placeholder="normal or dark",
     )
+    target_games = discord.ui.TextInput(
+        label="Target games for MugWar (optional)",
+        required=False,
+        max_length=4,
+        placeholder="e.g. 10",
+    )
+
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         if not interaction.guild:
@@ -511,24 +528,42 @@ class MugoffConfigModal(discord.ui.Modal, title="Mug-Off Configuration"):
 
         t_raw = str(self.tournament.value or "").strip().lower()
         m_raw = str(self.mode.value or "").strip().lower()
+        g_raw = str(self.target_games.value or "").strip()
 
+        # Tournament on/off
         if t_raw in ("on", "yes", "y", "true", "1"):
             cfg.tournament_mode = True
         elif t_raw in ("off", "no", "n", "false", "0"):
             cfg.tournament_mode = False
 
+        # Banter mode
         if m_raw in ("dark", "d"):
             cfg.dark_mode = True
         elif m_raw in ("normal", "n"):
             cfg.dark_mode = False
 
+        # Target games (optional)
+        if g_raw:
+            try:
+                games_int = int(g_raw)
+                if games_int < 1:
+                    games_int = 1
+                cfg.total_games = games_int
+            except ValueError:
+                # ignore bad input, keep previous / default
+                pass
+
+        planned_games = cfg.total_games or TOTAL_TOURNEY_GAMES
+
         desc = (
             "✅ Mug-Off configuration for this server has been updated:\n"
             f"• Tournament: **{'ON' if cfg.tournament_mode else 'OFF'}**\n"
-            f"• Banter mode: **{'Dark' if cfg.dark_mode else 'Normal'}**\n\n"
-            "These settings will apply to the next `/mugoff` game."
+            f"• Banter mode: **{'Dark' if cfg.dark_mode else 'Normal'}**\n"
+            f"• Planned MugWar games: **{planned_games}**\n\n"
+            "You can still end the season any time with `/mugwar_off`."
         )
         await interaction.response.send_message(desc, ephemeral=True)
+
 
 class MugoffTopicModal(discord.ui.Modal, title="Set Mug-Off Banter Topic"):
     topic = discord.ui.TextInput(
@@ -664,11 +699,14 @@ async def mugoff_cmd(interaction: discord.Interaction):
         games_played = get_games_played(guild_id)
         current_game_number = games_played + 1
 
+    # Planned total games (per-guild) with env fallback
+    planned_total = cfg.total_games or TOTAL_TOURNEY_GAMES
+
     game_cfg = GameConfig(
         dark_mode=cfg.dark_mode,
         tournament_mode=cfg.tournament_mode,
         topic=cfg.topic,
-        total_tourney_games=TOTAL_TOURNEY_GAMES,
+        total_tourney_games=planned_total,
         current_game_number=current_game_number,
     )
 
@@ -691,18 +729,19 @@ async def mugoff_cmd(interaction: discord.Interaction):
     topic_line = f"**Topic:** {game_cfg.topic}\n" if game_cfg.topic else ""
 
     desc = (
-        f"**Mode:** {tourney_label} · **Banter:** {mode_label}\n"
+        f"**Mode:** {tourney_label} · **Edition:** {mode_label}\n"
         f"{topic_line}\n"
         "Click **⚔️ Join Mug-Off** to enter this game.\n"
-        "When everyone’s in, the host presses **Start Game**.\n"
+        "The game will start automatically after the countdown.\n"
         "You have about a minute before the swords lock."
     )
 
     embed = discord.Embed(
         title=title,
         description=desc,
-        colour=discord.Colour.gold(),
+        colour=mugoff_embed_colour(game_cfg.dark_mode),
     )
+
     embed.add_field(name="Players joined", value="None yet.", inline=False)
     if game_cfg.tournament_mode and game_cfg.current_game_number:
         embed.set_footer(text=f"Lobby open — Game {game_cfg.current_game_number} of {game_cfg.total_tourney_games}")
@@ -727,6 +766,8 @@ async def join_countdown(interaction: discord.Interaction, view: MugOffJoinView,
     async def send_countdown_embed(seconds_left: int):
         if not interaction.guild:
             return
+
+        # Title text
         if game_cfg.tournament_mode and game_cfg.current_game_number:
             title = f"{seconds_left} Seconds Left! (Game {game_cfg.current_game_number} of {game_cfg.total_tourney_games})"
         else:
@@ -744,10 +785,17 @@ async def join_countdown(interaction: discord.Interaction, view: MugOffJoinView,
             tournament=game_cfg.tournament_mode,
         )
 
+        # Build a clickable link back to the lobby message
+        if view.message:
+            lobby_url = view.message.jump_url
+            join_line = f"Click the **⚔️ Join Mug-Off** button here: [Slide here]({lobby_url})"
+        else:
+            join_line = "Click the **⚔️ Join Mug-Off** button on the lobby message above."
+
         desc = (
             f"{seconds_left} seconds left to join.\n"
             f"{line}\n\n"
-            "Click the **⚔️ Join Mug-Off** button on the lobby message above."
+            f"{join_line}"
         )
 
         joined_count = len(gs.players)
@@ -763,10 +811,12 @@ async def join_countdown(interaction: discord.Interaction, view: MugOffJoinView,
         embed = discord.Embed(
             title=f"⏳ {title}",
             description=desc,
-            colour=discord.Colour.gold(),
+            colour=mugoff_embed_colour(game_cfg.dark_mode),
         )
+
         embed.set_footer(text=f"{joined_count} joined — {footer_line}")
         await channel.send(embed=embed)
+
 
     # Wait 30 seconds
     await asyncio.sleep(30)
@@ -785,26 +835,23 @@ async def join_countdown(interaction: discord.Interaction, view: MugOffJoinView,
     if view.locked:
         return
 
-    # If host pressed Start Game, respect that earlier
-    if view.force_start and len(gs.players) >= 2:
+    # Auto lock if enough players, otherwise cancel
+    if len(gs.players) >= 2:
         await lock_and_start_game(interaction, view, gs)
     else:
-        # Auto lock if enough players, otherwise cancel
-        if len(gs.players) >= 2:
-            await lock_and_start_game(interaction, view, gs)
-        else:
-            view.locked = True
-            for child in view.children:
-                if isinstance(child, discord.ui.Button):
-                    child.disabled = True
-            if view.message:
-                try:
-                    embed = view.message.embeds[0]
-                    embed.set_footer(text="Lobby closed — not enough players joined.")
-                    await view.message.edit(embed=embed, view=view)
-                except Exception as e:
-                    print(f"[MUGOFF] failed to edit lobby on auto-cancel: {e}")
-            active_games.pop(gs.channel_id, None)
+        view.locked = True
+        for child in view.children:
+            if isinstance(child, discord.ui.Button):
+                child.disabled = True
+        if view.message:
+            try:
+                embed = view.message.embeds[0]
+                embed.set_footer(text="Lobby closed — not enough players joined.")
+                await view.message.edit(embed=embed, view=view)
+            except Exception as e:
+                print(f"[MUGOFF] failed to edit lobby on auto-cancel: {e}")
+        active_games.pop(gs.channel_id, None)
+
 
 async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoinView, gs: GameState):
     view.locked = True
@@ -833,8 +880,37 @@ async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoin
     gs.revived_once.clear()
     gs.revive_shield.clear()
 
-    # Players Locked embed
+    # --- Prize Pool embed ---
     locked_count = len(gs.alive_ids)
+    context = build_banter_context(interaction)
+
+    prize_line = await ai_banter(
+        event_type="prize_pool",
+        killer_name=None,
+        victim_name=None,
+        extra_context=context,
+        dark_mode=gs.config.dark_mode,
+        tournament=gs.config.tournament_mode,
+    )
+
+    chapter_name = guild.name if guild else "This server"
+
+    prize_desc = (
+        "**Reward:** 1 WIN = 2 wishlist gifts 🎁\n"
+        f"**Headcount:** {locked_count}\n"
+        f"**Chapter:** {chapter_name}\n"
+        f"**Bragging Rights:** {prize_line}"
+    )
+
+    prize_embed = discord.Embed(
+        title="💰 Mug-Off Prize Pool 💰",
+        description=prize_desc,
+        colour=mugoff_embed_colour(gs.config.dark_mode),
+    )
+
+    await channel.send(embed=prize_embed)
+
+    # --- Players Locked embed ---
     locked_title = "Players Locked"
     if gs.config.tournament_mode and gs.config.current_game_number:
         locked_title = f"Players Locked (Game {gs.config.current_game_number} of {gs.config.total_tourney_games})"
@@ -842,7 +918,6 @@ async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoin
     target_member = None
     if gs.alive_ids:
         target_member = guild.get_member(random.choice(gs.alive_ids))
-    context = build_banter_context(interaction)
 
     locked_line = await ai_banter(
         event_type="players_locked",
@@ -852,6 +927,7 @@ async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoin
         dark_mode=gs.config.dark_mode,
         tournament=gs.config.tournament_mode,
     )
+
 
     desc = (
         f"✅ **{locked_count} players locked in. ⚔️ Join is now closed.**\n"
@@ -870,8 +946,9 @@ async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoin
     embed = discord.Embed(
         title=f"🔒 {locked_title}",
         description=desc,
-        colour=discord.Colour.gold(),
+        colour=mugoff_embed_colour(gs.config.dark_mode),
     )
+
     embed.set_footer(text=f"{locked_count} locked — {footer_line}")
     await channel.send(embed=embed)
 
@@ -1027,8 +1104,9 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
         embed = discord.Embed(
             title=title,
             description=desc,
-            colour=discord.Colour.gold(),
+            colour=mugoff_embed_colour(gs.config.dark_mode),
         )
+
         embed.set_footer(text=f"{alive_count} left — {footer_line}")
         await channel.send(embed=embed)
 
@@ -1090,8 +1168,9 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                 clap_embed = discord.Embed(
                     title=f"⚔️ {clap_title}",
                     description=desc_clap,
-                    colour=discord.Colour.gold(),
+                    colour=mugoff_embed_colour(gs.config.dark_mode),
                 )
+
                 await channel.send(embed=clap_embed)
 
     # Game finished
@@ -1161,11 +1240,12 @@ async def do_revive_event(channel: discord.TextChannel, guild: discord.Guild, gs
         tournament=gs.config.tournament_mode,
     )
 
-    embed = discord.Embed(
+     embed = discord.Embed(
         title="🩺 Revival Alert",
         description=f"The graveyard glitches and **{name}** is dragged back into the lobby.\n{line}",
-        colour=discord.Colour.gold(),
+        colour=mugoff_embed_colour(gs.config.dark_mode),
     )
+
     embed.set_footer(text=f"{alive_count} left — {footer_line}")
     await channel.send(embed=embed)
 
@@ -1173,11 +1253,12 @@ async def do_revive_event(channel: discord.TextChannel, guild: discord.Guild, gs
 
 async def handle_game_end(channel: discord.TextChannel, guild: discord.Guild, gs: GameState):
     if not gs.alive_ids:
-        embed = discord.Embed(
-            title="Mug-Off — Final Verdict",
-            description="Everyone managed to take everyone out. Impressive, in a chaotic way.",
-            colour=discord.Colour.gold(),
-        )
+    embed = discord.Embed(
+        title=title,
+        description=desc,
+        colour=mugoff_embed_colour(gs.config.dark_mode),
+    )
+
         await channel.send(embed=embed)
         return
 
@@ -1321,3 +1402,4 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
