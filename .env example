@@ -1,0 +1,5 @@
+DISCORD_TOKEN=your_discord_bot_token_here
+OPENAI_API_KEY=your_openai_api_key_here
+MUGOFF_OWNER_ID=123456789012345678
+MUGOFF_DB_PATH=mugoff.db
+MUGOFF_TOTAL_GAMES=10
