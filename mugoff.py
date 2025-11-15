@@ -940,7 +940,7 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
         await asyncio.sleep(3)
         gs.round_number += 1
 
-        # one revive chance on rounds 2–3
+        # --- Revival event (unchanged) ---
         if gs.round_number in (2, 3) and len(gs.dead_ids) >= 1:
             if random.random() < 0.5:
                 await do_revive_event(channel, guild, gs)
@@ -951,9 +951,11 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
         event_type = "solo_kill"
         killer_id: Optional[int] = None
         victim_ids: List[int] = []
-        clapback_line: Optional[str] = None  # <- we'll reuse this as the clapback text
 
-        # -------- pick event type --------
+        # This will hold the banter line we want to use for Clapback
+        primary_clapback: Optional[str] = None
+
+        # --- Decide event type + participants ---
         if len(alive) == 2:
             killer_id, victim_id = alive
             victim_ids = [victim_id]
@@ -974,7 +976,7 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                 victim_ids = [victim_id]
                 event_type = "solo_kill"
 
-        # -------- adjust for revive shield --------
+        # --- Adjust for revive shield (unchanged behaviour) ---
         if gs.revive_shield:
             shielded_victims = [vid for vid in victim_ids if vid in gs.revive_shield]
             if shielded_victims:
@@ -994,9 +996,10 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
 
         context = build_banter_context(channel)
 
-        # -------- apply event + main banter line --------
+        # ---------------- Main event embed (kill) ----------------
         if event_type == "self_kill" and killer:
-            line = await ai_banter(
+            # Get banter line, but DO NOT show it here – keep for Clapback
+            primary_clapback = await ai_banter(
                 event_type="self_kill",
                 killer_name=killer.display_name,
                 victim_name=None,
@@ -1004,8 +1007,9 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                 dark_mode=gs.config.dark_mode,
                 tournament=gs.config.tournament_mode,
             )
-            desc = f"💣 ~~{killer.display_name}~~ just mugged themself off.\n{line}"
-            clapback_line = line  # use this as the clapback text
+
+            # Kill embed: only the simple summary line
+            desc = f"💣 ~~{killer.display_name}~~ just mugged themself off."
 
             if killer_id in gs.alive_ids:
                 gs.alive_ids.remove(killer_id)
@@ -1019,7 +1023,7 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
             else:
                 struck = "two others"
 
-            line = await ai_banter(
+            primary_clapback = await ai_banter(
                 event_type="two_kill",
                 killer_name=killer.display_name,
                 victim_name=struck,
@@ -1027,8 +1031,8 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                 dark_mode=gs.config.dark_mode,
                 tournament=gs.config.tournament_mode,
             )
-            desc = f"💥 **{killer.display_name}** just wiped {struck}.\n{line}"
-            clapback_line = line
+
+            desc = f"💥 **{killer.display_name}** just wiped {struck}."
 
             for vid in victim_ids:
                 if vid in gs.alive_ids:
@@ -1037,9 +1041,11 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                     gs.death_round[vid] = gs.round_number
 
         else:
+            # Solo kill (default)
             if killer and victim_members and victim_members[0]:
                 victim = victim_members[0]
-                line = await ai_banter(
+
+                primary_clapback = await ai_banter(
                     event_type="solo_kill",
                     killer_name=killer.display_name,
                     victim_name=victim.display_name,
@@ -1047,11 +1053,10 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                     dark_mode=gs.config.dark_mode,
                     tournament=gs.config.tournament_mode,
                 )
-                desc = f"⚔️ **{killer.display_name}** just took out ~~{victim.display_name}~~.\n{line}"
-                clapback_line = line
+
+                desc = f"⚔️ **{killer.display_name}** just took out ~~{victim.display_name}~~."
             else:
                 desc = "Someone just got removed in mysterious circumstances."
-                clapback_line = None  # nothing clever to clap back with
 
             for vid in victim_ids:
                 if vid in gs.alive_ids:
@@ -1059,7 +1064,7 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                     gs.dead_ids.append(vid)
                     gs.death_round[vid] = gs.round_number
 
-        # -------- footer banter --------
+        # ---------------- Status footer ----------------
         alive_count = len(gs.alive_ids)
         footer_line = await ai_banter(
             event_type="status_footer",
@@ -1070,7 +1075,6 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
             tournament=gs.config.tournament_mode,
         )
 
-        # Round/Game title
         if gs.config.tournament_mode and gs.config.current_game_number:
             left = f"Round {gs.round_number}"
             right = f"Game {gs.config.current_game_number} of {gs.config.total_tourney_games}"
@@ -1078,7 +1082,6 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
         else:
             title = f"Round {gs.round_number} — Mug-Off"
 
-        # main kill embed
         embed = discord.Embed(
             title=title,
             description=desc,
@@ -1087,18 +1090,63 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
         embed.set_footer(text=f"{alive_count} left — {footer_line}")
         await channel.send(embed=embed)
 
-        # -------- single-line Clapback embed using the SAME banter line --------
-        if clapback_line:
-            clap_title = f"Round {gs.round_number} — Clapback"
-            clap_embed = discord.Embed(
-                title=clap_title,
-                description=clapback_line,  # just one line, the spicy one
-                colour=mugoff_embed_colour(gs.config.dark_mode),
-            )
-            await channel.send(embed=clap_embed)
+        # ---------------- Clapback embed ----------------
+        if killer and victim_ids:
+            total_players = len(gs.players)
+            victim_names = [m.display_name for m in victim_members if m]
+            joined_victims = " and ".join(victim_names) if victim_names else None
+
+            lines: List[str] = []
+
+            # 1) Use the banter line from the main event as the FIRST clapback line
+            if primary_clapback:
+                lines.append(primary_clapback)
+
+            # 2) Extra crowd clapback if there are enough players
+            if total_players >= 4:
+                crowd_line = await ai_banter(
+                    event_type="clapback_crowd",
+                    killer_name=killer.display_name,
+                    victim_name=joined_victims,
+                    extra_context=context,
+                    dark_mode=gs.config.dark_mode,
+                    tournament=gs.config.tournament_mode,
+                )
+                if crowd_line:
+                    lines.append(crowd_line)
+
+            # 3) Optional third line for big lobbies (or AP+ disclaimer in dark mode)
+            if total_players >= 9:
+                extra_event = "clapback_ap_disclaimer" if gs.config.dark_mode else "clapback_extra"
+                extra_line = await ai_banter(
+                    event_type=extra_event,
+                    killer_name=killer.display_name,
+                    victim_name=joined_victims,
+                    extra_context=context,
+                    dark_mode=gs.config.dark_mode,
+                    tournament=gs.config.tournament_mode,
+                )
+                if extra_line:
+                    lines.append(extra_line)
+
+            # Now we should have:
+            # - 1 line for small games
+            # - 2 lines for mid-size lobbies
+            # - 3 lines for big sweaty tournaments
+            desc_clap = "\n".join(lines).strip()
+
+            if desc_clap:
+                clap_title = f"Round {gs.round_number} — Clapback"
+                clap_embed = discord.Embed(
+                    title=clap_title,
+                    description=desc_clap,
+                    colour=mugoff_embed_colour(gs.config.dark_mode),
+                )
+                await channel.send(embed=clap_embed)
 
     await handle_game_end(channel, guild, gs)
     active_games.pop(gs.channel_id, None)
+
 
 # ------------- Revive logic -------------
 
@@ -1303,6 +1351,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
