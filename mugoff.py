@@ -1185,6 +1185,7 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
     active_games.pop(gs.channel_id, None)
 
 # ------------- Revive logic -------------
+# ------------- Revive logic -------------
 
 async def do_revive_event(channel: discord.TextChannel, guild: discord.Guild, gs: GameState):
     """
@@ -1247,25 +1248,24 @@ async def do_revive_event(channel: discord.TextChannel, guild: discord.Guild, gs
         tournament=gs.config.tournament_mode,
     )
 
-     embed = discord.Embed(
+    embed = discord.Embed(
         title="🩺 Revival Alert",
         description=f"The graveyard glitches and **{name}** is dragged back into the lobby.\n{line}",
         colour=mugoff_embed_colour(gs.config.dark_mode),
     )
-
     embed.set_footer(text=f"{alive_count} left — {footer_line}")
     await channel.send(embed=embed)
 
-# ------------- Game end + MugWar-Off -------------
+
+# ------------- Game end + MugWar-OFF -------------
 
 async def handle_game_end(channel: discord.TextChannel, guild: discord.Guild, gs: GameState):
     if not gs.alive_ids:
-    embed = discord.Embed(
-        title=title,
-        description=desc,
-        colour=mugoff_embed_colour(gs.config.dark_mode),
-    )
-
+        embed = discord.Embed(
+            title="Mug-Off — Final Verdict",
+            description="Everyone managed to take everyone out. Impressive, in a chaotic way.",
+            colour=mugoff_embed_colour(gs.config.dark_mode),
+        )
         await channel.send(embed=embed)
         return
 
@@ -1289,16 +1289,17 @@ async def handle_game_end(channel: discord.TextChannel, guild: discord.Guild, gs
         tournament=gs.config.tournament_mode,
     )
 
-    title = "Mug-Off — Final Verdict"
     if gs.config.tournament_mode and gs.config.current_game_number:
-        title = f"Mug-Off Tournament — Game {gs.config.current_game_number} Final"
+        title = f"Round {gs.round_number} — Game {gs.config.current_game_number} of {gs.config.total_tourney_games} (Final)"
+    else:
+        title = "Mug-Off — Final Verdict"
 
     desc = f"👑 **Winner:** {winner_name}\n{line}"
 
     embed = discord.Embed(
         title=title,
         description=desc,
-        colour=discord.Colour.gold(),
+        colour=mugoff_embed_colour(gs.config.dark_mode),
     )
 
     # Tournament: record win in DB
@@ -1307,7 +1308,7 @@ async def handle_game_end(channel: discord.TextChannel, guild: discord.Guild, gs
         games_played = get_games_played(guild.id)
         embed.add_field(
             name="MugWar progress",
-            value=f"Game {games_played} of {gs.config.total_tourney_games} completed.",
+            value=f"Game {games_played} of {gs.config.total_tourney_games} completed (you can stop any time with /mugwar_off).",
             inline=False,
         )
         embed.set_footer(text="Tournament game logged — use /mugwar_off when the season is done.")
@@ -1409,5 +1410,6 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
