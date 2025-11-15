@@ -750,7 +750,7 @@ async def join_countdown(
     This must NEVER crash, or the game will look 'stuck'.
     """
     channel = interaction.channel
-   if not isinstance(channel, Messageable):
+    if not isinstance(channel, Messageable):
         return
 
     TOTAL_SECONDS = 60
@@ -1113,9 +1113,7 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
         )
 
         # Title keeps the round/game info but no “Clapback” wording
-        title = f"⏳ Round {gs.round_number} — {seconds_left} Seconds Left!"
-
-
+        title = f"⚔️ Round {gs.round_number}"
         embed = discord.Embed(
             title=title,
             description=desc,
@@ -1330,6 +1328,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
