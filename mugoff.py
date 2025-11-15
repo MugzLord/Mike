@@ -951,9 +951,6 @@ async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoin
     # Even if Discord glitched on the embed, still run the game
     await run_mugoff_game(channel, guild, gs)
 
-
-    await run_mugoff_game(channel, guild, gs)
-
 # ------------- Main game loop -------------
 
 async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs: GameState):
@@ -1026,8 +1023,8 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                 tournament=gs.config.tournament_mode,
             )
 
-            desc = f"💣 ~~{killer.display_name}~~ just mugged themself off."
-
+            desc = f"💣 {killer.display_name} self-eliminated."
+            
             if killer_id in gs.alive_ids:
                 gs.alive_ids.remove(killer_id)
                 gs.dead_ids.append(killer_id)
@@ -1051,7 +1048,7 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                 tournament=gs.config.tournament_mode,
             )
 
-            desc = f"💥 **{killer.display_name}** just wiped {struck}."
+            desc = f"💥 **{killer.display_name}** eliminated {plain_struck}."
 
             for vid in victim_ids:
                 if vid in gs.alive_ids:
@@ -1073,7 +1070,7 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                     tournament=gs.config.tournament_mode,
                 )
 
-                desc = f"⚔️ **{killer.display_name}** just took out ~~{victim.display_name}~~."
+                desc = f"⚔️ **{killer.display_name}** eliminated {victim.display_name}."
             else:
                 desc = "Someone just got removed in mysterious circumstances."
 
@@ -1110,61 +1107,22 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
         embed.set_footer(text=f"{alive_count} left — {footer_line}")
         await channel.send(embed=embed)
 
-        # -------- Clapback embed (uses the roast line instead of main embed) --------
+        # -------- Clapback embed (AI roast only) --------
         if killer and victim_ids:
-            total_players = len(gs.players)
-            victim_names = [m.display_name for m in victim_members if m]
-            joined_victims = " and ".join(victim_names) if victim_names else None
-
-            lines: List[str] = []
-
-            # 1) use the roast from the kill itself as the primary clapback line
-            if primary_clap_line:
-                lines.append(primary_clap_line)
-
-            # 2) if enough people, add a crowd reaction
-            if total_players >= 4:
-                crowd_line = await ai_banter(
-                    event_type="clapback_crowd",
-                    killer_name=killer.display_name,
-                    victim_name=joined_victims,
-                    extra_context=context,
-                    dark_mode=gs.config.dark_mode,
-                    tournament=gs.config.tournament_mode,
-                )
-                if crowd_line:
-                    lines.append(crowd_line)
-
-            # 3) big lobbies get a third line (extra / AP+ disclaimer)
-            if total_players >= 9:
-                extra_event = (
-                    "clapback_ap_disclaimer" if gs.config.dark_mode else "clapback_extra"
-                )
-                extra_line = await ai_banter(
-                    event_type=extra_event,
-                    killer_name=killer.display_name,
-                    victim_name=joined_victims,
-                    extra_context=context,
-                    dark_mode=gs.config.dark_mode,
-                    tournament=gs.config.tournament_mode,
-                )
-                if extra_line:
-                    lines.append(extra_line)
-
-            desc_clap = "\n".join(lines).strip()
-
+            # exactly ONE banter line
+            desc_clap = primary_clap_line
+        
             if desc_clap:
-                clap_title = f"Round {gs.round_number} — Clapback"
                 clap_embed = discord.Embed(
-                    title=clap_title,
+                    title=f"Mug-Off — {gs.round_number}",
                     description=desc_clap,
                     colour=mugoff_embed_colour(gs.config.dark_mode),
                 )
                 await channel.send(embed=clap_embed)
-
-    await handle_game_end(channel, guild, gs)
-    active_games.pop(gs.channel_id, None)
-
+        
+            await handle_game_end(channel, guild, gs)
+            active_games.pop(gs.channel_id, None)
+        
 
 # ------------- Revive logic -------------
 
@@ -1369,6 +1327,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
