@@ -663,9 +663,9 @@ async def mugoff_cmd(interaction: discord.Interaction):
         return
 
     channel = interaction.channel
-   if not isinstance(channel, Messageable):
+    if not isinstance(channel, Messageable):
         await interaction.response.send_message(
-            "Please start Mug-Off in a normal text channel.",
+            "Please start Mug-Off in a normal text channel.",    
             ephemeral=True,
         )
         return
@@ -828,10 +828,11 @@ async def join_countdown(
         remaining = TOTAL_SECONDS
         # Sleep in small chunks so bot stays responsive
         while remaining > 0:
-            await asyncio.sleep(5)
-            remaining -= 5
-
-            if remaining in CHECKPOINTS:
+            await asyncio.sleep(1)
+            remaining -= 1
+        
+            if remaining in CHECKPOINTS and remaining not in sent:
+                sent.add(remaining)
                 await send_countdown_embed(remaining)
 
         # Countdown over -> lock lobby + start game
@@ -1112,10 +1113,8 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
         )
 
         # Title keeps the round/game info but no “Clapback” wording
-        if gs.config.tournament_mode and gs.config.current_game_number:
-            title = f"Mug-Off — {gs.round_number} (Game {gs.config.current_game_number} of {gs.config.total_tourney_games})"
-        else:
-            title = f"Mug-Off — {gs.round_number}"
+        title = f"⏳ Round {gs.round_number} — {seconds_left} Seconds Left!"
+
 
         embed = discord.Embed(
             title=title,
@@ -1331,6 +1330,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
