@@ -182,6 +182,96 @@ async def call_openai_chat(system_prompt: str, user_prompt: str) -> Optional[str
         print(f"[MUGOFF AI] parse error: {e}")
         return None
 
+def basic_fallback_banter(event_type: str,
+                          killer_name: Optional[str] = None,
+                          victim_name: Optional[str] = None) -> str:
+    """Non-AI backup banter with some variety so it doesn't feel broken."""
+    base = killer_name or victim_name or "Someone"
+
+    if event_type == "solo_kill" and killer_name and victim_name:
+        templates = [
+            f"{killer_name} just mugged off {victim_name} so hard the lobby went quiet.",
+            f"{killer_name} treated {victim_name} like background decoration and moved on.",
+            f"{killer_name} deleted {victim_name} from this round like an old chat log.",
+        ]
+        return random.choice(templates)
+
+    if event_type == "two_kill" and killer_name and victim_name:
+        templates = [
+            f"{killer_name} wiped {victim_name} and turned the round into a crime scene.",
+            f"{killer_name} cleared a whole corner of the lobby in one swing.",
+            f"{killer_name} sent two avatars straight back to loading screen.",
+        ]
+        return random.choice(templates)
+
+    if event_type == "self_kill" and killer_name:
+        templates = [
+            f"{killer_name} managed to mug themself off before anyone else had the chance.",
+            f"{killer_name} tripped over their own attitude and exited the round.",
+            f"{killer_name} rage-quit so hard it counted as a self-KO.",
+        ]
+        return random.choice(templates)
+
+    if event_type in ("winner", "tournament_winner") and killer_name:
+        templates = [
+            f"{killer_name} walks away with the crown while everyone else pretends they weren’t trying.",
+            f"{killer_name} just upgraded from lobby gossip to legend status.",
+            f"{killer_name} won and the rest are rehearsing excuses in DMs.",
+        ]
+        return random.choice(templates)
+
+    if event_type == "prize_pool":
+        templates = [
+            "This victory hits harder than any runner-up trying to act like they matter.",
+            "Whoever wins this will be insufferable in chat for a week.",
+            "These wishlist gifts come with lifetime bragging rights attached.",
+        ]
+        return random.choice(templates)
+
+    if event_type == "status_footer":
+        options = ["chaos", "messy", "unserious", "feral"]
+        return random.choice(options)
+
+    if event_type.startswith("join_"):
+        options = [
+            "hit the sword.",
+            "tap in or miss the drama.",
+            "join before the gates slam.",
+        ]
+        return random.choice(options)
+
+    if event_type == "players_locked":
+        options = [
+            "doors shut.",
+            "no more late entries.",
+            "too late to be brave.",
+        ]
+        return random.choice(options)
+
+    if event_type == "revival" and killer_name:
+        options = [
+            f"{killer_name} just escaped the graveyard again.",
+            f"{killer_name} respawned like the drama wasn’t finished.",
+            f"{killer_name} clawed back in from the IMVU afterlife.",
+        ]
+        return random.choice(options)
+
+    if event_type.startswith("clapback") and killer_name:
+        options = [
+            f"{killer_name} added insult to injury without even trying.",
+            f"{killer_name} turned the chat into a witness statement.",
+            f"{killer_name} made sure everyone heard that one.",
+        ]
+        return random.choice(options)
+
+    # generic backup
+    options = [
+        f"{base} just caused problems on purpose.",
+        f"{base} made the lobby more dramatic.",
+        f"{base} turned this round into a group chat screenshot.",
+    ]
+    return random.choice(options)
+
 # ------------- Banter generator -------------
 
 async def ai_banter(
@@ -196,32 +286,9 @@ async def ai_banter(
     Generate one short banter line.
     """
 
-    # Fallback if we don't have an API key
+    # Fallback if we don't have an API key at all
     if not OPENAI_API_KEY:
-        base = killer_name or victim_name or "Someone"
-
-        if event_type == "solo_kill" and killer_name and victim_name:
-            return f"{killer_name} just mugged off {victim_name} so hard the lobby went quiet."
-        if event_type == "two_kill" and killer_name and victim_name:
-            return f"{killer_name} wiped {victim_name} and turned the round into a crime scene."
-        if event_type == "self_kill" and killer_name:
-            return f"{killer_name} managed to mug themself off before anyone else had the chance."
-        if event_type in ("winner", "tournament_winner") and killer_name:
-            return f"{killer_name} walks away with the crown while everyone else pretends they weren’t trying."
-        if event_type == "prize_pool":
-            return "This victory hits harder than any runner-up trying to act like they matter."
-        if event_type == "status_footer":
-            return "chaos"
-        if event_type.startswith("join_"):
-            return "hit the sword."
-        if event_type == "players_locked":
-            return "doors shut."
-        if event_type == "revival" and killer_name:
-            return f"{killer_name} just escaped the graveyard, again."
-        if event_type.startswith("clapback") and killer_name:
-            return f"{killer_name} added insult to injury without even trying."
-
-        return f"{base} just caused problems on purpose."
+        return basic_fallback_banter(event_type, killer_name, victim_name)
 
     flags: List[str] = [f"event_type={event_type}"]
     if killer_name:
@@ -267,11 +334,9 @@ async def ai_banter(
 
     line = await call_openai_chat(system_prompt, user_prompt)
     if not line:
-        # grace fallback
-        base = killer_name or victim_name or "Someone"
-        if event_type == "status_footer":
-            return "chaos"
-        return f"{base} just made the lobby more dramatic."
+        # If the API call fails, fall back to our non-AI banter so it still feels alive
+        return basic_fallback_banter(event_type, killer_name, victim_name)
+
 
     if "\n" in line:
         line = line.split("\n", 1)[0].strip()
@@ -1249,3 +1314,4 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
