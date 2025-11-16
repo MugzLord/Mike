@@ -1146,56 +1146,8 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
         embed.set_footer(text=f"{alive_count} left — {footer_line}")
         await channel.send(embed=embed)
 
-    # ---------------- FINAL WINNER + CROWN LOGIC (AFTER LOOP) ----------------
-    if len(gs.alive_ids) == 1:
-        context = build_banter_context(channel)
-
-        winner_id = next(iter(gs.alive_ids))
-        winner_member = guild.get_member(winner_id)
-        winner_name = winner_member.display_name if winner_member else "Unknown winner"
-
-        # Winner banter from AI
-        winner_line = await ai_banter(
-            event_type="winner",
-            killer_name=winner_name,
-            victim_name=None,
-            extra_context=context,
-            dark_mode=gs.config.dark_mode,
-            tournament=gs.config.tournament_mode,
-        )
-
-        # ---------- TITLE + DESCRIPTION LOGIC ----------
-        if gs.config.tournament_mode and gs.config.current_game_number:
-            # TOURNAMENT GAME: "Last Laugh (Game N)" — NO YaEli here
-            win_title = f"👑 Last Laugh (Game {gs.config.current_game_number})"
-            win_desc = winner_line  # e.g. "[name] didn't claim the crown, they repossessed it."
-        else:
-            # NON-TOURNEY GAME: this IS the MugWar-off, show YaEli here
-            win_title = "👑 MugWar is officially over!"
-            win_desc = (
-                f"{winner_line}\n\n"
-                f"**Winner:** {winner_name}\n"
-                f"**Prize Host:** YaEli"
-            )
-
-        # ---------- SEND WINNER EMBED ----------
-        win_embed = discord.Embed(
-            title=win_title,
-            description=win_desc,
-            colour=mugoff_embed_colour(gs.config.dark_mode),
-        )
-
-        # Little footer ONLY for non-tournament full MugWar off
-        if not gs.config.tournament_mode:
-            win_embed.set_footer(text="MugWar closed — crown secured.")
-
-        await channel.send(embed=win_embed)
-
-        # ---------- CROWN HOLDER (same idea as before) ----------
-        crown_target = winner_member.mention if winner_member else winner_name
-        await channel.send(
-            f"👑 **Crown Holder:** {crown_target} — reigning until the next Mug-Off."
-        )
+    # <- loop finished: 0 or 1 alive left
+    await handle_game_end(channel, guild, gs)
 
 # ------------- Revive logic -------------
 async def do_revive_event(channel: discord.TextChannel, guild: discord.Guild, gs: GameState):
@@ -1253,55 +1205,6 @@ async def do_revive_event(channel: discord.TextChannel, guild: discord.Guild, gs
     )
     embed.set_footer(text=f"{alive_count} left — {footer_line}")
     await channel.send(embed=embed)
-
-        # ---------------- FINAL WINNER + CROWN LOGIC ----------------
-        if alive_count == 1:
-            # One avatar left - this is the champ
-            winner_id = next(iter(gs.alive_ids)) if gs.alive_ids else None
-            winner_member = guild.get_member(winner_id) if winner_id else None
-            winner_name = winner_member.display_name if winner_member else "Unknown winner"
-
-            # Winner banter from AI
-            winner_line = await ai_banter(
-                event_type="winner",
-                killer_name=winner_name,
-                victim_name=None,
-                extra_context=context,
-                dark_mode=gs.config.dark_mode,
-                tournament=gs.config.tournament_mode,
-            )
-
-            # "MugWar is officially over" embed with YaEli as host
-            if gs.config.tournament_mode and gs.config.current_game_number:
-                win_title = (
-                    "👑 MugWar is officially over! — "
-                    f"Game {gs.config.current_game_number} of {gs.config.total_tourney_games}"
-                )
-            else:
-                win_title = "👑 MugWar is officially over!"
-
-            win_desc = (
-                f"{winner_line}\n\n"
-                f"**Winner:** {winner_name}\n"
-                f"**Prize Host:** YaEli"
-            )
-
-            win_embed = discord.Embed(
-                title=win_title,
-                description=win_desc,
-                colour=mugoff_embed_colour(gs.config.dark_mode),
-            )
-            await channel.send(embed=win_embed)
-
-            # Crown holder announcement (like your old version)
-            crown_target = winner_member.mention if winner_member else winner_name
-            await channel.send(
-                f"👑 **Crown Holder:** {crown_target} — reigning until the next Mug-Off."
-            )
-
-            # Stop the game loop here
-            break    
-
 
 # ------------- Game end + MugWar-OFF -------------
 async def handle_game_end(channel: discord.TextChannel, guild: discord.Guild, gs: GameState):
@@ -1513,6 +1416,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
