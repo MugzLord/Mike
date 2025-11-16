@@ -663,13 +663,13 @@ async def mugoff_cmd(interaction: discord.Interaction):
         return
 
     channel = interaction.channel
-if not isinstance(channel, discord.TextChannel):
-    await interaction.response.send_message(
-        "Please start Mug-Off in a normal text channel.",
-        ephemeral=True,
-    )
-    return
-
+    if not isinstance(channel, discord.TextChannel):
+        await interaction.response.send_message(
+            "Please start Mug-Off in a normal text channel.",
+            ephemeral=True,
+        )
+        return
+    
 
 
     if channel.id in active_games and active_games[channel.id].started:
@@ -1356,6 +1356,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
