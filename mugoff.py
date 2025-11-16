@@ -663,12 +663,14 @@ async def mugoff_cmd(interaction: discord.Interaction):
         return
 
     channel = interaction.channel
-    if not isinstance(channel, Messageable):
-        await interaction.response.send_message(
-            "Please start Mug-Off in a normal text channel.",    
-            ephemeral=True,
-        )
-        return
+if not isinstance(channel, discord.TextChannel):
+    await interaction.response.send_message(
+        "Please start Mug-Off in a normal text channel.",
+        ephemeral=True,
+    )
+    return
+
+
 
     if channel.id in active_games and active_games[channel.id].started:
         await interaction.response.send_message(
@@ -755,6 +757,8 @@ async def join_countdown(
 
     TOTAL_SECONDS = 60
     CHECKPOINTS = {30, 15}
+    sent: set[int] = set()
+
 
     async def send_countdown_embed(seconds_left: int) -> None:
         # Build banter line
@@ -861,7 +865,7 @@ async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoin
 
     channel = interaction.channel
     guild = interaction.guild
-    if not isinstance(channel, Messageable) or not guild:
+    if not isinstance(channel, discord.TextChannel) or not guild:
         return
 
     gs.alive_ids = list(gs.players)
@@ -1270,6 +1274,7 @@ async def mugwar_off(interaction: discord.Interaction):
             ephemeral=True,
         )
         return
+    host_name = interaction.user.display_name  # <- Host Name
 
     games_played = sum(r["wins"] for r in rows)
     total_gifts = games_played * 2
@@ -1301,6 +1306,29 @@ async def mugwar_off(interaction: discord.Interaction):
         colour=discord.Colour.gold(),
     )
 
+    # 👇 NEW: AI-driven closing line + host name (e.g. YaEli)
+    host_name = interaction.user.display_name
+    context = build_banter_context(interaction)
+
+    close_line = await ai_banter(
+        event_type="season_close",
+        killer_name=host_name,      # treat host as the “star” of the outro
+        victim_name=None,
+        extra_context=context,
+        dark_mode=get_guild_config(guild.id).dark_mode,
+        tournament=True,
+    )
+
+    embed_close = discord.Embed(
+        title="✅ MugWar is officially over",
+        description=(
+            f"Season ran for **{games_played} games** in **{guild.name}**.\n\n"
+            f"{close_line}\n\n"
+            f"**Prizes handled by {host_name}**"
+        ),
+        colour=discord.Colour.green(),
+    )
+
     embed_close = discord.Embed(
         title="✅ MugWar is officially over",
         description=(
@@ -1328,6 +1356,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
