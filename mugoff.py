@@ -154,7 +154,7 @@ async def call_openai_chat(system_prompt: str, user_prompt: str) -> Optional[str
         "Content-Type": "application/json",
     }
     payload = {
-        "model": "gpt-5-nano",
+        "model": "gpt-4.1-mini",
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
@@ -682,12 +682,17 @@ async def mugoff_cmd(interaction: discord.Interaction):
     guild_id = interaction.guild.id
     cfg = get_guild_config(guild_id)
 
+    # Planned games from config (what you set in /mugoff_config)
+    planned_total = cfg.total_games or TOTAL_TOURNEY_GAMES
+
     current_game_number: Optional[int] = None
     if cfg.tournament_mode:
         games_played = get_games_played(guild_id)
         current_game_number = games_played + 1
 
-    planned_total = cfg.total_games or TOTAL_TOURNEY_GAMES
+        # If we’ve gone past the original plan, stretch the total
+        if current_game_number > planned_total:
+            planned_total = current_game_number
 
     game_cfg = GameConfig(
         dark_mode=cfg.dark_mode,
@@ -1288,7 +1293,7 @@ async def handle_game_end(channel: discord.TextChannel, guild: discord.Guild, gs
                 nm = name_for(r["user_id"])
                 wins = r["wins"]
                 gifts = wins * 2
-                crown_lines.append(f"**{nm}** — {wins} wins = {gifts} wishlist gifts 🎁")
+                crown_lines.append(f"**{nm}** — {wins} wins")
 
             crown_embed = discord.Embed(
                 title="👑 Crown Holder 👑",
@@ -1423,6 +1428,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
