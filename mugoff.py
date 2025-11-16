@@ -750,7 +750,7 @@ async def join_countdown(
     This must NEVER crash, or the game will look 'stuck'.
     """
     channel = interaction.channel
-    if not isinstance(channel, Messageable):
+    if not isinstance(channel, discord.TextChannel):
         return
 
     TOTAL_SECONDS = 60
@@ -1328,6 +1328,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
