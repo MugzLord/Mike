@@ -1148,10 +1148,12 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
 
         # ---------------- FINAL WINNER + CROWN LOGIC ----------------
         if alive_count == 1:
+            # One avatar left - this is the champ
             winner_id = next(iter(gs.alive_ids)) if gs.alive_ids else None
             winner_member = guild.get_member(winner_id) if winner_id else None
             winner_name = winner_member.display_name if winner_member else "Unknown winner"
 
+            # Winner banter from AI
             winner_line = await ai_banter(
                 event_type="winner",
                 killer_name=winner_name,
@@ -1161,6 +1163,7 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                 tournament=gs.config.tournament_mode,
             )
 
+            # "MugWar is officially over" embed with YaEli as host
             if gs.config.tournament_mode and gs.config.current_game_number:
                 win_title = (
                     "👑 MugWar is officially over! — "
@@ -1505,6 +1508,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
