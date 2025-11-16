@@ -1164,34 +1164,38 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
             tournament=gs.config.tournament_mode,
         )
 
-        # "MugWar is officially over" embed with YaEli as host
+        # ---------- TITLE + DESCRIPTION LOGIC ----------
         if gs.config.tournament_mode and gs.config.current_game_number:
-            win_title = (
-                "👑 MugWar is officially over! — "
-                f"Game {gs.config.current_game_number} of {gs.config.total_tourney_games}"
-            )
+            # TOURNAMENT GAME: "Last Laugh (Game N)" — NO YaEli here
+            win_title = f"👑 Last Laugh (Game {gs.config.current_game_number})"
+            win_desc = winner_line  # e.g. "[name] didn't claim the crown, they repossessed it."
         else:
+            # NON-TOURNEY GAME: this IS the MugWar-off, show YaEli here
             win_title = "👑 MugWar is officially over!"
+            win_desc = (
+                f"{winner_line}\n\n"
+                f"**Winner:** {winner_name}\n"
+                f"**Prize Host:** YaEli"
+            )
 
-        win_desc = (
-            f"{winner_line}\n\n"
-            f"**Winner:** {winner_name}\n"
-            f"**Prize Host:** YaEli"
-        )
-
+        # ---------- SEND WINNER EMBED ----------
         win_embed = discord.Embed(
             title=win_title,
             description=win_desc,
             colour=mugoff_embed_colour(gs.config.dark_mode),
         )
-        win_embed.set_footer(text="MugWar closed — crown secured.")
+
+        # Little footer ONLY for non-tournament full MugWar off
+        if not gs.config.tournament_mode:
+            win_embed.set_footer(text="MugWar closed — crown secured.")
+
         await channel.send(embed=win_embed)
 
+        # ---------- CROWN HOLDER (same idea as before) ----------
         crown_target = winner_member.mention if winner_member else winner_name
         await channel.send(
             f"👑 **Crown Holder:** {crown_target} — reigning until the next Mug-Off."
         )
-
 
 # ------------- Revive logic -------------
 async def do_revive_event(channel: discord.TextChannel, guild: discord.Guild, gs: GameState):
@@ -1509,6 +1513,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
