@@ -1091,6 +1091,8 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                     gs.dead_ids.append(vid)
                     gs.death_round[vid] = gs.round_number
 
+        
+        # If for some reason AI came back empty, plug in a basic line
         # If for some reason AI came back empty, plug in a basic line
         if not primary_line:
             primary_line = basic_fallback_banter(
@@ -1099,11 +1101,24 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                 victim_name=strike_label.replace("~", "") if strike_label else None,
             )
 
-        # Final description: **only** struck-through names + AI roast
+        # Start with just the AI line
+        desc = primary_line
+
+        # If we know who died, strike their name INSIDE the line (only once each)
         if strike_label:
-            desc = f"{strike_label} — {primary_line}"
-        else:
-            desc = primary_line
+            # strike_label is like "~~Mike~~" or "~~A~~ and ~~B~~"
+            raw_names = [n.strip("~") for n in strike_label.split(" and ")]
+            for name in raw_names:
+                name = name.strip()
+                if not name:
+                    continue
+                idx = desc.find(name)
+                if idx != -1:
+                    desc = (
+                        desc[:idx]
+                        + f"~~{desc[idx:idx+len(name)]}~~"
+                        + desc[idx+len(name):]
+                    )
 
         # -------- footer line --------
         alive_count = len(gs.alive_ids)
@@ -1116,8 +1131,15 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
             tournament=gs.config.tournament_mode,
         )
 
-        # Title keeps the round/game info but no “Clapback” wording
-        title = f"⚔️ Round {gs.round_number}"
+        # Title: just the round (and game info if tournament), no "Clapback" wording
+        if gs.config.tournament_mode and gs.config.current_game_number:
+            title = (
+                f"⚔ Round {gs.round_number} — "
+                f"Game {gs.config.current_game_number} of {gs.config.total_tourney_games}"
+            )
+        else:
+            title = f"⚔ Round {gs.round_number}"
+
         embed = discord.Embed(
             title=title,
             description=desc,
@@ -1126,8 +1148,7 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
         embed.set_footer(text=f"{alive_count} left — {footer_line}")
         await channel.send(embed=embed)
 
-    await handle_game_end(channel, guild, gs)
-    active_games.pop(gs.channel_id, None)
+
 
 # ------------- Revive logic -------------
 
@@ -1188,7 +1209,6 @@ async def do_revive_event(channel: discord.TextChannel, guild: discord.Guild, gs
     await channel.send(embed=embed)
 
 # ------------- Game end + MugWar-OFF -------------
-
 async def handle_game_end(channel: discord.TextChannel, guild: discord.Guild, gs: GameState):
     if not gs.alive_ids:
         embed = discord.Embed(
@@ -1220,7 +1240,10 @@ async def handle_game_end(channel: discord.TextChannel, guild: discord.Guild, gs
     )
 
     if gs.config.tournament_mode and gs.config.current_game_number:
-        title = f"Round {gs.round_number} — Game {gs.config.current_game_number} of {gs.config.total_tourney_games} (Final)"
+        title = (
+            f"Round {gs.round_number} — "
+            f"Game {gs.config.current_game_number} of {gs.config.total_tourney_games} (Final)"
+        )
     else:
         title = "Mug-Off — Final Verdict"
 
@@ -1233,18 +1256,57 @@ async def handle_game_end(channel: discord.TextChannel, guild: discord.Guild, gs
     )
 
     if gs.config.tournament_mode:
+        # log the win
         record_win(guild.id, winner_id)
         games_played = get_games_played(guild.id)
         embed.add_field(
             name="MugWar progress",
-            value=f"Game {games_played} of {gs.config.total_tourney_games} completed (you can stop any time with /mugwar_off).",
+            value=(
+                f"Game {games_played} of {gs.config.total_tourney_games} completed "
+                f"(you can stop any time with /mugwar_off)."
+            ),
             inline=False,
         )
-        embed.set_footer(text="Tournament game logged — use /mugwar_off when the season is done.")
+        embed.set_footer(
+            text="Tournament game logged — use /mugwar_off when the season is done."
+        )
     else:
         embed.set_footer(text="Case closed. Start a new game with /mugoff.")
 
+    # Main winner embed
     await channel.send(embed=embed)
+
+    # -------- Extra tournament embeds: Crown Holder + Winner's Prize --------
+    if gs.config.tournament_mode:
+        rows = get_wins_for_guild(guild.id)
+        if rows:
+            def name_for(uid: int) -> str:
+                m = guild.get_member(uid)
+                return m.display_name if m else f"<user {uid}>"
+
+            # Crown Holder list (all players with wins this season)
+            crown_lines: List[str] = []
+            for r in rows:
+                nm = name_for(r["user_id"])
+                wins = r["wins"]
+                gifts = wins * 2
+                crown_lines.append(f"**{nm}** — {wins} wins = {gifts} wishlist gifts 🎁")
+
+            crown_embed = discord.Embed(
+                title="👑 Crown Holder 👑",
+                description="\n".join(crown_lines),
+                colour=discord.Colour.gold(),
+            )
+            await channel.send(embed=crown_embed)
+
+            # Winner's Prize for THIS game (always 2 wishlist gifts)
+            prize_embed = discord.Embed(
+                title="🎁 Winner's Prize",
+                description=f"**{winner_name}** — 1 WIN = 2 wishlist gifts 🎁",
+                colour=discord.Colour.gold(),
+            )
+            await channel.send(embed=prize_embed)
+
 
 @bot.tree.command(name="mugwar_off", description="(Admin) Close the MugWar season and show stats.")
 async def mugwar_off(interaction: discord.Interaction):
@@ -1356,6 +1418,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
