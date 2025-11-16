@@ -1259,20 +1259,9 @@ async def handle_game_end(channel: discord.TextChannel, guild: discord.Guild, gs
     )
 
     if gs.config.tournament_mode:
-        # log the win
+        # log the win (no extra progress text in the embed)
         record_win(guild.id, winner_id)
-        games_played = get_games_played(guild.id)
-        embed.add_field(
-            name="MugWar progress",
-            value=(
-                f"Game {games_played} of {gs.config.total_tourney_games} completed "
-                f"(you can stop any time with /mugwar_off)."
-            ),
-            inline=False,
-        )
-        embed.set_footer(
-            text="Tournament game logged — use /mugwar_off when the season is done."
-        )
+        # no field, no footer here – keep the embed clean
     else:
         embed.set_footer(text="Case closed. Start a new game with /mugoff.")
 
@@ -1428,6 +1417,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
