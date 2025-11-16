@@ -1305,7 +1305,14 @@ async def handle_game_end(channel: discord.TextChannel, guild: discord.Guild, gs
             )
             await channel.send(embed=prize_embed)
 
-
+    # --- Clear game state so a new Mug-Off can start in this channel ---
+    gs.started = False
+    if channel.id in active_games:
+        try:
+            del active_games[channel.id]
+        except KeyError:
+            pass
+            
 @bot.tree.command(name="mugwar_off", description="(Admin) Close the MugWar season and show stats.")
 async def mugwar_off(interaction: discord.Interaction):
     if not interaction.guild:
@@ -1416,6 +1423,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
