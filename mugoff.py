@@ -154,7 +154,7 @@ async def call_openai_chat(system_prompt: str, user_prompt: str) -> Optional[str
         "Content-Type": "application/json",
     }
     payload = {
-        "model": "gpt-4.1-mini",
+        "model": "gpt-4.1-mini",  # <- change this
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
@@ -162,6 +162,7 @@ async def call_openai_chat(system_prompt: str, user_prompt: str) -> Optional[str
         "max_tokens": 70,
         "temperature": 1.05,
     }
+
 
     try:
         async with aiohttp.ClientSession() as session:
@@ -285,15 +286,14 @@ async def ai_banter(
     """
     Generate one short banter line.
     """
-    # Some event types don't really need live AI – use built-in roasts to save tokens
+    # Only cheap stuff we keep as non-AI
     LIGHT_EVENTS = {
-        "prize_pool",
-        "status_footer",
-        "players_locked",
+        "prize_pool",      # you can keep this cheap if you want
+        "players_locked",  # or also move this to AI later
     }
 
-    # Any event_type that starts with "join_" (30s / 15s countdowns etc.)
-    if event_type in LIGHT_EVENTS or event_type.startswith("join_"):
+    # If we want to keep these cheap, they stay here.
+    if event_type in LIGHT_EVENTS:
         return basic_fallback_banter(event_type, killer_name, victim_name)
 
     # Fallback if we don't have an API key at all
@@ -733,10 +733,25 @@ async def mugoff_cmd(interaction: discord.Interaction):
         colour=mugoff_embed_colour(game_cfg.dark_mode),
     )
     embed.add_field(name="Players joined", value="None yet.", inline=False)
+
+    # AI footer for normal games, keep clean game count for tournament games
     if game_cfg.tournament_mode and game_cfg.current_game_number:
-        embed.set_footer(text=f"Lobby open — Game {game_cfg.current_game_number} of {game_cfg.total_tourney_games}")
+        embed.set_footer(
+            text=f"Lobby open — Game {game_cfg.current_game_number} of {game_cfg.total_tourney_games}"
+        )
     else:
-        embed.set_footer(text="Lobby open — drag your victims in.")
+        # Use AI banter for lobby footer
+        footer_context = build_banter_context(interaction)
+        footer_line = await ai_banter(
+            event_type="status_footer",   # short 1–3 word vibe
+            killer_name=None,
+            victim_name=None,
+            extra_context=footer_context,
+            dark_mode=game_cfg.dark_mode,
+            tournament=game_cfg.tournament_mode,
+        )
+        embed.set_footer(text=f"Lobby open — {footer_line}")
+
 
     view = MugOffJoinView(host=host, game_cfg=game_cfg, game_state=gs)
     await interaction.response.send_message(embed=embed, view=view)
@@ -1417,6 +1432,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
