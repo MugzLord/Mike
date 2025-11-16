@@ -1192,6 +1192,7 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
             f"👑 **Crown Holder:** {crown_target} — reigning until the next Mug-Off."
         )
 
+
 # ------------- Revive logic -------------
 async def do_revive_event(channel: discord.TextChannel, guild: discord.Guild, gs: GameState):
     candidates = [uid for uid in gs.dead_ids if uid not in gs.revived_once]
@@ -1508,6 +1509,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
