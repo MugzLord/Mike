@@ -717,7 +717,7 @@ async def mugoff_cmd(interaction: discord.Interaction):
 
     mode_label = "Dark AP+" if game_cfg.dark_mode else "Normal"
     tourney_label = "Tournament" if game_cfg.tournament_mode else "Standard"
-    topic_line = f"**Topic:** {game_cfg.topic}\n" if game_cfg.topic else ""
+   
 
     desc = (
         f"**Mode:** {tourney_label} · **Edition:** {mode_label}\n"
@@ -1432,6 +1432,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
