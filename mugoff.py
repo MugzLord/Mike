@@ -557,7 +557,7 @@ class MugoffTopicModal(discord.ui.Modal, title="Set Mug-Off Banter Topic"):
         label="Topic / Theme",
         style=discord.TextStyle.paragraph,
         required=False,
-        max_length=4000,
+        max_length=1800,
         placeholder="Example: Roast them like IMVU courtroom drama",
     )
 
@@ -572,9 +572,16 @@ class MugoffTopicModal(discord.ui.Modal, title="Set Mug-Off Banter Topic"):
         cfg.topic = value
 
         if value:
+            # keep full topic internally
+            preview = value
+
+            # keep the *message* under 2000 chars so Discord won't cry
+            if len(preview) > 1800:
+                preview = preview[:1800] + "..."
+
             msg = (
                 "✅ New banter topic set for this server:\n"
-                f"> {value}\n\n"
+                f"> {preview}\n\n"
                 "Future Mug-Off lines will lean into this theme."
             )
         else:
@@ -582,6 +589,7 @@ class MugoffTopicModal(discord.ui.Modal, title="Set Mug-Off Banter Topic"):
                 "✅ Banter topic cleared for this server.\n"
                 "Future Mug-Off lines will use general Mug-Off chaos only."
             )
+
         await interaction.response.send_message(msg, ephemeral=True)
 
 # ------------- Slash commands -------------
@@ -1432,6 +1440,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
