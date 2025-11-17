@@ -912,7 +912,7 @@ async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoin
         chapter_name = guild.name if guild else "This server"
 
         prize_desc = (
-            "**Reward:** 1 WIN = 2 wishlist gifts 🎁\n"
+            "**Reward:** 1 WIN = 2 WL 🎁\n"
             f"**Headcount:** {locked_count}\n"
             f"**Chapter:** {chapter_name}\n"
             f"**Bragging Rights:** {prize_line}"
@@ -1309,7 +1309,7 @@ async def handle_game_end(channel: discord.TextChannel, guild: discord.Guild, gs
             # Winner's Prize for THIS game (always 2 wishlist gifts)
             prize_embed = discord.Embed(
                 title="🎁 Winner's Prize",
-                description=f"**{winner_name}** — 1 WIN = 2 wishlist gifts 🎁",
+                description=f"**{winner_name}** — 1 WIN = 2 WL 🎁",
                 colour=discord.Colour.gold(),
             )
             await channel.send(embed=prize_embed)
@@ -1374,11 +1374,11 @@ async def mugwar_off(interaction: discord.Interaction):
         nm = name_for(r["user_id"])
         wins = r["wins"]
         gifts = wins * 2
-        lines_crown.append(f"**{nm}** — {wins} wins = {gifts} wishlist gifts 🎁")
+        lines_crown.append(f"**{nm}** — {wins} wins = {gifts} WL 🎁")
 
     embed_crown = discord.Embed(
         title="👑 Crown Holder 👑",
-        description="\n".join(lines_crown) + f"\n\n**Total wishlist gifts awarded: {total_gifts}**",
+        description="\n".join(lines_crown) + f"\n\n**Total WL gifts awarded: {total_gifts}**",
         colour=discord.Colour.gold(),
     )
 
@@ -1432,6 +1432,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
