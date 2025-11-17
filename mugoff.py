@@ -557,7 +557,7 @@ class MugoffTopicModal(discord.ui.Modal, title="Set Mug-Off Banter Topic"):
         label="Topic / Theme",
         style=discord.TextStyle.paragraph,
         required=False,
-        max_length=200,
+        max_length=4000,
         placeholder="Example: Roast them like IMVU courtroom drama",
     )
 
@@ -1432,6 +1432,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
