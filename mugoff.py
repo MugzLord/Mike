@@ -725,11 +725,9 @@ async def mugoff_cmd(interaction: discord.Interaction):
 
     mode_label = "Dark AP+" if game_cfg.dark_mode else "Normal"
     tourney_label = "Tournament" if game_cfg.tournament_mode else "Standard"
-   
-
+    
     desc = (
-        f"**Mode:** {tourney_label} · **Edition:** {mode_label}\n"
-        f"{topic_line}\n"
+        f"**Mode:** {tourney_label} · **Edition:** {mode_label}\n\n"
         "Click **⚔️ Join Mug-Off** to enter this game.\n"
         "The game will start automatically after the countdown.\n"
         "You have about a minute before the swords lock."
@@ -1440,6 +1438,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
