@@ -372,11 +372,12 @@ async def ai_banter(
         line = line.split("\n", 1)[0].strip()
 
     if event_type == "status_footer":
+        # Clean punctuation, but keep the full phrase so it doesn't cut mid-sentence
         for ch in [".", "!", "?", ",", ";", ":"]:
             line = line.replace(ch, "")
-        words = line.split()
-        words = words[:3]
-        line = " ".join(words) if words else "chaos"
+        line = line.strip()
+        if not line:
+            line = "chaos"
 
     return line
 
@@ -1458,6 +1459,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
