@@ -1205,6 +1205,36 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                         + desc[idx+len(name):]
                     )
 
+        # --- Optional extra clapbacks in big lobbies (same embed) ---
+        desc_lines = [desc]
+        total_players = len(gs.players)  # original join count
+
+        # Decide how many extra clapbacks to add
+        extra_claps = 0
+        if total_players >= 8:
+            extra_claps = 1          # 2 lines total
+        if total_players >= 12:
+            extra_claps = 2          # 3 lines total
+
+        for _ in range(extra_claps):
+            extra = await ai_banter(
+                event_type="clapback_extra",
+                killer_name=killer.display_name if killer else None,
+                victim_name=None,
+                extra_context=context,
+                dark_mode=gs.config.dark_mode,
+                tournament=gs.config.tournament_mode,
+            )
+            if extra:
+                # optional mini-trim so it doesn’t ramble
+                words = extra.split()
+                if len(words) > 18:
+                    extra = " ".join(words[:18])
+                desc_lines.append(extra)
+
+        # Final description: 1–3 clapbacks stacked in one embed
+        desc = "\n".join(desc_lines)
+
         # -------- footer line --------
         alive_count = len(gs.alive_ids)
         footer_line = await ai_banter(
@@ -1499,6 +1529,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
