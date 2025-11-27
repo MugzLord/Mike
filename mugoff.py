@@ -367,17 +367,57 @@ async def ai_banter(
         # If the API call fails, fall back to our non-AI banter so it still feels alive
         return basic_fallback_banter(event_type, killer_name, victim_name)
 
-
+    # Keep only the first line if the model added extras
     if "\n" in line:
         line = line.split("\n", 1)[0].strip()
 
+    # Special handling for ultra-short status footers
     if event_type == "status_footer":
-        # Clean punctuation, but keep the full phrase so it doesn't cut mid-sentence
         for ch in [".", "!", "?", ",", ";", ":"]:
             line = line.replace(ch, "")
-        line = line.strip()
-        if not line:
-            line = "chaos"
+        words = line.split()
+        if not words:
+            return "chaos"
+
+        # allow up to 4 words but avoid ending on weak connectors
+        words = words[:4]
+        weak_endings = {
+            "to", "of", "and", "or", "but", "so", "yet",
+            "the", "a", "an", "in", "on", "at", "for",
+            "with", "from", "by", "like", "as", "about",
+        }
+        while len(words) > 1 and words[-1].lower() in weak_endings:
+            words.pop()
+
+        return " ".join(words)
+
+    # ---- Trim main banter lines (kills, revivals, winners) ----
+    SHORT_EVENTS = {
+        "solo_kill",
+        "two_kill",
+        "self_kill",
+        "revival",
+        "winner",
+        "tournament_winner",
+    }
+
+    if event_type in SHORT_EVENTS:
+        words = line.split()
+        if words:
+            # hard cap for the sentence length
+            max_words = 16
+            words = words[:max_words]
+
+            # clean up bad endings (same idea as footer)
+            weak_endings = {
+                "to", "of", "and", "or", "but", "so", "yet",
+                "the", "a", "an", "in", "on", "at", "for",
+                "with", "from", "by", "like", "as", "about",
+            }
+            while len(words) > 4 and words[-1].lower() in weak_endings:
+                words.pop()
+
+            line = " ".join(words)
 
     return line
 
@@ -1006,7 +1046,7 @@ async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoin
 # ------------- Main game loop -------------
 async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs: GameState):
     while len(gs.alive_ids) > 1:
-        await asyncio.sleep(3)
+        await asyncio.sleep(5)
         gs.round_number += 1
 
         # Optional mid-game revive in rounds 2 or 3
@@ -1459,6 +1499,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
