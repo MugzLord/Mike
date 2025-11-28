@@ -1051,7 +1051,7 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
 
         # Optional mid-game revive in rounds 2 or 3
         if gs.round_number in (2, 3) and len(gs.dead_ids) >= 1:
-            if random.random() < 0.5:
+            if random.random() < 0.3:
                 await do_revive_event(channel, guild, gs)
 
         alive = list(gs.alive_ids)
@@ -1538,6 +1538,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
