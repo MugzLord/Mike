@@ -1260,7 +1260,7 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
             description=desc,
             colour=mugoff_embed_colour(gs.config.dark_mode),
         )
-        embed.set_footer(text=f"{alive_count} left — {footer_line}")
+        embed.set_footer(text=f"{alive_count} — {footer_line}")
         await channel.send(embed=embed)
 
     # <- loop finished: 0 or 1 alive left
@@ -1320,7 +1320,7 @@ async def do_revive_event(channel: discord.TextChannel, guild: discord.Guild, gs
         description=f"The graveyard glitches and **{name}** is dragged back into the lobby.\n{line}",
         colour=mugoff_embed_colour(gs.config.dark_mode),
     )
-    embed.set_footer(text=f"{alive_count} left — {footer_line}")
+    embed.set_footer(text=f"{alive_count} — {footer_line}")
     await channel.send(embed=embed)
 
 # ------------- Game end + MugWar-OFF -------------
@@ -1362,7 +1362,15 @@ async def handle_game_end(channel: discord.TextChannel, guild: discord.Guild, gs
     else:
         title = "Mug-Off — Final Verdict"
 
-    desc = f"👑 **Winner:** {winner_name}\n{line}"
+    # 👉 tweak desc so standard games clearly have no prizes
+    if gs.config.tournament_mode:
+        desc = f"👑 **Winner:** {winner_name}\n{line}"
+    else:
+        desc = (
+            f"👑 **Winner:** {winner_name}\n"
+            f"{line}\n\n"
+            "**Prizes:** None for this game – pure Mug-Off chaos only."
+        )
 
     embed = discord.Embed(
         title=title,
@@ -1418,6 +1426,7 @@ async def handle_game_end(channel: discord.TextChannel, guild: discord.Guild, gs
             del active_games[channel.id]
         except KeyError:
             pass
+
             
 @bot.tree.command(name="mugwar_off", description="(Admin) Close the MugWar season and show stats.")
 async def mugwar_off(interaction: discord.Interaction):
@@ -1529,6 +1538,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
