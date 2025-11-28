@@ -288,8 +288,8 @@ async def ai_banter(
     """
     # Only cheap stuff we keep as non-AI
     LIGHT_EVENTS = {
-        "prize_pool",      # you can keep this cheap if you want
-        "players_locked",  # or also move this to AI later
+        "prize_pool",      # non-AI
+        "players_locked",  # non-AI
     }
 
     # If we want to keep these cheap, they stay here.
@@ -328,7 +328,9 @@ async def ai_banter(
             "- Never mention AI, bots, code, or OpenAI.\n"
             "- If you ever credit anything, you may joke that 'Mike planned this', but rarely.\n\n"
             "If event_type is 'status_footer':\n"
-            "- You MUST answer with a tiny 1–3 word phrase, no emojis, suitable after 'X left —'.\n"
+            "- You MUST answer with ONLY 1–2 words, no emojis.\n"
+            "- Make it a simple mood label after 'X —', e.g. 'pure chaos', 'fully feral'.\n"
+            "- Do NOT mention specific people, food, body parts, or comparisons (no 'X is dryer than Y').\n"
             "For all other event types:\n"
             "- Answer with ONE short sentence, no emojis."
         )
@@ -346,12 +348,12 @@ async def ai_banter(
             "- Never mention AI, bots, code, or OpenAI.\n"
             "- If you ever credit anything, you may joke that 'Mike planned this', but rarely.\n\n"
             "If event_type is 'status_footer':\n"
-            "- You MUST answer with a tiny 1–3 word phrase, no emojis, suitable after 'X left —'.\n"
+            "- You MUST answer with ONLY 1–2 words, no emojis.\n"
+            "- Make it a simple mood label after 'X —', e.g. 'pure chaos', 'messy lobby'.\n"
+            "- Do NOT mention specific people, food, body parts, or comparisons (no 'X is dryer than Y').\n"
             "For all other event types:\n"
             "- Answer with ONE short sentence, no emojis."
         )
-
-
 
     user_prompt = (
         f"Context: {ctx_str}.\n"
@@ -359,7 +361,7 @@ async def ai_banter(
         "you may treat them as a silent lurker.\n"
         "If the mode is AP+ (dark), you can let the line feel sultry and teasing, with playful AP+ "
         "disclaimers blended into the roast, but still PG-13.\n"
-        "If event_type is 'status_footer', answer ONLY with a 1–3 word phrase."
+        "If event_type is 'status_footer', answer ONLY with a 1–2 word phrase."
     )
 
     line = await call_openai_chat(system_prompt, user_prompt)
@@ -373,21 +375,30 @@ async def ai_banter(
 
     # Special handling for ultra-short status footers
     if event_type == "status_footer":
-        for ch in [".", "!", "?", ",", ";", ":"]:
+        # strip punctuation
+        for ch in [".", "!", "?", ",", ";", ":", "'", "\""]:
             line = line.replace(ch, "")
         words = line.split()
         if not words:
             return "chaos"
 
-        # allow up to 4 words but avoid ending on weak connectors
-        words = words[:4]
-        weak_endings = {
-            "to", "of", "and", "or", "but", "so", "yet",
-            "the", "a", "an", "in", "on", "at", "for",
-            "with", "from", "by", "like", "as", "about",
-        }
+        # hard ban certain words / patterns just in case
+        banned = {"left", "remaining", "than", "like"}
+        words = [w for w in words if w.lower() not in banned]
+
+        if not words:
+            return "chaos"
+
+        # max 2 words, super short
+        words = words[:2]
+
+        # avoid ending on weak connectors
+        weak_endings = {"to", "of", "and", "or", "but", "so", "yet", "the", "a", "an", "in", "on", "at", "for"}
         while len(words) > 1 and words[-1].lower() in weak_endings:
             words.pop()
+
+        if not words:
+            return "chaos"
 
         return " ".join(words)
 
@@ -1538,6 +1549,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
