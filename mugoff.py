@@ -824,17 +824,8 @@ async def mugoff_cmd(interaction: discord.Interaction):
             text=f"Lobby open — Game {game_cfg.current_game_number} of {game_cfg.total_tourney_games}"
         )
     else:
-        # Use AI banter for lobby footer
-        footer_context = build_banter_context(interaction)
-        footer_line = await ai_banter(
-            event_type="status_footer",   # short 1–3 word vibe
-            killer_name=None,
-            victim_name=None,
-            extra_context=footer_context,
-            dark_mode=game_cfg.dark_mode,
-            tournament=game_cfg.tournament_mode,
-        )
-        embed.set_footer(text=f"Lobby open — {footer_line}")
+
+        embed.set_footer(text="Lobby open — chaos")
 
 
     view = MugOffJoinView(host=host, game_cfg=game_cfg, game_state=gs)
@@ -1492,6 +1483,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
