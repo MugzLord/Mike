@@ -352,7 +352,13 @@ async def ai_banter(
             "- Make it a simple mood label after 'X —', e.g. 'pure chaos', 'messy lobby'.\n"
             "- Do NOT mention specific people, food, body parts, or comparisons (no 'X is dryer than Y').\n"
             "For all other event types:\n"
-            "- Answer with ONE short sentence, no emojis."
+            "- Answer with ONE short sentence, no emojis.\n"
+            "YAELI / ELI NAMING RESTRICTION (STRICT):\n"
+            "- You may refer to her ONLY as 'Yaeli' or 'Eli'.\n"
+            "- You must NEVER use 'sugar mum', 'sugar mummy', or any variation or implication.\n"
+            "- Do NOT substitute with euphemisms (sponsor, financer, benefactor, bankroller, etc.).\n"
+            "- If a roast, banter, or clapback would require such wording, reframe or skip it."
+
         )
 
     user_prompt = (
@@ -1056,225 +1062,157 @@ async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoin
 
 # ------------- Main game loop -------------
 async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs: GameState):
+    def strike_names(text: str, names: List[str]) -> str:
+        for name in names:
+            if not name:
+                continue
+            idx = text.find(name)
+            if idx != -1:
+                text = (
+                    text[:idx]
+                    + f"~~{text[idx:idx+len(name)]}~~"
+                    + text[idx+len(name):]
+                )
+        return text
+
     while len(gs.alive_ids) > 1:
         await asyncio.sleep(5)
         gs.round_number += 1
 
-        # Optional mid-game revive in rounds 2 or 3
-        if gs.round_number in (2, 3) and len(gs.dead_ids) >= 1:
-            if random.random() < 0.3:
-                await do_revive_event(channel, guild, gs)
+        context = build_banter_context(channel)
 
-        alive = list(gs.alive_ids)
-        random.shuffle(alive)
+        round_used: Set[int] = set()
+        round_lines: List[str] = []
 
-        event_type = "solo_kill"
-        killer_id: Optional[int] = None
-        victim_ids: List[int] = []
+        alive_pool = list(gs.alive_ids)
+        random.shuffle(alive_pool)
 
-        # ---- choose event type (solo / self / two-kill) ----
-        if len(alive) == 2:
-            killer_id, victim_id = alive
-            victim_ids = [victim_id]
-            event_type = "solo_kill"
-        else:
+        # Scale chaos by lobby size
+        max_events = max(1, len(alive_pool) // 3)
+
+        for _ in range(max_events):
+            eligible = [uid for uid in alive_pool if uid not in round_used]
+            if len(eligible) < 2:
+                break
+
             roll = random.random()
+            event_type = "solo_kill"
+            killer_id = None
+            victim_ids: List[int] = []
+
             if roll < 0.15:
-                killer_id = random.choice(alive)
+                killer_id = random.choice(eligible)
                 victim_ids = [killer_id]
                 event_type = "self_kill"
-            elif roll < 0.35 and len(alive) >= 3:
-                sample = random.sample(alive, 3)
+
+            elif roll < 0.35 and len(eligible) >= 3:
+                sample = random.sample(eligible, 3)
                 killer_id = sample[0]
                 victim_ids = sample[1:]
                 event_type = "two_kill"
+
             else:
-                killer_id, victim_id = random.sample(alive, 2)
+                killer_id, victim_id = random.sample(eligible, 2)
                 victim_ids = [victim_id]
                 event_type = "solo_kill"
 
-        # Respect revive shields
-        if gs.revive_shield:
-            shielded_victims = [vid for vid in victim_ids if vid in gs.revive_shield]
-            if shielded_victims:
-                candidates = [uid for uid in gs.alive_ids if uid not in gs.revive_shield or uid == killer_id]
-                if event_type == "two_kill" and len(candidates) >= 3:
-                    sample = random.sample(candidates, 3)
-                    killer_id = sample[0]
-                    victim_ids = sample[1:]
-                elif event_type in ("solo_kill", "self_kill") and len(candidates) >= 2:
-                    killer_id, new_victim = random.sample(candidates, 2)
-                    victim_ids = [new_victim]
-                    event_type = "solo_kill" if killer_id != new_victim else "self_kill"
-        gs.revive_shield.clear()
+            killer = guild.get_member(killer_id)
+            victims = [guild.get_member(v) for v in victim_ids]
 
-        killer = guild.get_member(killer_id) if killer_id is not None else None
-        victim_members = [guild.get_member(vid) for vid in victim_ids]
+            line = None
 
-        context = build_banter_context(channel)
+            # -------- EVENT HANDLING --------
+            if event_type == "self_kill" and killer:
+                line = await ai_banter(
+                    "self_kill",
+                    killer.display_name,
+                    None,
+                    context,
+                    gs.config.dark_mode,
+                    gs.config.tournament_mode,
+                )
 
-        # ========== BUILD ROAST ONLY (no narration line) ==========
-        primary_line: Optional[str] = None
-        strike_label: str = ""  # this will hold the struck-through victim name(s)
-
-        if event_type == "self_kill" and killer:
-            # self mug-off
-            primary_line = await ai_banter(
-                event_type="self_kill",
-                killer_name=killer.display_name,
-                victim_name=None,
-                extra_context=context,
-                dark_mode=gs.config.dark_mode,
-                tournament=gs.config.tournament_mode,
-            )
-            strike_label = f"~~{killer.display_name}~~"
-
-            if killer_id in gs.alive_ids:
                 gs.alive_ids.remove(killer_id)
                 gs.dead_ids.append(killer_id)
                 gs.death_round[killer_id] = gs.round_number
 
-        elif event_type == "two_kill" and killer and len(victim_members) == 2:
-            v_names = [m.display_name for m in victim_members if m]
-            plain_v = " and ".join(v_names) if v_names else "two others"
+                line = strike_names(line, [killer.display_name])
+                round_used.add(killer_id)
 
-            primary_line = await ai_banter(
-                event_type="two_kill",
-                killer_name=killer.display_name,
-                victim_name=plain_v,
-                extra_context=context,
-                dark_mode=gs.config.dark_mode,
-                tournament=gs.config.tournament_mode,
-            )
+            elif event_type == "two_kill" and killer and len(victims) == 2:
+                victim_names = [v.display_name for v in victims if v]
 
-            # ~~A~~ and ~~B~~
-            if v_names:
-                strike_label = " and ".join(f"~~{n}~~" for n in v_names)
-            else:
-                strike_label = "~~two avatars~~"
-
-            for vid in victim_ids:
-                if vid in gs.alive_ids:
-                    gs.alive_ids.remove(vid)
-                    gs.dead_ids.append(vid)
-                    gs.death_round[vid] = gs.round_number
-
-        else:
-            # solo kill (normal case)
-            if killer and victim_members and victim_members[0]:
-                victim = victim_members[0]
-
-                primary_line = await ai_banter(
-                    event_type="solo_kill",
-                    killer_name=killer.display_name,
-                    victim_name=victim.display_name,
-                    extra_context=context,
-                    dark_mode=gs.config.dark_mode,
-                    tournament=gs.config.tournament_mode,
+                line = await ai_banter(
+                    "two_kill",
+                    killer.display_name,
+                    " and ".join(victim_names),
+                    context,
+                    gs.config.dark_mode,
+                    gs.config.tournament_mode,
                 )
 
-                strike_label = f"~~{victim.display_name}~~"
+                for vid in victim_ids:
+                    if vid in gs.alive_ids:
+                        gs.alive_ids.remove(vid)
+                        gs.dead_ids.append(vid)
+                        gs.death_round[vid] = gs.round_number
+
+                line = strike_names(line, victim_names)
+                round_used.update({killer_id, *victim_ids})
+
             else:
-                # fallback if somehow we lost the names
-                primary_line = basic_fallback_banter(
+                victim = victims[0] if victims else None
+
+                line = await ai_banter(
                     "solo_kill",
-                    killer_name=killer.display_name if killer else None,
-                    victim_name=None,
+                    killer.display_name if killer else None,
+                    victim.display_name if victim else None,
+                    context,
+                    gs.config.dark_mode,
+                    gs.config.tournament_mode,
                 )
-                strike_label = "~~Someone~~"
 
-            for vid in victim_ids:
-                if vid in gs.alive_ids:
-                    gs.alive_ids.remove(vid)
-                    gs.dead_ids.append(vid)
-                    gs.death_round[vid] = gs.round_number
+                if victim and victim_ids:
+                    vid = victim_ids[0]
+                    if vid in gs.alive_ids:
+                        gs.alive_ids.remove(vid)
+                        gs.dead_ids.append(vid)
+                        gs.death_round[vid] = gs.round_number
 
-        # If for some reason AI came back empty, plug in a basic line
-        if not primary_line:
-            primary_line = basic_fallback_banter(
-                event_type,
-                killer_name=killer.display_name if killer else None,
-                victim_name=strike_label.replace("~", "") if strike_label else None,
-            )
+                    line = strike_names(line, [victim.display_name])
 
-        # Start with just the AI line
-        desc = primary_line
+                round_used.update({killer_id, *victim_ids})
 
-        # If we know who died, strike their name INSIDE the line (only once each)
-        if strike_label:
-            # strike_label is like "~~Mike~~" or "~~A~~ and ~~B~~"
-            raw_names = [n.strip("~") for n in strike_label.split(" and ")]
-            for name in raw_names:
-                name = name.strip()
-                if not name:
-                    continue
-                idx = desc.find(name)
-                if idx != -1:
-                    desc = (
-                        desc[:idx]
-                        + f"~~{desc[idx:idx+len(name)]}~~"
-                        + desc[idx+len(name):]
-                    )
+            if line:
+                round_lines.append(f" | {line}")
 
-        # --- Optional extra clapbacks in big lobbies (same embed) ---
-        desc_lines = [desc]
-        total_players = len(gs.players)  # original join count
+        if not round_lines:
+            continue
 
-        # Decide how many extra clapbacks to add
-        extra_claps = 0
-        if total_players >= 8:
-            extra_claps = 1          # 2 lines total
-        if total_players >= 12:
-            extra_claps = 2          # 3 lines total
-
-        for _ in range(extra_claps):
-            extra = await ai_banter(
-                event_type="clapback_extra",
-                killer_name=killer.display_name if killer else None,
-                victim_name=None,
-                extra_context=context,
-                dark_mode=gs.config.dark_mode,
-                tournament=gs.config.tournament_mode,
-            )
-            if extra:
-                # optional mini-trim so it doesn’t ramble
-                words = extra.split()
-                if len(words) > 18:
-                    extra = " ".join(words[:18])
-                desc_lines.append(extra)
-
-        # Final description: 1–3 clapbacks stacked in one embed
-        desc = "\n".join(desc_lines)
-
-        # -------- footer line --------
         alive_count = len(gs.alive_ids)
         footer_line = await ai_banter(
-            event_type="status_footer",
-            killer_name=None,
-            victim_name=None,
-            extra_context=context,
-            dark_mode=gs.config.dark_mode,
-            tournament=gs.config.tournament_mode,
+            "status_footer",
+            None,
+            None,
+            context,
+            gs.config.dark_mode,
+            gs.config.tournament_mode,
         )
 
-        # Title: just the round (and game info if tournament), no "Clapback" wording
         if gs.config.tournament_mode and gs.config.current_game_number:
-            title = (
-                f"⚔ Round {gs.round_number} — "
-                f"Game {gs.config.current_game_number} of {gs.config.total_tourney_games}"
-            )
+            title = f"⚔ Round {gs.round_number} — Game {gs.config.current_game_number} of {gs.config.total_tourney_games}"
         else:
             title = f"⚔ Round {gs.round_number}"
 
         embed = discord.Embed(
             title=title,
-            description=desc,
+            description="\n".join(round_lines),
             colour=mugoff_embed_colour(gs.config.dark_mode),
         )
         embed.set_footer(text=f"{alive_count} — {footer_line}")
+
         await channel.send(embed=embed)
 
-    # <- loop finished: 0 or 1 alive left
     await handle_game_end(channel, guild, gs)
 
 # ------------- Revive logic -------------
@@ -1549,6 +1487,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
