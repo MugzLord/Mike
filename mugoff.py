@@ -855,108 +855,105 @@ async def join_countdown(
     - At the end, locks the lobby and starts the game
     This must NEVER crash, or the game will look 'stuck'.
     """
-    channel = interaction.channel
-    if not isinstance(channel, discord.TextChannel):
-        return
+    try:
+        channel = interaction.channel
+        if not isinstance(channel, discord.TextChannel):
+            return
 
-    TOTAL_SECONDS = 60
-    CHECKPOINTS = {30, 15}
-    sent: set[int] = set()
+        TOTAL_SECONDS = 60
+        CHECKPOINTS = {30, 15}
+        sent: set[int] = set()
 
+        async def send_countdown_embed(seconds_left: int) -> None:
+            # Build banter line
+            try:
+                context = build_banter_context(channel)
+            except Exception as e:
+                print(f"[MUGOFF] context error in countdown: {e}")
+                context = ""
 
-    async def send_countdown_embed(seconds_left: int) -> None:
-        # Build banter line
-        try:
-            context = build_banter_context(channel)
-        except Exception as e:
-            print(f"[MUGOFF] context error in countdown: {e}")
-            context = ""
+            try:
+                line = await ai_banter(
+                    event_type=f"join_{seconds_left}",
+                    killer_name=None,
+                    victim_name=None,
+                    extra_context=context,
+                    dark_mode=gs.config.dark_mode,
+                    tournament=gs.config.tournament_mode,
+                )
+            except Exception as e:
+                print(f"[MUGOFF] ai_banter error in countdown: {e}")
+                line = None
 
-        try:
-            line = await ai_banter(
-                event_type=f"join_{seconds_left}",
-                killer_name=None,
-                victim_name=None,
-                extra_context=context,
-                dark_mode=gs.config.dark_mode,
-                tournament=gs.config.tournament_mode,
+            if not line:
+                line = "don’t be shy – jump in."
+
+            # Make the '⚔️ Join Mug-Off' text itself clickable if we have the lobby message
+            if view.message:
+                lobby_url = view.message.jump_url
+                join_line = f"Tap **[⚔️ Join Mug-Off]({lobby_url})** to join."
+            else:
+                join_line = "Use the **⚔️ Join Mug-Off** button on the lobby message above."
+
+            # One clean line: time + banter
+            desc = f"{seconds_left} seconds left to join — {line}\n\n{join_line}"
+
+            if gs.config.tournament_mode and gs.config.current_game_number:
+                title = f"⏳ {seconds_left} Seconds Left! (Game {gs.config.current_game_number} of {gs.config.total_tourney_games})"
+            else:
+                title = f"⏳ {seconds_left} Seconds Left!"
+
+            # Footer banter (very short)
+            try:
+                footer_line = await ai_banter(
+                    event_type="status_footer",
+                    killer_name=None,
+                    victim_name=None,
+                    extra_context=context,
+                    dark_mode=gs.config.dark_mode,
+                    tournament=gs.config.tournament_mode,
+                )
+            except Exception as e:
+                print(f"[MUGOFF] footer banter error in countdown: {e}")
+                footer_line = "chaos"
+
+            joined_count = len(gs.players)
+
+            embed = discord.Embed(
+                title=title,
+                description=desc,
+                colour=mugoff_embed_colour(gs.config.dark_mode),
             )
-        except Exception as e:
-            print(f"[MUGOFF] ai_banter error in countdown: {e}")
-            line = None
+            embed.set_footer(text=f"{joined_count} joined — {footer_line}")
 
-        if not line:
-            line = "don’t be shy – jump in."
+            try:
+                await channel.send(embed=embed)
+            except discord.HTTPException as e:
+                # Discord hiccups should NOT kill the game
+                print(f"[MUGOFF] failed to send countdown embed: {e}")
 
-        # Make the '⚔️ Join Mug-Off' text itself clickable if we have the lobby message
-        if view.message:
-            lobby_url = view.message.jump_url
-            join_line = f"Tap **[⚔️ Join Mug-Off]({lobby_url})** to join."
-        else:
-            join_line = "Use the **⚔️ Join Mug-Off** button on the lobby message above."
+        remaining = TOTAL_SECONDS
 
-        # One clean line: time + banter
-        desc = f"{seconds_left} seconds left to join — {line}\n\n{join_line}"
+        while remaining > 0:
+            await asyncio.sleep(1)
+            remaining -= 1
 
-        if gs.config.tournament_mode and gs.config.current_game_number:
-            title = f"⏳ {seconds_left} Seconds Left! (Game {gs.config.current_game_number} of {gs.config.total_tourney_games})"
-        else:
-            title = f"⏳ {seconds_left} Seconds Left!"
+            if remaining in CHECKPOINTS and remaining not in sent:
+                sent.add(remaining)
+                try:
+                    await send_countdown_embed(remaining)
+                except Exception as e:
+                    print(f"[MUGOFF] countdown embed failed at {remaining}s: {e}")
 
-        # Footer banter (very short)
+        # 🔒 ALWAYS LOCK AND START — NO EXCUSES
         try:
-            footer_line = await ai_banter(
-                event_type="status_footer",
-                killer_name=None,
-                victim_name=None,
-                extra_context=context,
-                dark_mode=gs.config.dark_mode,
-                tournament=gs.config.tournament_mode,
-            )
+            await lock_and_start_game(interaction, view, gs)
         except Exception as e:
-            print(f"[MUGOFF] footer banter error in countdown: {e}")
-            footer_line = "chaos"
-
-        joined_count = len(gs.players)
-
-        embed = discord.Embed(
-            title=title,
-            description=desc,
-            colour=mugoff_embed_colour(gs.config.dark_mode),
-        )
-        embed.set_footer(text=f"{joined_count} joined — {footer_line}")
-
-        try:
-            await channel.send(embed=embed)
-        except discord.HTTPException as e:
-            # Discord 5xx / temporary hiccups should NOT kill the game
-            print(f"[MUGOFF] failed to send countdown embed: {e}")
-
-remaining = TOTAL_SECONDS
-
-while remaining > 0:
-    await asyncio.sleep(1)
-    remaining -= 1
-
-    if remaining in CHECKPOINTS and remaining not in sent:
-        sent.add(remaining)
-        try:
-            await send_countdown_embed(remaining)
-        except Exception as e:
-            print(f"[MUGOFF] countdown embed failed at {remaining}s:", e)
-
-
-# 🔒 ALWAYS LOCK AND START — NO EXCUSES
-try:
-    await lock_and_start_game(interaction, view, gs)
-except Exception as e:
-    print(f"[MUGOFF] failed to lock/start game: {e}")
-
+            print(f"[MUGOFF] failed to lock/start game: {e}")
 
     except Exception as e:
         # Absolutely last-resort guard so the task never dies silently
         print(f"[MUGOFF] join_countdown crashed: {e}")
-
 
 async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoinView, gs: GameState):
     # SAFETY GUARD: prevent double-starts
@@ -1495,6 +1492,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
