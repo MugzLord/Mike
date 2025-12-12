@@ -943,7 +943,8 @@ while remaining > 0:
         try:
             await send_countdown_embed(remaining)
         except Exception as e:
-            print(f"[MUGOFF] countdown embed failed at {remaining}s: {e}")
+            print(f"[MUGOFF] countdown embed failed at {remaining}s:", e)
+
 
 # 🔒 ALWAYS LOCK AND START — NO EXCUSES
 try:
@@ -1494,6 +1495,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
