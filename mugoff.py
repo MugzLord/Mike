@@ -283,6 +283,10 @@ async def ai_banter(
     dark_mode: bool = False,
     tournament: bool = False,
 ) -> str:
+    # 🔒 NEVER mention real names during lobby / join countdown
+    if event_type.startswith("join_"):
+        return basic_fallback_banter(event_type)
+    
     """
     Generate one short banter line.
     """
@@ -389,7 +393,7 @@ async def ai_banter(
             return "chaos"
 
         # hard ban certain words / patterns just in case
-        banned = {"left", "remaining", "than", "like"}
+        banned = {"than", "like"}
         words = [w for w in words if w.lower() not in banned]
 
         if not words:
@@ -1483,6 +1487,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
