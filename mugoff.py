@@ -932,22 +932,25 @@ async def join_countdown(
             # Discord 5xx / temporary hiccups should NOT kill the game
             print(f"[MUGOFF] failed to send countdown embed: {e}")
 
-    try:
-        remaining = TOTAL_SECONDS
-        # Sleep in small chunks so bot stays responsive
-        while remaining > 0:
-            await asyncio.sleep(1)
-            remaining -= 1
-        
-            if remaining in CHECKPOINTS and remaining not in sent:
-                sent.add(remaining)
-                await send_countdown_embed(remaining)
+remaining = TOTAL_SECONDS
 
-        # Countdown over -> lock lobby + start game
+while remaining > 0:
+    await asyncio.sleep(1)
+    remaining -= 1
+
+    if remaining in CHECKPOINTS and remaining not in sent:
+        sent.add(remaining)
         try:
-            await lock_and_start_game(interaction, view, gs)
+            await send_countdown_embed(remaining)
         except Exception as e:
-            print(f"[MUGOFF] lock_and_start_game error: {e}")
+            print(f"[MUGOFF] countdown embed failed at {remaining}s: {e}")
+
+# 🔒 ALWAYS LOCK AND START — NO EXCUSES
+try:
+    await lock_and_start_game(interaction, view, gs)
+except Exception as e:
+    print(f"[MUGOFF] failed to lock/start game: {e}")
+
 
     except Exception as e:
         # Absolutely last-resort guard so the task never dies silently
@@ -955,6 +958,10 @@ async def join_countdown(
 
 
 async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoinView, gs: GameState):
+    # SAFETY GUARD: prevent double-starts
+    if gs.started:
+        return
+
     view.locked = True
     gs.started = True
 
@@ -1487,6 +1494,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
