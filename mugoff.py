@@ -91,6 +91,7 @@ def get_games_played(guild_id: int) -> int:
 class GuildConfig:
     tournament_mode: bool = False
     dark_mode: bool = False
+    survival_mode: bool = False
     topic: str = ""
     news_channel_id: Optional[int] = None
     total_games: Optional[int] = None  # planned games for MugWar (optional)
@@ -116,6 +117,7 @@ revive_beggars: Dict[int, Set[int]] = {}
 class GameConfig:
     dark_mode: bool
     tournament_mode: bool
+    survival_mode: bool
     topic: str
     total_tourney_games: int
     current_game_number: Optional[int] = None
@@ -584,6 +586,14 @@ class MugoffConfigModal(discord.ui.Modal, title="Mug-Off Configuration"):
         max_length=10,
         placeholder="normal or dark",
     )
+
+    # ✅ ADD THIS RIGHT HERE
+    game_type = discord.ui.TextInput(
+        label="Game type (standard / survival)",
+        required=False,
+        max_length=10,
+        placeholder="standard or survival",
+    )
     target_games = discord.ui.TextInput(
         label="Target games for MugWar (optional)",
         required=False,
@@ -602,7 +612,10 @@ class MugoffConfigModal(discord.ui.Modal, title="Mug-Off Configuration"):
 
         t_raw = str(self.tournament.value or "").strip().lower()
         m_raw = str(self.mode.value or "").strip().lower()
+        s_raw = str(self.game_type.value or "").strip().lower()
         g_raw = str(self.target_games.value or "").strip()
+        
+
 
         if t_raw in ("on", "yes", "y", "true", "1"):
             cfg.tournament_mode = True
@@ -613,6 +626,11 @@ class MugoffConfigModal(discord.ui.Modal, title="Mug-Off Configuration"):
             cfg.dark_mode = True
         elif m_raw in ("normal", "n"):
             cfg.dark_mode = False
+
+        if s_raw in ("survival", "s"):
+            cfg.survival_mode = True
+        elif s_raw in ("standard", "normal", "off", "no", "n"):
+            cfg.survival_mode = False
 
         if g_raw:
             try:
@@ -629,6 +647,7 @@ class MugoffConfigModal(discord.ui.Modal, title="Mug-Off Configuration"):
             "✅ Mug-Off configuration for this server has been updated:\n"
             f"• Tournament: **{'ON' if cfg.tournament_mode else 'OFF'}**\n"
             f"• Banter mode: **{'Dark' if cfg.dark_mode else 'Normal'}**\n"
+            f"• Game type: **{'Survival' if cfg.survival_mode else 'Standard'}**\n"
             f"• Planned MugWar games: **{planned_games}**\n\n"
             "You can still end the season any time with `/mugwar_off`."
         )
@@ -787,6 +806,7 @@ async def mugoff_cmd(interaction: discord.Interaction):
     game_cfg = GameConfig(
         dark_mode=cfg.dark_mode,
         tournament_mode=cfg.tournament_mode,
+        survival_mode=cfg.survival_mode,
         topic=cfg.topic,
         total_tourney_games=planned_total,
         current_game_number=current_game_number,
@@ -806,7 +826,8 @@ async def mugoff_cmd(interaction: discord.Interaction):
         title = f"Mug-Off — Game {game_cfg.current_game_number} of {game_cfg.total_tourney_games}"
 
     mode_label = "Dark AP+" if game_cfg.dark_mode else "Normal"
-    tourney_label = "Tournament" if game_cfg.tournament_mode else "Standard"
+    tourney_label = "Tournament" if game_cfg.tournament_mode else ("Survival" if game_cfg.survival_mode else "Standard")
+
     
     desc = (
         f"**Mode:** {tourney_label} · **Edition:** {mode_label}\n\n"
@@ -1062,7 +1083,11 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
         random.shuffle(alive_pool)
 
         # Scale chaos by lobby size
-        max_events = max(1, len(alive_pool) // 3)
+        if gs.config.survival_mode:
+            max_events = 1
+        else:
+            max_events = max(1, len(alive_pool) // 3)
+
 
         for _ in range(max_events):
             eligible = [uid for uid in alive_pool if uid not in round_used]
@@ -1079,7 +1104,7 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
                 victim_ids = [killer_id]
                 event_type = "self_kill"
 
-            elif roll < 0.35 and len(eligible) >= 3:
+            elif (not gs.config.survival_mode) and roll < 0.35 and len(eligible) >= 3:
                 sample = random.sample(eligible, 3)
                 killer_id = sample[0]
                 victim_ids = sample[1:]
@@ -1461,6 +1486,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
