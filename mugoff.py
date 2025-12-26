@@ -474,11 +474,57 @@ def build_banter_context(source, *, include_chat: bool = True) -> str:
 
     return " | ".join(parts)
 
-# ------------- Events to track chat & news -------------
+import re
 
+WAKE_WORDS = [
+    r"\bbrian\b",
+    r"\bbrian bot\b",
+    r"\byo brian\b",
+]
+
+def has_wake_word(content: str) -> bool:
+    c = content.lower()
+    return any(re.search(p, c) for p in WAKE_WORDS)
+
+async def should_respond(message: discord.Message, bot_user: discord.User) -> bool:
+    if message.author.bot:
+        return False
+
+    # DMs: always respond
+    if isinstance(message.channel, discord.DMChannel):
+        return True
+
+    # Direct mention
+    if bot_user in message.mentions:
+        return True
+
+    # Reply-to-Brian
+    if message.reference and message.reference.resolved:
+        if getattr(message.reference.resolved, "author", None) == bot_user:
+            return True
+
+    # Wake word in text
+    if has_wake_word(message.content):
+        return True
+
+    # Optional: "recent context" rule (lightweight)
+    try:
+        recent = [m async for m in message.channel.history(limit=6)]
+        # If Brian spoke very recently, allow short follow-ups
+        brian_recent = any(m.author == bot_user for m in recent[1:])  # exclude current msg
+        short_followup = len(message.content.strip()) <= 25
+        if brian_recent and short_followup:
+            return True
+    except:
+        pass
+
+    return False
+
+
+# ------------- Events to track chat & news -------------
 @bot.event
 async def on_message(message: discord.Message):
-    if message.author.bot:
+    if not await should_respond(message, bot.user):
         return
 
     await bot.process_commands(message)
@@ -1486,6 +1532,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
+
 
 
 
