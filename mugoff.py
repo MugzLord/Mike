@@ -110,6 +110,7 @@ chat_buffers: Dict[int, List[str]] = {}
 MAX_CHAT_LINES = 20
 
 revive_beggars: Dict[int, Set[int]] = {}
+loudness_tracker: Dict[int, Dict[int, int]] = {}
 
 # ------------- Game state -------------
 
@@ -156,7 +157,7 @@ async def call_openai_chat(system_prompt: str, user_prompt: str) -> Optional[str
         "Content-Type": "application/json",
     }
     payload = {
-        "model": "gpt-4.1-mini",  # <- change this
+        "model": "gpt-4o-mini",
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
@@ -164,7 +165,6 @@ async def call_openai_chat(system_prompt: str, user_prompt: str) -> Optional[str
         "max_tokens": 70,
         "temperature": 1.05,
     }
-
 
     try:
         async with aiohttp.ClientSession() as session:
@@ -298,11 +298,9 @@ async def ai_banter(
         "players_locked",  # non-AI
     }
 
-    # If we want to keep these cheap, they stay here.
     if event_type in LIGHT_EVENTS:
         return basic_fallback_banter(event_type, killer_name, victim_name)
 
-    # Fallback if we don't have an API key at all
     if not OPENAI_API_KEY:
         return basic_fallback_banter(event_type, killer_name, victim_name)
 
@@ -320,7 +318,6 @@ async def ai_banter(
     ctx_str = " | ".join(flags)
 
     if dark_mode:
-        # 🔥 DARK AP+ MODE – sultry
         system_prompt = (
             "You are Mug-Off, a chaotic British roast voice for a Discord game. "
             "You write ONE short, punchy banter line per request.\n\n"
@@ -335,13 +332,13 @@ async def ai_banter(
             "- If you ever credit anything, you may joke that 'Mike planned this', but rarely.\n\n"
             "If event_type is 'status_footer':\n"
             "- You MUST answer with ONLY 1–2 words, no emojis.\n"
-            "- Make it a simple mood label after 'X —', e.g. 'pure chaos', 'fully feral'.\n"
+            "- Generate ONLY the 1-2 word mood label (e.g. 'pure chaos', 'messy lobby'). Do NOT include any dashes, prefixes, or punctuation.\n"
             "- Do NOT mention specific people, food, body parts, or comparisons (no 'X is dryer than Y').\n"
             "For all other event types:\n"
-            "- Answer with ONE short sentence, no emojis."
+            "- STRICT LIMIT: Answer with ONE short sentence.\n"
+            "- STRICT LIMIT: Maximum 15 words. Keep it punchy and brief, no run-on sentences. No emojis."
         )
     else:
-        # ⚔ NORMAL MODE – pure roast, not sultry
         system_prompt = (
             "You are Mug-Off, a chaotic British roast voice for a Discord game. "
             "You write ONE short, punchy banter line per request.\n\n"
@@ -355,56 +352,48 @@ async def ai_banter(
             "- If you ever credit anything, you may joke that 'Mike planned this', but rarely.\n\n"
             "If event_type is 'status_footer':\n"
             "- You MUST answer with ONLY 1–2 words, no emojis.\n"
-            "- Make it a simple mood label after 'X —', e.g. 'pure chaos', 'messy lobby'.\n"
+            "- Generate ONLY the 1-2 word mood label (e.g. 'pure chaos', 'messy lobby'). Do NOT include any dashes, prefixes, or punctuation.\n"
             "- Do NOT mention specific people, food, body parts, or comparisons (no 'X is dryer than Y').\n"
             "For all other event types:\n"
-            "- Answer with ONE short sentence, no emojis.\n"
+            "- STRICT LIMIT: Answer with ONE short sentence.\n"
+            "- STRICT LIMIT: Maximum 15 words. Keep it punchy and brief, no run-on sentences. No emojis.\n"
             "YAELI / ELI NAMING RESTRICTION (STRICT):\n"
             "- You may refer to her ONLY as 'Yaeli' or 'Eli'.\n"
             "- You must NEVER use 'sugar mum', 'sugar mummy', or any variation or implication.\n"
             "- Do NOT substitute with euphemisms (sponsor, financer, benefactor, bankroller, etc.).\n"
             "- If a roast, banter, or clapback would require such wording, reframe or skip it."
-
         )
-
     user_prompt = (
         f"Context: {ctx_str}.\n"
         "Use the names naturally. If one of the names never appears in the chat excerpt, "
         "you may treat them as a silent lurker.\n"
         "If the mode is AP+ (dark), you can let the line feel sultry and teasing, with playful AP+ "
         "disclaimers blended into the roast, but still PG-13.\n"
-        "If event_type is 'status_footer', answer ONLY with a 1–2 word phrase."
+        "If event_type is 'status_footer', answer ONLY with the 1-2 word mood label. Do not include any dashes, prefixes, or punctuation."
     )
 
     line = await call_openai_chat(system_prompt, user_prompt)
     if not line:
-        # If the API call fails, fall back to our non-AI banter so it still feels alive
         return basic_fallback_banter(event_type, killer_name, victim_name)
 
-    # Keep only the first line if the model added extras
     if "\n" in line:
         line = line.split("\n", 1)[0].strip()
 
-    # Special handling for ultra-short status footers
     if event_type == "status_footer":
-        # strip punctuation
-        for ch in [".", "!", "?", ",", ";", ":", "'", "\""]:
+        for ch in [".", "!", "?", ",", ";", ":", "'", "\"", "-", "—", "–"]:
             line = line.replace(ch, "")
         words = line.split()
         if not words:
             return "chaos"
 
-        # hard ban certain words / patterns just in case
         banned = {"than", "like"}
         words = [w for w in words if w.lower() not in banned]
 
         if not words:
             return "chaos"
 
-        # max 2 words, super short
         words = words[:2]
 
-        # avoid ending on weak connectors
         weak_endings = {"to", "of", "and", "or", "but", "so", "yet", "the", "a", "an", "in", "on", "at", "for"}
         while len(words) > 1 and words[-1].lower() in weak_endings:
             words.pop()
@@ -413,34 +402,6 @@ async def ai_banter(
             return "chaos"
 
         return " ".join(words)
-
-    # ---- Trim main banter lines (kills, revivals, winners) ----
-    SHORT_EVENTS = {
-        "solo_kill",
-        "two_kill",
-        "self_kill",
-        "revival",
-        "winner",
-        "tournament_winner",
-    }
-
-    if event_type in SHORT_EVENTS:
-        words = line.split()
-        if words:
-            # hard cap for the sentence length
-            max_words = 16
-            words = words[:max_words]
-
-            # clean up bad endings (same idea as footer)
-            weak_endings = {
-                "to", "of", "and", "or", "but", "so", "yet",
-                "the", "a", "an", "in", "on", "at", "for",
-                "with", "from", "by", "like", "as", "about",
-            }
-            while len(words) > 4 and words[-1].lower() in weak_endings:
-                words.pop()
-
-            line = " ".join(words)
 
     return line
 
@@ -490,28 +451,22 @@ async def should_respond(message: discord.Message, bot_user: discord.User) -> bo
     if message.author.bot:
         return False
 
-    # DMs: always respond
     if isinstance(message.channel, discord.DMChannel):
         return True
 
-    # Direct mention
     if bot_user in message.mentions:
         return True
 
-    # Reply-to-Brian
     if message.reference and message.reference.resolved:
         if getattr(message.reference.resolved, "author", None) == bot_user:
             return True
 
-    # Wake word in text
     if has_wake_word(message.content):
         return True
 
-    # Optional: "recent context" rule (lightweight)
     try:
         recent = [m async for m in message.channel.history(limit=6)]
-        # If Brian spoke very recently, allow short follow-ups
-        brian_recent = any(m.author == bot_user for m in recent[1:])  # exclude current msg
+        brian_recent = any(m.author == bot_user for m in recent[1:])
         short_followup = len(message.content.strip()) <= 25
         if brian_recent and short_followup:
             return True
@@ -520,14 +475,13 @@ async def should_respond(message: discord.Message, bot_user: discord.User) -> bo
 
     return False
 
-
 # ------------- Events to track chat & news -------------
 @bot.event
 async def on_message(message: discord.Message):
     if not await should_respond(message, bot.user):
-        return
-
-    await bot.process_commands(message)
+        pass
+    else:
+        await bot.process_commands(message)
 
     if not message.guild:
         return
@@ -535,6 +489,7 @@ async def on_message(message: discord.Message):
     guild_id = message.guild.id
     channel_id = message.channel.id
     content = message.content.strip()
+    
     if not content:
         return
 
@@ -556,6 +511,10 @@ async def on_message(message: discord.Message):
         if len(summary) > 200:
             summary = summary[:200] + "..."
         guild_news_context[guild_id] = summary
+
+    # LOUDNESS TRACKER: Add a point for every message sent by the user
+    g_loudness = loudness_tracker.setdefault(guild_id, {})
+    g_loudness[message.author.id] = g_loudness.get(message.author.id, 0) + 1
 
 # ------------- Views & modals -------------
 
@@ -632,8 +591,6 @@ class MugoffConfigModal(discord.ui.Modal, title="Mug-Off Configuration"):
         max_length=10,
         placeholder="normal or dark",
     )
-
-    # ✅ ADD THIS RIGHT HERE
     game_type = discord.ui.TextInput(
         label="Game type (standard / survival)",
         required=False,
@@ -661,8 +618,6 @@ class MugoffConfigModal(discord.ui.Modal, title="Mug-Off Configuration"):
         s_raw = str(self.game_type.value or "").strip().lower()
         g_raw = str(self.target_games.value or "").strip()
         
-
-
         if t_raw in ("on", "yes", "y", "true", "1"):
             cfg.tournament_mode = True
         elif t_raw in ("off", "no", "n", "false", "0"):
@@ -719,10 +674,7 @@ class MugoffTopicModal(discord.ui.Modal, title="Set Mug-Off Banter Topic"):
         cfg.topic = value
 
         if value:
-            # keep full topic internally
             preview = value
-
-            # keep the *message* under 2000 chars so Discord won't cry
             if len(preview) > 1800:
                 preview = preview[:1800] + "..."
 
@@ -825,8 +777,6 @@ async def mugoff_cmd(interaction: discord.Interaction):
         )
         return
     
-
-
     if channel.id in active_games and active_games[channel.id].started:
         await interaction.response.send_message(
             "There is already a Mug-Off running in this channel.",
@@ -837,15 +787,12 @@ async def mugoff_cmd(interaction: discord.Interaction):
     guild_id = interaction.guild.id
     cfg = get_guild_config(guild_id)
 
-    # Planned games from config (what you set in /mugoff_config)
     planned_total = cfg.total_games or TOTAL_TOURNEY_GAMES
 
     current_game_number: Optional[int] = None
     if cfg.tournament_mode:
         games_played = get_games_played(guild_id)
         current_game_number = games_played + 1
-
-        # If we’ve gone past the original plan, stretch the total
         if current_game_number > planned_total:
             planned_total = current_game_number
 
@@ -873,7 +820,6 @@ async def mugoff_cmd(interaction: discord.Interaction):
 
     mode_label = "Dark AP+" if game_cfg.dark_mode else "Normal"
     tourney_label = "Tournament" if game_cfg.tournament_mode else ("Survival" if game_cfg.survival_mode else "Standard")
-
     
     desc = (
         f"**Mode:** {tourney_label} · **Edition:** {mode_label}\n\n"
@@ -889,15 +835,12 @@ async def mugoff_cmd(interaction: discord.Interaction):
     )
     embed.add_field(name="Players joined", value="None yet.", inline=False)
 
-    # AI footer for normal games, keep clean game count for tournament games
     if game_cfg.tournament_mode and game_cfg.current_game_number:
         embed.set_footer(
             text=f"Lobby open — Game {game_cfg.current_game_number} of {game_cfg.total_tourney_games}"
         )
     else:
-
         embed.set_footer(text="Lobby open — chaos")
-
 
     view = MugOffJoinView(host=host, game_cfg=game_cfg, game_state=gs)
     await interaction.response.send_message(embed=embed, view=view)
@@ -992,7 +935,6 @@ async def join_countdown(
 
 
 async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoinView, gs: GameState):
-    # SAFETY GUARD: prevent double-starts
     if gs.started:
         return
 
@@ -1023,7 +965,6 @@ async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoin
     locked_count = len(gs.alive_ids)
     context = build_banter_context(interaction)
 
-    # Prize pool announcement only for Tournament mode
     if gs.config.tournament_mode:
         prize_line = await ai_banter(
             event_type="prize_pool",
@@ -1098,7 +1039,6 @@ async def lock_and_start_game(interaction: discord.Interaction, view: MugOffJoin
     except discord.HTTPException as e:
         print(f"[MUGOFF] failed to send locked embed: {e}")
 
-    # Even if Discord glitched on the embed, still run the game
     await run_mugoff_game(channel, guild, gs)
 
 # ------------- Main game loop -------------
@@ -1120,7 +1060,26 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
         await asyncio.sleep(5)
         gs.round_number += 1
 
+        if gs.dead_ids and random.random() < 0.15:
+            await do_revive_event(channel, guild, gs)
+            await asyncio.sleep(3)
+
         context = build_banter_context(channel)
+
+        # FETCH STATS FOR WEIGHTED RANDOMNESS
+        wins_data = {r["user_id"]: r["wins"] for r in get_wins_for_guild(guild.id)}
+        loudness_data = loudness_tracker.get(guild.id, {})
+
+        def get_danger_weight(uid: int) -> float:
+            weight = 10.0 # Base chance to be a victim
+            
+            # PENALTY: +5 danger for every past win this season
+            weight += (wins_data.get(uid, 0) * 5.0)
+            
+            # SHIELD: -2 danger for every message sent recently
+            weight -= (loudness_data.get(uid, 0) * 2.0)
+            
+            return max(1.0, weight) # Ensure weight never drops below 1.0
 
         round_used: Set[int] = set()
         round_lines: List[str] = []
@@ -1128,12 +1087,10 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
         alive_pool = list(gs.alive_ids)
         random.shuffle(alive_pool)
 
-        # Scale chaos by lobby size
         if gs.config.survival_mode:
             max_events = 1
         else:
             max_events = max(1, len(alive_pool) // 3)
-
 
         for _ in range(max_events):
             eligible = [uid for uid in alive_pool if uid not in round_used]
@@ -1145,28 +1102,48 @@ async def run_mugoff_game(channel: discord.TextChannel, guild: discord.Guild, gs
             killer_id = None
             victim_ids: List[int] = []
 
+            # Calculate danger weights for all eligible players
+            danger_weights = [get_danger_weight(uid) for uid in eligible]
+
             if roll < 0.15:
-                killer_id = random.choice(eligible)
+                # Self kill: Pick 1 victim based on danger weight
+                killer_id = random.choices(eligible, weights=danger_weights, k=1)[0]
                 victim_ids = [killer_id]
                 event_type = "self_kill"
 
             elif (not gs.config.survival_mode) and roll < 0.35 and len(eligible) >= 3:
-                sample = random.sample(eligible, 3)
-                killer_id = sample[0]
-                victim_ids = sample[1:]
+                # Two kill: Pick 2 distinct victims based on danger weight
+                v1 = random.choices(eligible, weights=danger_weights, k=1)[0]
+                
+                rem_eligible = [u for u in eligible if u != v1]
+                rem_weights = [get_danger_weight(u) for u in rem_eligible]
+                v2 = random.choices(rem_eligible, weights=rem_weights, k=1)[0]
+                
+                victim_ids = [v1, v2]
+                
+                # Killer is chosen from the rest, highly favoring LOUD people
+                pot_killers = [u for u in eligible if u not in victim_ids]
+                killer_weights = [max(1.0, loudness_data.get(u, 0) * 3.0) for u in pot_killers]
+                killer_id = random.choices(pot_killers, weights=killer_weights, k=1)[0]
                 event_type = "two_kill"
 
             else:
-                killer_id, victim_id = random.sample(eligible, 2)
+                # Solo kill: Pick 1 victim based on danger weight
+                victim_id = random.choices(eligible, weights=danger_weights, k=1)[0]
                 victim_ids = [victim_id]
+                
+                # Pick killer, highly favoring LOUD people
+                pot_killers = [u for u in eligible if u != victim_id]
+                killer_weights = [max(1.0, loudness_data.get(u, 0) * 3.0) for u in pot_killers]
+                killer_id = random.choices(pot_killers, weights=killer_weights, k=1)[0]
                 event_type = "solo_kill"
+
 
             killer = guild.get_member(killer_id)
             victims = [guild.get_member(v) for v in victim_ids]
 
             line = None
 
-            # -------- EVENT HANDLING --------
             if event_type == "self_kill" and killer:
                 line = await ai_banter(
                     "self_kill",
@@ -1319,107 +1296,104 @@ async def do_revive_event(channel: discord.TextChannel, guild: discord.Guild, gs
 
 # ------------- Game end + MugWar-OFF -------------
 async def handle_game_end(channel: discord.TextChannel, guild: discord.Guild, gs: GameState):
-    if not gs.alive_ids:
+    try:
+        if not gs.alive_ids:
+            embed = discord.Embed(
+                title="Mug-Off — Final Verdict",
+                description="Everyone managed to take everyone out. Impressive, in a chaotic way.",
+                colour=mugoff_embed_colour(gs.config.dark_mode),
+            )
+            await channel.send(embed=embed)
+            return
+
+        winner_id = gs.alive_ids[0]
+        winner = guild.get_member(winner_id)
+        winner_name = winner.display_name if winner else "Someone"
+
+        context = build_banter_context(channel)
+
+        if gs.config.tournament_mode:
+            event_type = "tournament_winner"
+        else:
+            event_type = "winner"
+
+        line = await ai_banter(
+            event_type=event_type,
+            killer_name=winner_name,
+            victim_name=None,
+            extra_context=context,
+            dark_mode=gs.config.dark_mode,
+            tournament=gs.config.tournament_mode,
+        )
+
+        if gs.config.tournament_mode and gs.config.current_game_number:
+            title = (
+                f"Round {gs.round_number} — "
+                f"Game {gs.config.current_game_number} of {gs.config.total_tourney_games} (Final)"
+            )
+        else:
+            title = "Mug-Off — Final Verdict"
+
+        if gs.config.tournament_mode:
+            desc = f"👑 **Winner:** {winner_name}\n{line}"
+        else:
+            desc = (
+                f"👑 **Winner:** {winner_name}\n"
+                f"{line}\n\n"
+                "**Prizes:** None for this game – pure Mug-Off chaos only."
+            )
+
         embed = discord.Embed(
-            title="Mug-Off — Final Verdict",
-            description="Everyone managed to take everyone out. Impressive, in a chaotic way.",
+            title=title,
+            description=desc,
             colour=mugoff_embed_colour(gs.config.dark_mode),
         )
+
+        if gs.config.tournament_mode:
+            record_win(guild.id, winner_id)
+        else:
+            embed.set_footer(text="Case closed. Start a new game with /mugoff.")
+
         await channel.send(embed=embed)
-        return
 
-    winner_id = gs.alive_ids[0]
-    winner = guild.get_member(winner_id)
-    winner_name = winner.display_name if winner else "Someone"
+        if gs.config.tournament_mode:
+            rows = get_wins_for_guild(guild.id)
+            if rows:
+                def name_for(uid: int) -> str:
+                    m = guild.get_member(uid)
+                    return m.display_name if m else f"<user {uid}>"
 
-    context = build_banter_context(channel)
+                crown_lines: List[str] = []
+                for r in rows:
+                    nm = name_for(r["user_id"])
+                    wins = r["wins"]
+                    crown_lines.append(f"**{nm}** — {wins} wins")
 
-    if gs.config.tournament_mode:
-        event_type = "tournament_winner"
-    else:
-        event_type = "winner"
+                crown_embed = discord.Embed(
+                    title="👑 Crown Holder 👑",
+                    description="\n".join(crown_lines),
+                    colour=discord.Colour.gold(),
+                )
+                await channel.send(embed=crown_embed)
 
-    line = await ai_banter(
-        event_type=event_type,
-        killer_name=winner_name,
-        victim_name=None,
-        extra_context=context,
-        dark_mode=gs.config.dark_mode,
-        tournament=gs.config.tournament_mode,
-    )
+                prize_embed = discord.Embed(
+                    title="🎁 Winner's Prize",
+                    description=f"**{winner_name}** — 1 WIN = 2 WL 🎁",
+                    colour=discord.Colour.gold(),
+                )
+                await channel.send(embed=prize_embed)
 
-    if gs.config.tournament_mode and gs.config.current_game_number:
-        title = (
-            f"Round {gs.round_number} — "
-            f"Game {gs.config.current_game_number} of {gs.config.total_tourney_games} (Final)"
-        )
-    else:
-        title = "Mug-Off — Final Verdict"
-
-    # 👉 tweak desc so standard games clearly have no prizes
-    if gs.config.tournament_mode:
-        desc = f"👑 **Winner:** {winner_name}\n{line}"
-    else:
-        desc = (
-            f"👑 **Winner:** {winner_name}\n"
-            f"{line}\n\n"
-            "**Prizes:** None for this game – pure Mug-Off chaos only."
-        )
-
-    embed = discord.Embed(
-        title=title,
-        description=desc,
-        colour=mugoff_embed_colour(gs.config.dark_mode),
-    )
-
-    if gs.config.tournament_mode:
-        # log the win (no extra progress text in the embed)
-        record_win(guild.id, winner_id)
-        # no field, no footer here – keep the embed clean
-    else:
-        embed.set_footer(text="Case closed. Start a new game with /mugoff.")
-
-    # Main winner embed
-    await channel.send(embed=embed)
-
-    # -------- Extra tournament embeds: Crown Holder + Winner's Prize --------
-    if gs.config.tournament_mode:
-        rows = get_wins_for_guild(guild.id)
-        if rows:
-            def name_for(uid: int) -> str:
-                m = guild.get_member(uid)
-                return m.display_name if m else f"<user {uid}>"
-
-            # Crown Holder list (all players with wins this season)
-            crown_lines: List[str] = []
-            for r in rows:
-                nm = name_for(r["user_id"])
-                wins = r["wins"]
-                gifts = wins * 2
-                crown_lines.append(f"**{nm}** — {wins} wins")
-
-            crown_embed = discord.Embed(
-                title="👑 Crown Holder 👑",
-                description="\n".join(crown_lines),
-                colour=discord.Colour.gold(),
-            )
-            await channel.send(embed=crown_embed)
-
-            # Winner's Prize for THIS game (always 2 wishlist gifts)
-            prize_embed = discord.Embed(
-                title="🎁 Winner's Prize",
-                description=f"**{winner_name}** — 1 WIN = 2 WL 🎁",
-                colour=discord.Colour.gold(),
-            )
-            await channel.send(embed=prize_embed)
-
-    # --- Clear game state so a new Mug-Off can start in this channel ---
-    gs.started = False
-    if channel.id in active_games:
-        try:
-            del active_games[channel.id]
-        except KeyError:
-            pass
+    finally:
+        gs.started = False
+        if channel.id in active_games:
+            try:
+                del active_games[channel.id]
+            except KeyError:
+                pass
+        
+        # CLEAR LOUDNESS TRACKER SO NEXT GAME IS A CLEAN SLATE
+        if guild.id in loudness_tracker:
+            loudness_tracker[guild.id].clear()
 
             
 @bot.tree.command(name="mugwar_off", description="(Admin) Close the MugWar season and show stats.")
@@ -1450,7 +1424,7 @@ async def mugwar_off(interaction: discord.Interaction):
             ephemeral=True,
         )
         return
-    host_name = interaction.user.display_name  # <- Host Name
+    host_name = interaction.user.display_name 
 
     games_played = sum(r["wins"] for r in rows)
     total_gifts = games_played * 2
@@ -1482,13 +1456,12 @@ async def mugwar_off(interaction: discord.Interaction):
         colour=discord.Colour.gold(),
     )
 
-    # 👇 NEW: AI-driven closing line + host name (e.g. YaEli)
     host_name = interaction.user.display_name
     context = build_banter_context(interaction)
 
     close_line = await ai_banter(
         event_type="season_close",
-        killer_name=host_name,      # treat host as the “star” of the outro
+        killer_name=host_name,
         victim_name=None,
         extra_context=context,
         dark_mode=get_guild_config(guild.id).dark_mode,
@@ -1501,16 +1474,6 @@ async def mugwar_off(interaction: discord.Interaction):
             f"Season ran for **{games_played} games** in **{guild.name}**.\n\n"
             f"{close_line}\n\n"
             f"**Prizes handled by {host_name}**"
-        ),
-        colour=discord.Colour.green(),
-    )
-
-    embed_close = discord.Embed(
-        title="✅ MugWar is officially over",
-        description=(
-            f"Legends this season, lobby snacks tomorrow.\n"
-            f"Season ran for **{games_played} games** in **{guild.name}**.\n\n"
-            "Enjoy the crown while it’s hot; the next MugWar will be worse on purpose."
         ),
         colour=discord.Colour.green(),
     )
@@ -1532,50 +1495,3 @@ async def on_ready():
 
 if __name__ == "__main__":
     bot.run(DISCORD_TOKEN)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
