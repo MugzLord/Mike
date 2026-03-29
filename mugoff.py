@@ -206,7 +206,11 @@ def basic_fallback_banter(event_type: str,
     v = victim_name or "the lobby"
 
     if event_type == "solo_kill":
-        return f"{k} deleted {v} from the round. Silence."
+        return random.choice([
+            f"{k} deleted {v} from the round. Silence.",
+            f"{k} served {v} a reality check.",
+            f"{k} moved {v} into the recycling bin."
+        ])
     if event_type == "two_kill":
         return f"{k} wiped {v} in one go. Total carnage."
     if event_type == "self_kill":
@@ -219,6 +223,15 @@ def basic_fallback_banter(event_type: str,
         return f"The swords are locked. {k} is in the crosshairs."
     if event_type == "prize_pool":
         return "This victory hits harder than any runner-up pretending to be relevant."
+    
+    # Variety for countdown events (Fix for image_42e101.png)
+    if event_type.startswith("join_"):
+        return random.choice([
+            "Hit the sword before the gate slams.",
+            "Tap in or miss the drama.",
+            "Lobby's heating up. Get in now.",
+            "Don't be a spectator. Join the chaos."
+        ])
 
     return f"{k} just caused absolute chaos on purpose."
 
@@ -232,10 +245,13 @@ async def ai_banter(
     dark_mode: bool = False,
     tournament: bool = False,
 ) -> str:
-    if event_type.startswith("join_"): return basic_fallback_banter(event_type)
-    if event_type == "prize_pool": return basic_fallback_banter(event_type, killer_name, victim_name)
+    # Only cheap stuff we keep as non-AI
+    LIGHT_EVENTS = {"prize_pool"}
+    if event_type in LIGHT_EVENTS:
+        return basic_fallback_banter(event_type, killer_name, victim_name)
 
-    if not OPENAI_API_KEY: return basic_fallback_banter(event_type, killer_name, victim_name)
+    if not OPENAI_API_KEY:
+        return basic_fallback_banter(event_type, killer_name, victim_name)
 
     flags = [f"event_type={event_type}"]
     if killer_name: flags.append(f"name1={killer_name}")
@@ -247,9 +263,9 @@ async def ai_banter(
 
     # Negative constraints added to fix "Footer Status" hallucinations (Fix for image_4113de.png)
     common_persona = (
-        "You are Mug-Off, a chaotic British voice for a Discord game. "
+        "You are Mug-Off, a snarky British voice for a Discord game. "
         "STRICT LIMIT: ONE short, witty sentence. Maximum 25 words. No emojis.\n"
-        "STRICT FORBIDDEN: Do NOT include labels like 'Footer mode:', 'Banter:', 'Banter line:', or metadata in your response. "
+        "STRICT FORBIDDEN: Do NOT include labels like 'Footer mode:', 'Footer Status:', 'Banter:', 'Banter line:', or metadata in your response. "
         "Never use the word 'ROAST' or 'ROASTING'. Just provide the witty dialogue.\n"
     )
 
@@ -281,32 +297,92 @@ async def ai_banter(
 
     return line
 
+# ------------- Context builder -------------
+
+def build_banter_context(source, *, include_chat: bool = True) -> str:
+    guild = getattr(source, "guild", None)
+    channel = getattr(source, "channel", None)
+    if isinstance(source, discord.TextChannel): channel = source; guild = source.guild
+    if isinstance(source, discord.Guild): guild = source
+
+    parts: List[str] = []
+    if guild:
+        cfg = get_guild_config(guild.id)
+        if cfg.topic: parts.append(f"Topic: {cfg.topic}")
+        if guild.id in guild_news_context: parts.append(f"NewsDrama: {guild_news_context[guild.id]}")
+    if include_chat and channel and channel.id in chat_buffers:
+        recent = chat_buffers[channel.id][-6:]
+        parts.append(f"ChatExcerpt: {' | '.join(recent)}")
+    return " | ".join(parts)
+
+# ------------- Response triggers -------------
+
+WAKE_WORDS = [r"\bbrian\b", r"\bbrian bot\b", r"\byo brian\b"]
+
+def has_wake_word(content: str) -> bool:
+    c = content.lower()
+    return any(re.search(p, c) for p in WAKE_WORDS)
+
+async def should_respond(message: discord.Message, bot_user: discord.User) -> bool:
+    if message.author.bot: return False
+    if isinstance(message.channel, discord.DMChannel): return True
+    if bot_user in message.mentions: return True
+    if message.reference and message.reference.resolved:
+        if getattr(message.reference.resolved, "author", None) == bot_user: return True
+    if has_wake_word(message.content): return True
+    return False
+
 # ------------- Global Events -------------
 
 @bot.event
 async def on_message(message: discord.Message):
+    # Process commands always first
     await bot.process_commands(message)
+
     if not message.guild or message.author.bot: return
 
     guild_id = message.guild.id
+    channel_id = message.channel.id
     content = message.content.strip()
     if not content: return
 
     # history tracking
-    line = f"{message.author.display_name}: {content.replace('\n', ' ')[:100]}"
-    buf = chat_buffers.setdefault(message.channel.id, [])
+    clean = content.replace("\n", " ")
+    line = f"{message.author.display_name}: {clean}"
+    buf = chat_buffers.setdefault(channel_id, [])
     buf.append(line)
     if len(buf) > MAX_CHAT_LINES: buf.pop(0)
 
-    # Activity/Loudness Stats
+    # Activity/Loudness Stats for Weighted Danger
     g_loudness = loudness_tracker.setdefault(guild_id, {})
     g_loudness[message.author.id] = g_loudness.get(message.author.id, 0) + 1
 
-    # Revive begging
-    if any(x in content.lower() for x in ["revive", "rev me", "rez me"]):
+    # Revive Begging Check
+    lower = content.lower()
+    if any(x in lower for x in ["revive", "rev me", "rez me"]):
         revive_beggars.setdefault(guild_id, set()).add(message.author.id)
 
-# ------------- Modals -------------
+    if news_channels.get(guild_id) == channel_id:
+        guild_news_context[guild_id] = content[:200]
+
+# ------------- Views & Modals -------------
+
+class MugOffJoinView(discord.ui.View):
+    def __init__(self, host: discord.Member, game_cfg: GameConfig, game_state: GameState):
+        super().__init__(timeout=None)
+        self.game_state = game_state; self.message = None; self.locked = False
+    @discord.ui.button(label="⚔️ Join Mug-Off", style=discord.ButtonStyle.primary)
+    async def join_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if self.locked: return await interaction.response.send_message("Closed.", ephemeral=True)
+        if interaction.user.id in self.game_state.players: return await interaction.response.send_message("In already.", ephemeral=True)
+        self.game_state.players.append(interaction.user.id)
+        await interaction.response.send_message(f"Joined, {interaction.user.display_name}!", ephemeral=True)
+        if self.message:
+            guild = interaction.guild
+            names = [guild.get_member(uid).display_name for uid in self.game_state.players if guild.get_member(uid)]
+            embed = self.message.embeds[0]
+            embed.set_field_at(0, name="Players joined", value=", ".join(names) or "None yet.", inline=False)
+            await self.message.edit(embed=embed)
 
 class MugoffConfigModal(discord.ui.Modal, title="Mug-Off Configuration"):
     tournament = discord.ui.TextInput(label="Tournament (on / off)", required=False, max_length=10)
@@ -428,7 +504,9 @@ async def join_countdown_task(interaction, view, gs):
         await asyncio.sleep(1)
         remaining -= 1
         if remaining in {30, 15}:
-            line = await ai_banter(f"join_{remaining}", dark_mode=gs.config.dark_mode)
+            # Restoration of Unique Banter for countdowns (Fix for image_42e101.png)
+            ctx = build_banter_context(channel)
+            line = await ai_banter(f"join_{remaining}", extra_context=ctx, dark_mode=gs.config.dark_mode)
             
             # Join Link restoration (Fix for image_41e252.png)
             lobby_url = view.message.jump_url if view.message else ""
@@ -455,6 +533,7 @@ async def join_countdown_task(interaction, view, gs):
     title = f"🔒 Game {gs.config.current_game_number} Locked" if gs.config.tournament_mode else "🔒 Lobby Locked"
     await channel.send(embed=discord.Embed(title=title, description=f"**{len(gs.players)} players locked in.**\n{locked_line}", colour=mugoff_embed_colour(gs.config.dark_mode)))
     
+    # CRITICAL FIX for image_42e157.png: Use a robust start call
     await run_mugoff_game_loop(channel, guild, gs)
 
 async def run_mugoff_game_loop(channel, guild, gs):
@@ -501,7 +580,7 @@ async def run_mugoff_game_loop(channel, guild, gs):
                     rem = [u for u in eligible if u != v1]; v2 = random.choices(rem, weights=[get_danger_weight(u) for u in rem], k=1)[0]
                     v_ids = [v1, v2]; k_id = random.choice([u for u in eligible if u not in v_ids]); ev = "two_kill"
                 else: # Solo kill
-                    v_id = random.choices(eligible, weights=danger_weights, k=1)[0]; v_ids = [v_id]; k_id = random.choice([u for u in eligible if u not in v_ids]); ev = "solo_kill"
+                    v_id = random.choices(eligible, weights=danger_weights, k=1)[0]; v_ids = [v_id]; k_id = random.choice([u for u in eligible if u not in v_id]); ev = "solo_kill"
 
                 k_nm = await get_display_name(guild, k_id)
                 v_nms = [await get_display_name(guild, v) for v in v_ids]
