@@ -163,7 +163,7 @@ async def call_openai_chat(system_prompt: str, user_prompt: str) -> Optional[str
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ],
-        "max_tokens": 120, 
+        "max_tokens": 150, 
         "temperature": 1.05,
     }
 
@@ -198,24 +198,18 @@ def basic_fallback_banter(event_type: str,
         return f"{killer_name} wiped {victim_name} and turned the round into a crime scene."
 
     if event_type == "self_kill" and killer_name:
-        return f"{killer_name} managed to mug themself off before anyone else could."
+        return f"{killer_name} managed to mug themself off before anyone else had the chance."
 
     if event_type in ("winner", "tournament_winner") and killer_name:
         return f"{killer_name} walks away with the crown while everyone else stays mad."
 
     if event_type == "revival":
-        return f"{base} escaped the graveyard again like the drama wasn't finished."
+        return f"{base} escaped the graveyard like the drama wasn't finished."
 
     if event_type == "prize_pool":
         return "This victory hits harder than any runner-up trying to act like they matter."
 
-    if event_type == "status_footer":
-        return random.choice(["chaos", "messy", "unserious", "feral"])
-
-    if event_type.startswith("join_"):
-        return "hit the sword."
-
-    return f"{base} just caused problems on purpose."
+    return f"{base} just caused absolute chaos on purpose."
 
 # ------------- Banter generator -------------
 
@@ -249,32 +243,23 @@ async def ai_banter(
 
     if dark_mode:
         system_prompt = (
-            "You are Mug-Off, a chaotic British roast voice for a Discord game. "
-            "Dark AP+ mode guidelines:\n"
-            "- Tone: sultry, teasing, flirtatious, with cheeky double meanings.\n"
-            "- Suggest tension, chemistry and late-night lobby energy.\n"
-            "- Stay strictly PG-13: no explicit sexual acts, no minors.\n"
-            "- Do NOT include words like 'Footer mode:' or metadata in your reply.\n"
-            "STRICT LIMIT: ONE complete sentence. Maximum 25 words. No emojis."
+            "You are Mug-Off, a chaotic British roast voice. Dark AP+ mode guidelines:\n"
+            "- Tone: sultry, teasing, flirtatious roasts. PG-13.\n"
+            "- Suggest tension and late-night energy.\n"
+            "- Do NOT include labels like 'Footer mode:' or metadata.\n"
+            "STRICT LIMIT: ONE short sentence. Maximum 25 words. Finish your sentence."
         )
     else:
         system_prompt = (
-            "You are Mug-Off, a chaotic British roast voice for a Discord game. "
-            "Normal mode guidelines:\n"
+            "You are Mug-Off, a chaotic British roast voice. Normal mode guidelines:\n"
             "- Tone: chaotic roast, ego slaps, IMVU/Discord drama.\n"
-            "- Focus on attitude, embarrassment, and lobby chaos.\n"
             "YAELI / ELI NAMING RESTRICTION (STRICT):\n"
-            "- You may refer to her ONLY as 'Yaeli' or 'Eli'.\n"
-            "- You must NEVER use 'sugar mum', 'sugar mummy', or any variation.\n"
-            "- Do NOT substitute with benefactor, bankroller, etc.\n"
-            "- Do NOT include words like 'Footer mode:' or labels in your reply.\n"
-            "STRICT LIMIT: ONE short sentence. Maximum 25 words. No emojis."
+            "- Refer to her ONLY as 'Yaeli' or 'Eli'. NEVER use 'sugar mum' or benefactor terms.\n"
+            "- Do NOT include labels like 'Footer mode:' or metadata.\n"
+            "STRICT LIMIT: ONE short sentence. Maximum 25 words. Finish your sentence."
         )
 
-    user_prompt = (
-        f"Context: {ctx_str}.\n"
-        "Use the names naturally. If event_type is 'status_footer', answer ONLY with a 1–2 word mood label."
-    )
+    user_prompt = f"Context: {ctx_str}.\nIf event_type is 'status_footer', answer ONLY 1–2 word mood label. Otherwise 1 sentence."
 
     line = await call_openai_chat(system_prompt, user_prompt)
     if not line:
@@ -282,11 +267,14 @@ async def ai_banter(
 
     if "\n" in line: line = line.split("\n", 1)[0].strip()
 
+    # Footer Cleaning logic (Fix for screenshot image_411381.png)
     if event_type == "status_footer":
         for ch in [".", "!", "?", ",", ";", ":", "'", "\"", "-", "—"]:
             line = line.replace(ch, "")
-        words = line.split()[:2]
-        return " ".join(words) if words else "chaos"
+        words = line.split()
+        if "footer" in line.lower() or "mode" in line.lower():
+            words = [w for w in words if w.lower() not in ["footer", "mode", "status", "label"]]
+        return " ".join(words[:2]) if words else "fully feral"
 
     # Truncate logic to prevent "Still buffering" cutoff
     if len(line.split()) > 35:
@@ -309,10 +297,10 @@ def build_banter_context(source, *, include_chat: bool = True) -> str:
     if guild:
         cfg = get_guild_config(guild.id)
         if cfg.topic: parts.append(f"Topic: {cfg.topic}")
-        if guild.id in guild_news_context: parts.append(f"NewsDrama: {guild_news_context[guild.id]}")
+        if guild.id in guild_news_context: parts.append(f"News: {guild_news_context[guild.id]}")
     if include_chat and channel and channel.id in chat_buffers:
         recent = chat_buffers[channel.id][-6:]
-        parts.append(f"ChatExcerpt: {' | '.join(recent)}")
+        parts.append(f"Chat: {' | '.join(recent)}")
     return " | ".join(parts)
 
 # ------------- Response triggers -------------
@@ -336,7 +324,7 @@ async def should_respond(message: discord.Message, bot_user: discord.User) -> bo
 
 @bot.event
 async def on_message(message: discord.Message):
-    # Process commands always first
+    # Process commands always so slash commands/prefix work
     await bot.process_commands(message)
 
     if not message.guild or message.author.bot: return
@@ -346,18 +334,18 @@ async def on_message(message: discord.Message):
     content = message.content.strip()
     if not content: return
 
-    # history tracking
+    # History Tracking
     clean = content.replace("\n", " ")
     line = f"{message.author.display_name}: {clean}"
     buf = chat_buffers.setdefault(channel_id, [])
     buf.append(line)
     if len(buf) > MAX_CHAT_LINES: buf.pop(0)
 
-    # Activity/Loudness Stats for Weighted Danger
+    # Stats for Weighted Danger system
     g_loudness = loudness_tracker.setdefault(guild_id, {})
     g_loudness[message.author.id] = g_loudness.get(message.author.id, 0) + 1
 
-    # Revive Begging Check
+    # Revive Begging tracking
     lower = content.lower()
     if any(x in lower for x in ["revive", "rev me", "rez me"]):
         revive_beggars.setdefault(guild_id, set()).add(message.author.id)
@@ -365,31 +353,14 @@ async def on_message(message: discord.Message):
     if news_channels.get(guild_id) == channel_id:
         guild_news_context[guild_id] = content[:200]
 
-# ------------- Views & Modals -------------
-
-class MugOffJoinView(discord.ui.View):
-    def __init__(self, host: discord.Member, game_cfg: GameConfig, game_state: GameState):
-        super().__init__(timeout=None)
-        self.game_state = game_state; self.message = None; self.locked = False
-    @discord.ui.button(label="⚔️ Join Mug-Off", style=discord.ButtonStyle.primary)
-    async def join_button(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if self.locked: return await interaction.response.send_message("Closed.", ephemeral=True)
-        if interaction.user.id in self.game_state.players: return await interaction.response.send_message("Already in.", ephemeral=True)
-        self.game_state.players.append(interaction.user.id)
-        await interaction.response.send_message(f"Joined, {interaction.user.display_name}!", ephemeral=True)
-        if self.message:
-            names = [interaction.guild.get_member(uid).display_name for uid in self.game_state.players if interaction.guild.get_member(uid)]
-            embed = self.message.embeds[0]
-            embed.set_field_at(0, name="Players joined", value=", ".join(names) or "None yet.", inline=False)
-            await self.message.edit(embed=embed)
+# ------------- Modals -------------
 
 class MugoffConfigModal(discord.ui.Modal, title="Mug-Off Configuration"):
     tournament = discord.ui.TextInput(label="Tournament (on / off)", required=False, max_length=10)
     mode = discord.ui.TextInput(label="Banter mode (normal / dark)", required=False, max_length=10)
     game_type = discord.ui.TextInput(label="Game type (standard / survival)", required=False, max_length=10)
     target_games = discord.ui.TextInput(label="Target games for MugWar", required=False, max_length=4)
-    async def on_submit(self, interaction: discord.Interaction) -> None:
-        if not interaction.guild: return
+    async def on_submit(self, interaction: discord.Interaction):
         cfg = get_guild_config(interaction.guild.id)
         t_raw = self.tournament.value.lower().strip()
         if t_raw in ("on", "yes", "y"): cfg.tournament_mode = True
@@ -400,61 +371,72 @@ class MugoffConfigModal(discord.ui.Modal, title="Mug-Off Configuration"):
         s_raw = self.game_type.value.lower().strip()
         cfg.survival_mode = (s_raw == "survival")
         if self.target_games.value.isdigit(): cfg.total_games = int(self.target_games.value)
-        await interaction.response.send_message("✅ Settings updated.", ephemeral=True)
+        await interaction.response.send_message("✅ Mug-Off Settings updated.", ephemeral=True)
 
 class MugoffTopicModal(discord.ui.Modal, title="Set Mug-Off Banter Topic"):
     topic = discord.ui.TextInput(label="Topic / Theme", style=discord.TextStyle.paragraph, required=False, max_length=1500)
-    async def on_submit(self, interaction: discord.Interaction) -> None:
-        if not interaction.guild: return
-        cfg = get_guild_config(interaction.guild.id)
-        cfg.topic = self.topic.value.strip()
-        await interaction.response.send_message("✅ Banter topic set.", ephemeral=True)
+    async def on_submit(self, interaction: discord.Interaction):
+        get_guild_config(interaction.guild.id).topic = self.topic.value.strip()
+        await interaction.response.send_message("✅ Topic updated.", ephemeral=True)
 
-# ------------- Core Slash Commands -------------
+# ------------- Sync Command -------------
+
+@bot.command(name="sync")
+@commands.has_permissions(administrator=True)
+async def force_sync(ctx):
+    """Admin command to force register slash commands immediately."""
+    try:
+        bot.tree.copy_global_to(guild=ctx.guild)
+        synced = await bot.tree.sync(guild=ctx.guild)
+        await ctx.send(f"✅ Successfully synced {len(synced)} slash commands. Try `/` now.")
+    except Exception as e:
+        await ctx.send(f"❌ Sync error: {e}")
+
+# ------------- Slash Commands -------------
 
 @bot.tree.command(name="mugoff_config", description="(Admin) Set mode and tournament.")
-async def mugoff_config(interaction: discord.Interaction):
+async def mugoff_config_slash(interaction: discord.Interaction):
     if not interaction.user.guild_permissions.administrator: return await interaction.response.send_message("Admins only.", ephemeral=True)
     await interaction.response.send_modal(MugoffConfigModal())
 
 @bot.tree.command(name="mugoff_topic", description="(Admin) Set the banter topic.")
-async def mugoff_topic(interaction: discord.Interaction):
+async def mugoff_topic_slash(interaction: discord.Interaction):
     if not interaction.user.guild_permissions.administrator: return await interaction.response.send_message("Admins only.", ephemeral=True)
     await interaction.response.send_modal(MugoffTopicModal())
 
 @bot.tree.command(name="mugoff_news_link", description="(Admin) Link news source channel.")
-async def mugoff_news_link(interaction: discord.Interaction):
+async def mugoff_news_slash(interaction: discord.Interaction):
     if not interaction.user.guild_permissions.administrator: return await interaction.response.send_message("Admins only.", ephemeral=True)
     news_channels[interaction.guild.id] = interaction.channel.id
-    await interaction.response.send_message("✅ linked for news context.", ephemeral=True)
+    await interaction.response.send_message("✅ News channel linked.", ephemeral=True)
 
-@bot.tree.command(name="mugwar_on", description="(Admin) Enable MugWar Tournament mode.")
-async def mugwar_on(interaction: discord.Interaction):
+@bot.tree.command(name="mugwar_on", description="(Admin) Start the MugWar season.")
+async def mugwar_on_slash(interaction: discord.Interaction):
     if not interaction.user.guild_permissions.administrator: return await interaction.response.send_message("Admins only.", ephemeral=True)
-    cfg = get_guild_config(interaction.guild.id)
-    cfg.tournament_mode = True
-    await interaction.response.send_message("✅ **MugWar mode is now ON.** Start games with `/mugoff` to track season wins.", ephemeral=True)
+    get_guild_config(interaction.guild.id).tournament_mode = True
+    await interaction.response.send_message("✅ **MugWar mode is now ON.** season tracking active.", ephemeral=True)
 
-@bot.tree.command(name="mugwar_off", description="(Admin) End season and show stats.")
-async def mugwar_off(interaction: discord.Interaction):
+@bot.tree.command(name="mugwar_off", description="(Admin) Close season and show stats.")
+async def mugwar_off_slash(interaction: discord.Interaction):
     if not interaction.user.guild_permissions.administrator: return await interaction.response.send_message("Admins only.", ephemeral=True)
     guild = interaction.guild; rows = get_wins_for_guild(guild.id)
-    if not rows: return await interaction.response.send_message("No recorded tournament wins yet.", ephemeral=True)
+    if not rows: return await interaction.response.send_message("No wins yet.", ephemeral=True)
     
     def name_for(uid: int) -> str:
         m = guild.get_member(uid)
         return m.display_name if m else f"<user {uid}>"
 
     total_wins = sum(r["wins"] for r in rows)
-    lines_top3 = [f"**{name_for(r['user_id'])}** — {r['wins']} wins" for r in rows[:3]]
-    embed_top = discord.Embed(title="🏆 Top 3 MugWar Champs", description="\n".join(lines_top3), colour=discord.Colour.gold())
-    
+    top3 = rows[:3]
+    lines_top3 = [f"**{name_for(r['user_id'])}** — {r['wins']} wins" for r in top3]
     lines_crown = [f"**{name_for(r['user_id'])}** — {r['wins']} wins = {r['wins']*2} WL 🎁" for r in rows]
-    embed_crown = discord.Embed(title="👑 Crown Holder 👑", description="\n".join(lines_crown) + f"\n\n**Total WL gifts awarded: {total_wins*2}**", colour=discord.Colour.gold())
 
+    embed_top = discord.Embed(title="🏆 Top 3 MugWar Champs", description="\n".join(lines_top3), colour=discord.Colour.gold())
+    embed_crown = discord.Embed(title="👑 Crown Holder 👑", description="\n".join(lines_crown) + f"\n\n**Total WL gifts awarded: {total_wins*2}**", colour=discord.Colour.gold())
+    
     ctx = build_banter_context(interaction)
-    close_line = await ai_banter("season_close", killer_name=interaction.user.display_name, extra_context=ctx, dark_mode=get_guild_config(guild.id).dark_mode, tournament=True)
-    embed_close = discord.Embed(title="✅ MugWar Over", description=f"Season ran for **{total_wins} games**.\n\n{close_line}\n\nPrizes handled by **{interaction.user.display_name}**", colour=discord.Colour.green())
+    close_roast = await ai_banter("season_close", killer_name=interaction.user.display_name, extra_context=ctx, dark_mode=get_guild_config(guild.id).dark_mode, tournament=True)
+    embed_close = discord.Embed(title="✅ MugWar Officially Over", description=f"Season ran for {total_wins} games.\n\n{close_roast}\n\nPrizes handled by **{interaction.user.display_name}**", colour=discord.Colour.green())
 
     await interaction.response.send_message(embed=embed_top)
     await interaction.followup.send(embed=embed_crown)
@@ -479,11 +461,11 @@ async def mugoff_cmd(interaction: discord.Interaction):
     view = MugOffJoinView(interaction.user, game_cfg, gs)
     await interaction.response.send_message(embed=embed, view=view)
     view.message = await interaction.original_response()
-    asyncio.create_task(join_countdown(interaction, view, gs))
+    asyncio.create_task(join_countdown_task(interaction, view, gs))
 
-# ------------- Core Game Loops -------------
+# ------------- Core Game Logic (Restored Full Logic) -------------
 
-async def join_countdown(interaction, view, gs):
+async def join_countdown_task(interaction, view, gs):
     channel = interaction.channel; guild = interaction.guild
     remaining = 60
     while remaining > 0:
@@ -503,30 +485,34 @@ async def join_countdown(interaction, view, gs):
         prize_line = await ai_banter("prize_pool", dark_mode=gs.config.dark_mode, tournament=True)
         await channel.send(embed=discord.Embed(title="💰 Mug-Off Prize Pool 💰", description=f"**Reward:** 1 WIN = 2 WL 🎁\n**Headcount:** {len(gs.players)}\n**Chapter:** {guild.name}\n**Rights:** {prize_line}", colour=mugoff_embed_colour(gs.config.dark_mode)))
 
-    await channel.send("🔒 **Lobby Locked.**")
-    await run_mugoff_game(channel, guild, gs)
+    await channel.send("🔒 **Lobby Locked.** Let the roasts begin.")
+    await run_mugoff_game_loop(channel, guild, gs)
 
-async def run_mugoff_game(channel, guild, gs):
+async def run_mugoff_game_loop(channel, guild, gs):
     def strike_names(text: str, names: List[str]) -> str:
         for name in names:
-            if name: text = text.replace(name, f"~~{name}~~")
+            if name: 
+                # Case-insensitive replacement for robust strikethrough
+                pattern = re.compile(re.escape(name), re.IGNORECASE)
+                text = pattern.sub(f"~~{name}~~", text)
         return text
 
     gs.alive_ids = list(gs.players); random.shuffle(gs.alive_ids)
 
     while len(gs.alive_ids) > 1:
-        await asyncio.sleep(5)
+        await asyncio.sleep(6)
         gs.round_number += 1
 
         if gs.dead_ids and random.random() < 0.15:
-            await do_revive_event(channel, guild, gs)
-            await asyncio.sleep(2)
+            await do_revive_event_weighted(channel, guild, gs)
+            await asyncio.sleep(3)
 
+        # Weighted Danger shielding system
         wins_data = {r["user_id"]: r["wins"] for r in get_wins_for_guild(guild.id)}
-        loudness_data = loudness_tracker.get(guild.id, {})
+        loud_data = loudness_tracker.get(guild.id, {})
 
         def get_danger_weight(uid: int) -> float:
-            w = 10.0 + (wins_data.get(uid, 0) * 5.0) - (loudness_data.get(uid, 0) * 2.0)
+            w = 10.0 + (wins_data.get(uid, 0) * 5.0) - (loud_data.get(uid, 0) * 2.0)
             return max(1.0, w)
 
         round_used = set(); round_lines = []
@@ -543,22 +529,21 @@ async def run_mugoff_game(channel, guild, gs):
                 k_id = random.choices(eligible, weights=danger_weights, k=1)[0]; v_ids = [k_id]; ev = "self_kill"
             elif (not gs.config.survival_mode) and roll < 0.35 and len(eligible) >= 3: # Two kill
                 v1 = random.choices(eligible, weights=danger_weights, k=1)[0]
-                rem = [u for u in eligible if u != v1]
-                v2 = random.choices(rem, weights=[get_danger_weight(u) for u in rem], k=1)[0]
+                rem = [u for u in eligible if u != v1]; v2 = random.choices(rem, weights=[get_danger_weight(u) for u in rem], k=1)[0]
                 v_ids = [v1, v2]; k_id = random.choice([u for u in eligible if u not in v_ids]); ev = "two_kill"
             else: # Solo kill
                 v_id = random.choices(eligible, weights=danger_weights, k=1)[0]; v_ids = [v_id]; k_id = random.choice([u for u in eligible if u not in v_id]); ev = "solo_kill"
 
-            killer_m = guild.get_member(k_id)
-            k_nm = killer_m.display_name if killer_m else f"User_{k_id}"
-            v_nms = [guild.get_member(v).display_name if guild.get_member(v) else f"User_{v}" for v in v_ids]
+            killer_m = guild.get_member(k_id); k_nm = killer_m.display_name if killer_m else f"User_{k_id}"
+            v_members = [guild.get_member(v) for v in v_ids]
+            v_nms = [vm.display_name if vm else f"User_{v_ids[i]}" for i, vm in enumerate(v_members)]
 
             for vid in v_ids:
                 if vid in gs.alive_ids:
                     gs.alive_ids.remove(vid); gs.dead_ids.append(vid); gs.death_round[vid] = gs.round_number
 
             banter = await ai_banter(ev, k_nm, " and ".join(v_nms), build_banter_context(channel), gs.config.dark_mode)
-            # strike names logic re-applied
+            # Re-applying visual strikethrough (Fix for image_4113de.png)
             round_lines.append(f" | {strike_names(banter, v_nms)}")
             round_used.update({k_id, *v_ids})
 
@@ -566,16 +551,15 @@ async def run_mugoff_game(channel, guild, gs):
             footer = await ai_banter("status_footer", None, None, build_banter_context(channel), gs.config.dark_mode)
             await channel.send(embed=discord.Embed(title=f"Round {gs.round_number}", description="\n".join(round_lines), colour=mugoff_embed_colour(gs.config.dark_mode)).set_footer(text=f"{len(gs.alive_ids)} alive — {footer}"))
 
-    await handle_game_end(channel, guild, gs)
+    await handle_game_end_logic(channel, guild, gs)
 
-async def do_revive_event(channel: discord.TextChannel, guild: discord.Guild, gs: GameState):
+async def do_revive_event_weighted(channel: discord.TextChannel, guild: discord.Guild, gs: GameState):
     candidates = [uid for uid in gs.dead_ids if uid not in gs.revived_once]
     if not candidates: return
     beggars = revive_beggars.get(guild.id, set())
     weights = []
     for uid in candidates:
-        died_on = gs.death_round.get(uid, gs.round_number)
-        base = max(1.0, 8.0 - died_on)
+        base = max(1.0, 8.0 - gs.death_round.get(uid, gs.round_number))
         if uid in beggars: base += 3.0
         weights.append(base)
     revived_id = random.choices(candidates, weights=weights, k=1)[0]
@@ -585,19 +569,33 @@ async def do_revive_event(channel: discord.TextChannel, guild: discord.Guild, gs
     await channel.send(embed=discord.Embed(title="🩺 Revival Alert", description=f"**{nm}** is back!\n{banter}", colour=mugoff_embed_colour(gs.config.dark_mode)))
     if revived_id in beggars: beggars.remove(revived_id)
 
-async def handle_game_end(channel, guild, gs):
+async def handle_game_end_logic(channel, guild, gs):
     if not gs.alive_ids: return
     winner_id = gs.alive_ids[0]; m = guild.get_member(winner_id); w_nm = m.display_name if m else f"User_{winner_id}"
     banter = await ai_banter("winner", w_nm, None, build_banter_context(channel), gs.config.dark_mode)
-    await channel.send(embed=discord.Embed(title="Verdict", description=f"👑 **Winner:** {w_nm}\n{banter}", colour=discord.Colour.gold()))
+    await channel.send(embed=discord.Embed(title="👑 MUG-OFF CHAMPION 👑", description=f"**{w_nm}** stands alone!\n{banter}", colour=discord.Colour.gold()))
     if gs.config.tournament_mode:
         record_win(guild.id, winner_id)
         rows = get_wins_for_guild(guild.id)
         lb = "\n".join([f"**{(guild.get_member(r['user_id']).display_name if guild.get_member(r['user_id']) else r['user_id'])}**: {r['wins']} wins" for r in rows])
         await channel.send(embed=discord.Embed(title="👑 Crown Holder 👑", description=lb, colour=discord.Colour.gold()))
         await channel.send(embed=discord.Embed(title="🎁 Winner's Prize", description=f"**{w_nm}** — 1 WIN = 2 WL 🎁", colour=discord.Colour.gold()))
-
     active_games.pop(channel.id, None); loudness_tracker.get(guild.id, {}).clear()
+
+class MugOffJoinView(discord.ui.View):
+    def __init__(self, host, game_cfg, game_state):
+        super().__init__(timeout=None)
+        self.game_state = game_state; self.message = None; self.locked = False
+    @discord.ui.button(label="⚔️ Join Mug-Off", style=discord.ButtonStyle.primary)
+    async def join_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if self.locked: return await interaction.response.send_message("Closed.", ephemeral=True)
+        if interaction.user.id in self.game_state.players: return await interaction.response.send_message("In already.", ephemeral=True)
+        self.game_state.players.append(interaction.user.id)
+        await interaction.response.send_message("Joined!", ephemeral=True)
+        if self.message:
+            names = [interaction.guild.get_member(uid).display_name for uid in self.game_state.players if interaction.guild.get_member(uid)]
+            embed = self.message.embeds[0]; embed.set_field_at(0, name="Players joined", value=", ".join(names) or "None", inline=False)
+            await self.message.edit(embed=embed)
 
 @bot.event
 async def on_ready():
