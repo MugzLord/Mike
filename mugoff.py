@@ -1,7 +1,7 @@
 import os
 import asyncio
 import random
-import sqlite3
+import aiosqlite
 import re
 import traceback
 from dataclasses import dataclass, field
@@ -56,61 +56,52 @@ async def get_display_name(guild, user_id):
     member_name_cache[cache_key] = name
     return name
 
-# ------------- DB helpers -------------
+# ------------- DB helpers (ASYNCHRONOUS FIX) -------------
 
-def db():
-    con = sqlite3.connect(DB_PATH)
-    con.row_factory = sqlite3.Row
-    return con
-
-def init_db():
-    con = db(); cur = con.cursor()
-    cur.execute(
-        """
-        CREATE TABLE IF NOT EXISTS wins (
-            guild_id INTEGER NOT NULL,
-            user_id  INTEGER NOT NULL,
-            wins     INTEGER NOT NULL DEFAULT 0,
-            PRIMARY KEY (guild_id, user_id)
+async def init_db():
+    async with aiosqlite.connect(DB_PATH) as con:
+        await con.execute(
+            """
+            CREATE TABLE IF NOT EXISTS wins (
+                guild_id INTEGER NOT NULL,
+                user_id  INTEGER NOT NULL,
+                wins     INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (guild_id, user_id)
+            )
+            """
         )
-        """
-    )
-    con.commit()
-    con.close()
+        await con.commit()
 
-def record_win(guild_id: int, user_id: int, amount: int = 1):
-    con = db(); cur = con.cursor()
-    cur.execute(
-        """
-        INSERT INTO wins (guild_id, user_id, wins)
-        VALUES (?, ?, ?)
-        ON CONFLICT(guild_id, user_id)
-        DO UPDATE SET wins = wins + excluded.wins
-        """,
-        (guild_id, user_id, amount),
-    )
-    con.commit()
-    con.close()
+async def record_win(guild_id: int, user_id: int, amount: int = 1):
+    async with aiosqlite.connect(DB_PATH) as con:
+        await con.execute(
+            """
+            INSERT INTO wins (guild_id, user_id, wins)
+            VALUES (?, ?, ?)
+            ON CONFLICT(guild_id, user_id)
+            DO UPDATE SET wins = wins + excluded.wins
+            """,
+            (guild_id, user_id, amount),
+        )
+        await con.commit()
 
-def get_wins_for_guild(guild_id: int):
-    con = db(); cur = con.cursor()
-    cur.execute("SELECT user_id, wins FROM wins WHERE guild_id=? ORDER BY wins DESC", (guild_id,))
-    rows = cur.fetchall()
-    con.close()
-    return rows
+async def get_wins_for_guild(guild_id: int):
+    async with aiosqlite.connect(DB_PATH) as con:
+        con.row_factory = aiosqlite.Row
+        async with con.execute("SELECT user_id, wins FROM wins WHERE guild_id=? ORDER BY wins DESC", (guild_id,)) as cur:
+            return await cur.fetchall()
 
-def clear_wins_for_guild(guild_id: int):
-    con = db(); cur = con.cursor()
-    cur.execute("DELETE FROM wins WHERE guild_id=?", (guild_id,))
-    con.commit()
-    con.close()
+async def clear_wins_for_guild(guild_id: int):
+    async with aiosqlite.connect(DB_PATH) as con:
+        await con.execute("DELETE FROM wins WHERE guild_id=?", (guild_id,))
+        await con.commit()
 
-def get_games_played(guild_id: int) -> int:
-    con = db(); cur = con.cursor()
-    cur.execute("SELECT COALESCE(SUM(wins),0) AS total FROM wins WHERE guild_id=?", (guild_id,))
-    row = cur.fetchone()
-    con.close()
-    return int(row["total"]) if row else 0
+async def get_games_played(guild_id: int) -> int:
+    async with aiosqlite.connect(DB_PATH) as con:
+        con.row_factory = aiosqlite.Row
+        async with con.execute("SELECT COALESCE(SUM(wins),0) AS total FROM wins WHERE guild_id=?", (guild_id,)) as cur:
+            row = await cur.fetchone()
+            return int(row["total"]) if row else 0
 
 # ------------- Per-guild config & runtime state -------------
 
@@ -166,6 +157,16 @@ class GameState:
 
 active_games: Dict[int, GameState] = {}
 
+# ------------- Utility -------------
+
+def mugoff_embed_colour(dark: bool):
+    return discord.Colour.from_rgb(45, 0, 0) if dark else discord.Colour.blue()
+
+def build_banter_context(channel):
+    # Logic for extracting chat buffer context if you want OpenAI to know what's being said
+    lines = chat_buffers.get(channel.id, [])
+    return " ".join(lines[-5:]) if lines else ""
+
 # ------------- OpenAI HTTP helper -------------
 
 async def call_openai_chat(system_prompt: str, user_prompt: str) -> Optional[str]:
@@ -214,11 +215,9 @@ async def ai_banter(event_type: str, killer_name: Optional[str] = None, victim_n
     if not OPENAI_API_KEY: return basic_fallback_banter(event_type, killer_name, victim_name)
 
     if event_type == "status_footer":
-        # Simplified specialized prompt for footers to prevent labels leaking
         system_prompt = "Generate ONLY a 1-2 word mood label for a Discord game (e.g. 'pure chaos', 'messy lobby'). No labels, no punctuation."
         user_prompt = f"Context: {extra_context}"
     else:
-        # Main roast persona
         mode = "Dark AP+ Mode: Sultry, teasing, flirtatious with double meanings." if dark_mode else "Normal Mode: Snarky ego slaps, IMVU/Discord drama vibes."
         naming = "YAELI / ELI RULE: Refer to her ONLY as 'Yaeli' or 'Eli'. NEVER use 'sugar mum' or benefactor terms."
         system_prompt = (
@@ -260,11 +259,12 @@ async def mugoff_topic(interaction: discord.Interaction):
 @bot.tree.command(name="mugwar_off", description="(Admin) End MugWar season.")
 async def mugwar_off(interaction: discord.Interaction):
     if not interaction.user.guild_permissions.administrator: return await interaction.response.send_message("Admins only.", ephemeral=True)
-    rows = get_wins_for_guild(interaction.guild.id)
+    rows = await get_wins_for_guild(interaction.guild.id)
     if not rows: return await interaction.response.send_message("No wins recorded.", ephemeral=True)
     
     msg = "**MugWar Season Results:**\n" + "\n".join([f"<@{r['user_id']}>: {r['wins']} wins" for r in rows])
-    await interaction.response.send_message(msg); clear_wins_for_guild(interaction.guild.id)
+    await interaction.response.send_message(msg)
+    await clear_wins_for_guild(interaction.guild.id)
 
 @bot.tree.command(name="mugoff", description="Start a game.")
 async def mugoff_cmd(interaction: discord.Interaction):
@@ -272,7 +272,8 @@ async def mugoff_cmd(interaction: discord.Interaction):
     if interaction.channel.id in active_games: return await interaction.response.send_message("Game running.", ephemeral=True)
     
     cfg = get_guild_config(interaction.guild.id)
-    current_game = (get_games_played(interaction.guild.id) + 1) if cfg.tournament_mode else None
+    played = await get_games_played(interaction.guild.id)
+    current_game = (played + 1) if cfg.tournament_mode else None
     game_cfg = GameConfig(
         dark_mode=cfg.dark_mode, tournament_mode=cfg.tournament_mode,
         survival_mode=cfg.survival_mode, topic=cfg.topic,
@@ -294,41 +295,46 @@ async def mugoff_cmd(interaction: discord.Interaction):
 # ------------- Logic Loops -------------
 
 async def join_countdown_task(channel, view, gs):
-    for sec in [30, 15]:
-        await asyncio.sleep(22) # Wait for checkpoints
-        if gs.started: break
+    try:
+        for sec in [30, 15]:
+            await asyncio.sleep(22) # Wait for checkpoints
+            if gs.started: break
+            
+            line = await ai_banter(f"join_{sec}", extra_context=build_banter_context(channel), dark_mode=gs.config.dark_mode)
+            
+            title = f"⏳ Lobby Open! ({sec}s)"
+            if gs.config.tournament_mode: title = f"⏳ MugWar Game {gs.config.current_game_number} ({sec}s)"
+            
+            embed = discord.Embed(title=title, description=f"{line}\n\nTap **[⚔️ Join Mug-Off]({view.message.jump_url})** to enter.", colour=mugoff_embed_colour(gs.config.dark_mode))
+            await channel.send(embed=embed)
+
+        await asyncio.sleep(15)
+        view.locked = True; gs.started = True
+        for child in view.children: child.disabled = True
+        if view.message: await view.message.edit(view=view)
         
-        # RESTORED: Unique countdown roasts for 30s/15s
-        line = await ai_banter(f"join_{sec}", extra_context=build_banter_context(channel), dark_mode=gs.config.dark_mode)
+        if len(gs.players) < 2:
+            await channel.send("❌ Not enough players.")
+            return
+
+        # CRITICAL: Fetch all names ONCE to prevent game loop crash
+        await pre_cache_members(channel.guild, gs.players)
+
+        if gs.config.tournament_mode:
+            await channel.send(embed=discord.Embed(title="💰 Prize Pool", description=f"**Reward:** 1 WIN = 2 WL 🎁\n**Chapter:** {channel.guild.name}", colour=mugoff_embed_colour(gs.config.dark_mode)))
+
+        # Lobby Roast
+        target_name = await get_display_name(channel.guild, random.choice(gs.players))
+        locked_line = await ai_banter("players_locked", killer_name=target_name, dark_mode=gs.config.dark_mode)
         
-        title = f"⏳ Lobby Open! ({sec}s)"
-        if gs.config.tournament_mode: title = f"⏳ MugWar Game {gs.config.current_game_number} ({sec}s)"
+        title = f"🔒 Game {gs.config.current_game_number} Locked" if gs.config.tournament_mode else "🔒 Lobby Locked"
+        await channel.send(embed=discord.Embed(title=title, description=f"**{len(gs.players)} locked in.**\n{locked_line}", colour=mugoff_embed_colour(gs.config.dark_mode)))
         
-        embed = discord.Embed(title=title, description=f"{line}\n\nTap **[⚔️ Join Mug-Off]({view.message.jump_url})** to enter.", colour=mugoff_embed_colour(gs.config.dark_mode))
-        await channel.send(embed=embed)
-
-    await asyncio.sleep(15)
-    view.locked = True; gs.started = True
-    for child in view.children: child.disabled = True
-    if view.message: await view.message.edit(view=view)
-    
-    if len(gs.players) < 2:
-        await channel.send("❌ Not enough players."); active_games.pop(gs.channel_id, None); return
-
-    # CRITICAL: Fetch all names ONCE to prevent game loop crash
-    await pre_cache_members(channel.guild, gs.players)
-
-    if gs.config.tournament_mode:
-        await channel.send(embed=discord.Embed(title="💰 Prize Pool", description=f"**Reward:** 1 WIN = 2 WL 🎁\n**Chapter:** {channel.guild.name}", colour=mugoff_embed_colour(gs.config.dark_mode)))
-
-    # RESTORED: Lobby Roast
-    target_name = await get_display_name(channel.guild, random.choice(gs.players))
-    locked_line = await ai_banter("players_locked", killer_name=target_name, dark_mode=gs.config.dark_mode)
-    
-    title = f"🔒 Game {gs.config.current_game_number} Locked" if gs.config.tournament_mode else "🔒 Lobby Locked"
-    await channel.send(embed=discord.Embed(title=title, description=f"**{len(gs.players)} locked in.**\n{locked_line}", colour=mugoff_embed_colour(gs.config.dark_mode)))
-    
-    await run_game_loop(channel, gs)
+        await run_game_loop(channel, gs)
+    finally:
+        # Cleanup in case game loop never starts
+        if not gs.started or len(gs.players) < 2:
+            active_games.pop(gs.channel_id, None)
 
 async def run_game_loop(channel, gs):
     def strike_names(text: str, names: List[str]) -> str:
@@ -351,7 +357,8 @@ async def run_game_loop(channel, gs):
                 await asyncio.sleep(3)
 
             # WEIGHTED DANGER
-            wins_data = {r["user_id"]: r["wins"] for r in get_wins_for_guild(guild.id)}
+            rows = await get_wins_for_guild(guild.id)
+            wins_data = {r["user_id"]: r["wins"] for r in rows}
             loud_data = loudness_tracker.get(guild.id, {})
 
             def get_weight(uid: int) -> float:
@@ -397,7 +404,10 @@ async def run_game_loop(channel, gs):
 
     except Exception as e:
         print(f"STUCK FIX: {e}"); traceback.print_exc()
-        await channel.send("⚠️ The loop glitched. Resetting."); active_games.pop(gs.channel_id, None)
+        await channel.send("⚠️ The loop glitched. Resetting.")
+    finally:
+        active_games.pop(gs.channel_id, None)
+        loudness_tracker.get(gs.guild_id, {}).clear()
 
 async def do_revive(channel, gs):
     candidates = [uid for uid in gs.dead_ids if uid not in gs.revived_once]
@@ -416,11 +426,10 @@ async def handle_end(channel, gs):
     banter = await ai_banter("winner", w_nm, dark_mode=gs.config.dark_mode)
     await channel.send(embed=discord.Embed(title="Winner!", description=f"👑 **{w_nm}** won!\n{banter}", colour=discord.Colour.gold()))
     if gs.config.tournament_mode:
-        record_win(gs.guild_id, w_id)
-        rows = get_wins_for_guild(gs.guild_id)
+        await record_win(gs.guild_id, w_id)
+        rows = await get_wins_for_guild(gs.guild_id)
         lb = "\n".join([f"**{await get_display_name(channel.guild, r['user_id'])}**: {r['wins']}" for r in rows[:5]])
         await channel.send(embed=discord.Embed(title="👑 Leaderboard", description=lb, colour=discord.Colour.gold()))
-    active_games.pop(gs.channel_id, None); loudness_tracker.get(gs.guild_id, {}).clear()
 
 # ------------- Views & UI -------------
 
@@ -444,7 +453,7 @@ class MugoffConfigModal(discord.ui.Modal, title="Mug-Off Config"):
     game_type = discord.ui.TextInput(label="Game type (standard / survival)", required=False)
     target_games = discord.ui.TextInput(label="Target games for MugWar", required=False)
     async def on_submit(self, interaction):
-        await interaction.response.defer(ephemeral=True) # Prevent "Something went wrong"
+        await interaction.response.defer(ephemeral=True)
         cfg = get_guild_config(interaction.guild.id)
         t_raw = self.tournament.value.lower()
         if t_raw in ["on", "yes"]: cfg.tournament_mode = True
@@ -463,7 +472,13 @@ class MugoffTopicModal(discord.ui.Modal, title="Set Banter Topic"):
 
 @bot.event
 async def on_ready():
-    init_db(); await bot.tree.sync()
+    await init_db()
+    for guild in bot.guilds:
+        try:
+            await guild.chunk() # Cache all names on startup
+        except:
+            pass
+    await bot.tree.sync()
     print(f"Mug-Off Online: {bot.user}")
 
 if __name__ == "__main__":
