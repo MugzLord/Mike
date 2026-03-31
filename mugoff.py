@@ -274,7 +274,7 @@ async def force_sync(ctx):
     except Exception as e:
         await ctx.send(f"❌ Sync error: {e}")
 
-@bot.tree.command(name="mugoff_config", description="(Admin) Set mode and tournament.")
+@bot.tree.command(name="mugoff_config", description="(Admin) Set MugWar mode.")
 async def mugoff_config(interaction: discord.Interaction):
     if not interaction.user.guild_permissions.administrator: 
         return await interaction.response.send_message("Admins only.", ephemeral=True)
@@ -283,14 +283,13 @@ async def mugoff_config(interaction: discord.Interaction):
     view = MugoffConfigView(interaction.guild.id, cfg)
     
     embed = discord.Embed(
-        title="⚙️ Mug-Off Configuration", 
-        description="Select options below to update server settings.",
+        title="⚙️ MugWar Configuration", 
+        description="Toggle MugWar season mode and set game targets below.",
         colour=mugoff_embed_colour(cfg.dark_mode)
     )
-    embed.add_field(name="Tournament", value="✅ On" if cfg.tournament_mode else "❌ Off", inline=True)
-    embed.add_field(name="Banter Mode", value="🔥 Dark" if cfg.dark_mode else "🧊 Normal", inline=True)
-    embed.add_field(name="Game Type", value="💀 Survival" if cfg.survival_mode else "⚔️ Standard", inline=True)
-    embed.add_field(name="Target Games", value=str(cfg.total_games or TOTAL_TOURNEY_GAMES), inline=True)
+    status = "✅ Active" if cfg.tournament_mode else "❌ Disabled"
+    embed.add_field(name="MugWar Status", value=f"**{status}**", inline=True)
+    embed.add_field(name="Season Target", value=f"**{cfg.total_games or TOTAL_TOURNEY_GAMES} Games**", inline=True)
 
     await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
@@ -496,55 +495,26 @@ class MugoffConfigView(discord.ui.View):
         self.guild_id = guild_id
         self.cfg = cfg
         
-        # Tournament Dropdown
-        self.tourney_select = discord.ui.Select(
-            placeholder="Tournament Mode...",
+        # Combined MugWar Dropdown (Tournament + Survival)
+        self.mugwar_select = discord.ui.Select(
+            placeholder="MugWar Mode...",
             options=[
-                discord.SelectOption(label="On", value="on", emoji="✅", default=cfg.tournament_mode),
-                discord.SelectOption(label="Off", value="off", emoji="❌", default=not cfg.tournament_mode)
+                discord.SelectOption(label="MugWar On", value="on", emoji="⚔️", description="Enables Tournament & Survival mode", default=cfg.tournament_mode),
+                discord.SelectOption(label="MugWar Off", value="off", emoji="❌", description="Disables season features", default=not cfg.tournament_mode)
             ],
             row=0
         )
-        self.tourney_select.callback = self.update_tourney
-        self.add_item(self.tourney_select)
-        
-        # Banter Dropdown
-        self.banter_select = discord.ui.Select(
-            placeholder="Banter Mode...",
-            options=[
-                discord.SelectOption(label="Normal", value="normal", emoji="🧊", default=not cfg.dark_mode),
-                discord.SelectOption(label="Dark", value="dark", emoji="🔥", default=cfg.dark_mode)
-            ],
-            row=1
-        )
-        self.banter_select.callback = self.update_banter
-        self.add_item(self.banter_select)
-        
-        # Game Type Dropdown
-        self.type_select = discord.ui.Select(
-            placeholder="Game Type...",
-            options=[
-                discord.SelectOption(label="Standard", value="standard", emoji="⚔️", default=not cfg.survival_mode),
-                discord.SelectOption(label="Survival", value="survival", emoji="💀", default=cfg.survival_mode)
-            ],
-            row=2
-        )
-        self.type_select.callback = self.update_type
-        self.add_item(self.type_select)
+        self.mugwar_select.callback = self.update_mugwar
+        self.add_item(self.mugwar_select)
 
-    async def update_tourney(self, interaction: discord.Interaction):
-        self.cfg.tournament_mode = self.tourney_select.values[0] == "on"
-        await interaction.response.send_message(f"✅ Tournament mode set to **{self.tourney_select.values[0]}**.", ephemeral=True)
+    async def update_mugwar(self, interaction: discord.Interaction):
+        is_on = self.mugwar_select.values[0] == "on"
+        self.cfg.tournament_mode = is_on
+        self.cfg.survival_mode = is_on # MugWar mode implies survival logic
+        status = "Enabled" if is_on else "Disabled"
+        await interaction.response.send_message(f"✅ MugWar mode **{status}**.", ephemeral=True)
 
-    async def update_banter(self, interaction: discord.Interaction):
-        self.cfg.dark_mode = self.banter_select.values[0] == "dark"
-        await interaction.response.send_message(f"✅ Banter mode set to **{self.banter_select.values[0]}**.", ephemeral=True)
-
-    async def update_type(self, interaction: discord.Interaction):
-        self.cfg.survival_mode = self.type_select.values[0] == "survival"
-        await interaction.response.send_message(f"✅ Game type set to **{self.type_select.values[0]}**.", ephemeral=True)
-
-    @discord.ui.button(label="Set Target Games", style=discord.ButtonStyle.secondary, emoji="🎯", row=3)
+    @discord.ui.button(label="Set Season Target", style=discord.ButtonStyle.secondary, emoji="🎯", row=1)
     async def set_target(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.send_modal(MugoffTargetModal(self.cfg))
 
