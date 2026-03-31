@@ -209,6 +209,9 @@ def basic_fallback_banter(event_type: str, killer_name: Optional[str] = None, vi
     k = killer_name or "Someone"
     v = victim_name or "the lobby"
     
+    if event_type == "status_footer":
+        return random.choice(["pure chaos", "ego check", "rising heat", "messy lobby", "absolute tension", "drama central"])
+
     if event_type.startswith("join_"):
         return random.choice([
             "Tap in before the swords lock.", "miss the entry, miss the drama.", 
@@ -229,21 +232,32 @@ async def ai_banter(event_type: str, killer_name: Optional[str] = None, victim_n
     if not OPENAI_API_KEY: return basic_fallback_banter(event_type, killer_name, victim_name)
 
     if event_type == "status_footer":
-        system_prompt = "Generate ONLY a 1-2 word mood label for a Discord game (e.g. 'pure chaos', 'messy lobby'). No labels, no punctuation."
-        user_prompt = f"Context: {extra_context}"
+        system_prompt = (
+            "You are a snarky game commentator. Generate a 1-2 word vibe for the current round (e.g., 'total mayhem', 'pure tension'). "
+            "STRICT: No punctuation, NO labels, NO questions. DO NOT mention 'mood', 'label', 'AI', 'OpenAI', or ask for context. Just the 1-2 words."
+        )
+        user_prompt = f"Game context: {extra_context if extra_context else 'An intense elimination game is happening.'}"
     else:
         mode = "Dark AP+ Mode: Sultry, teasing, flirtatious with double meanings." if dark_mode else "Normal Mode: Snarky ego slaps, IMVU/Discord drama vibes."
         naming = "YAELI / ELI RULE: Refer to her ONLY as 'Yaeli' or 'Eli'. NEVER use 'sugar mum' or benefactor terms."
         system_prompt = (
             f"You are Mug-Off, a snarky British voice. {mode} {naming} "
-            "STRICT LIMIT: ONE short, witty sentence (Max 25 words). No emojis. "
-            "STRICT FORBIDDEN: NEVER use the word 'ROAST' or 'ROASTING'. Never include labels like 'Banter:' or 'Footer:'."
+            "STRICT: ONE short, witty sentence (Max 25 words). No emojis. "
+            "STRICT FORBIDDEN: Never mention being an AI, a language model, or OpenAI. Never mention 'mood label' or 'banter'. "
+            "Just speak as the character."
         )
         user_prompt = f"Event: {event_type}. User1: {killer_name}. User2: {victim_name}. Context: {extra_context}"
 
     line = await call_openai_chat(system_prompt, user_prompt)
     
-    if not line or "buffer" in line.lower() or "footer" in line.lower():
+    # FORBIDDEN WORD LIST (Meta scrubbing)
+    forbidden_keywords = [
+        "mood label", "label", "openai", "ai model", "language model", 
+        "provide context", "scenario", "as an ai", "banter:", "footer:"
+    ]
+    
+    # Scrubbing logic: if any forbidden meta-talk is found, trigger the fallback
+    if not line or any(word in line.lower() for word in forbidden_keywords) or (event_type == "status_footer" and len(line.split()) > 4):
         return basic_fallback_banter(event_type, killer_name, victim_name)
     
     return line
