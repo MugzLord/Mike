@@ -1,7 +1,7 @@
 import os
 import asyncio
 import random
-import aiosqlite
+import sqlite3
 import re
 import traceback
 from dataclasses import dataclass, field
@@ -56,11 +56,11 @@ async def get_display_name(guild, user_id):
     member_name_cache[cache_key] = name
     return name
 
-# ------------- DB helpers (ASYNCHRONOUS FIX) -------------
+# ------------- DB helpers (NON-BLOCKING FIX USING BUILT-IN SQLITE) -------------
 
-async def init_db():
-    async with aiosqlite.connect(DB_PATH) as con:
-        await con.execute(
+def _sync_init_db():
+    with sqlite3.connect(DB_PATH) as con:
+        con.execute(
             """
             CREATE TABLE IF NOT EXISTS wins (
                 guild_id INTEGER NOT NULL,
@@ -70,11 +70,14 @@ async def init_db():
             )
             """
         )
-        await con.commit()
+        con.commit()
 
-async def record_win(guild_id: int, user_id: int, amount: int = 1):
-    async with aiosqlite.connect(DB_PATH) as con:
-        await con.execute(
+async def init_db():
+    await asyncio.to_thread(_sync_init_db)
+
+def _sync_record_win(guild_id, user_id, amount):
+    with sqlite3.connect(DB_PATH) as con:
+        con.execute(
             """
             INSERT INTO wins (guild_id, user_id, wins)
             VALUES (?, ?, ?)
@@ -83,25 +86,37 @@ async def record_win(guild_id: int, user_id: int, amount: int = 1):
             """,
             (guild_id, user_id, amount),
         )
-        await con.commit()
+        con.commit()
+
+async def record_win(guild_id: int, user_id: int, amount: int = 1):
+    await asyncio.to_thread(_sync_record_win, guild_id, user_id, amount)
+
+def _sync_get_wins(guild_id):
+    with sqlite3.connect(DB_PATH) as con:
+        con.row_factory = sqlite3.Row
+        cur = con.execute("SELECT user_id, wins FROM wins WHERE guild_id=? ORDER BY wins DESC", (guild_id,))
+        return [dict(row) for row in cur.fetchall()]
 
 async def get_wins_for_guild(guild_id: int):
-    async with aiosqlite.connect(DB_PATH) as con:
-        con.row_factory = aiosqlite.Row
-        async with con.execute("SELECT user_id, wins FROM wins WHERE guild_id=? ORDER BY wins DESC", (guild_id,)) as cur:
-            return await cur.fetchall()
+    return await asyncio.to_thread(_sync_get_wins, guild_id)
+
+def _sync_clear_wins(guild_id):
+    with sqlite3.connect(DB_PATH) as con:
+        con.execute("DELETE FROM wins WHERE guild_id=?", (guild_id,))
+        con.commit()
 
 async def clear_wins_for_guild(guild_id: int):
-    async with aiosqlite.connect(DB_PATH) as con:
-        await con.execute("DELETE FROM wins WHERE guild_id=?", (guild_id,))
-        await con.commit()
+    await asyncio.to_thread(_sync_clear_wins, guild_id)
+
+def _sync_get_games_played(guild_id):
+    with sqlite3.connect(DB_PATH) as con:
+        con.row_factory = sqlite3.Row
+        cur = con.execute("SELECT COALESCE(SUM(wins),0) AS total FROM wins WHERE guild_id=?", (guild_id,))
+        row = cur.fetchone()
+        return int(row["total"]) if row else 0
 
 async def get_games_played(guild_id: int) -> int:
-    async with aiosqlite.connect(DB_PATH) as con:
-        con.row_factory = aiosqlite.Row
-        async with con.execute("SELECT COALESCE(SUM(wins),0) AS total FROM wins WHERE guild_id=?", (guild_id,)) as cur:
-            row = await cur.fetchone()
-            return int(row["total"]) if row else 0
+    return await asyncio.to_thread(_sync_get_games_played, guild_id)
 
 # ------------- Per-guild config & runtime state -------------
 
@@ -163,7 +178,6 @@ def mugoff_embed_colour(dark: bool):
     return discord.Colour.from_rgb(45, 0, 0) if dark else discord.Colour.blue()
 
 def build_banter_context(channel):
-    # Logic for extracting chat buffer context if you want OpenAI to know what's being said
     lines = chat_buffers.get(channel.id, [])
     return " ".join(lines[-5:]) if lines else ""
 
