@@ -263,7 +263,7 @@ async def ai_banter(event_type: str, killer_name: Optional[str] = None, victim_n
 
     # Post-processing to strip "Looks like" patterns if the AI ignored instructions
     if line:
-        pattern = re.compile(r"^(it )?looks like ", re.IGNORECASE)
+        pattern = re.compile(r"^(it )?(looks|seems) like ", re.IGNORECASE)
         if pattern.match(line):
             line = pattern.sub("", line).strip()
             # Capitalize the new first letter
@@ -425,18 +425,26 @@ async def run_game_loop(channel, gs):
 
             alive_pool = list(gs.alive_ids); random.shuffle(alive_pool)
             round_used = set(); round_lines = []
-            max_ev = 1 if gs.config.survival_mode else max(1, len(alive_pool) // 3)
+            
+            # DYNAMIC EVENT COUNT (Speed logic for many players)
+            if len(alive_pool) > 12:
+                max_ev = 3
+            elif len(alive_pool) > 7:
+                max_ev = 2
+            else:
+                max_ev = 1
 
             for _ in range(max_ev):
                 eligible = [u for u in alive_pool if u not in round_used]
-                if len(eligible) < 2: break
+                # Ensure we don't end the game mid-loop
+                if len(eligible) < 2 or len(gs.alive_ids) <= 1: break
                 
                 roll = random.random()
                 weights = [get_weight(u) for u in eligible]
 
                 if roll < 0.15: # Self kill
                     k_id = random.choices(eligible, weights=weights, k=1)[0]; v_ids = [k_id]; ev = "self_kill"
-                elif (not gs.config.survival_mode) and roll < 0.35 and len(eligible) >= 3: # Two kill
+                elif roll < 0.35 and len(eligible) >= 3: # Two kill
                     v1 = random.choices(eligible, weights=weights, k=1)[0]
                     rem = [u for u in eligible if u != v1]; v2 = random.choices(rem, weights=[get_weight(u) for u in rem], k=1)[0]
                     v_ids = [v1, v2]; k_id = random.choice([u for u in eligible if u not in v_ids]); ev = "two_kill"
