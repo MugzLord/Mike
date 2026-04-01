@@ -174,7 +174,6 @@ class GameState:
     revive_shield: Set[int] = field(default_factory=set)
     started: bool = False
     in_loop: bool = False
-    used_banter: List[str] = field(default_factory=list) # MEMORY FIX: Track used lines
 
 active_games: Dict[int, GameState] = {}
 
@@ -191,7 +190,7 @@ def build_banter_context(channel, topic=""):
     if topic:
         context_parts.append(f"THEME/TOPIC: {topic}")
         if "test" in topic.lower():
-            context_parts.append("NOTE: This is a TEST game. Roast them for playing for zero stakes, but VARY your jokes. Don't mention participation trophies every time.")
+            context_parts.append("NOTE: This is a TEST game. Roast them for playing for zero stakes.")
     
     if lines:
         context_parts.append("Recent Chat History: " + " | ".join(lines[-10:]))
@@ -237,7 +236,7 @@ async def call_openai_chat(system_prompt: str, user_prompt: str) -> Optional[str
         "model": "gpt-4o-mini",
         "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_prompt}],
         "max_tokens": 150, 
-        "temperature": 1.1, # Slightly higher temperature for more variety
+        "temperature": 1.0,
     }
 
     try:
@@ -272,7 +271,7 @@ def basic_fallback_banter(event_type: str, killer_name: Optional[str] = None, vi
     
     return f"{k} just caused absolute chaos on purpose."
 
-async def ai_banter(event_type: str, killer_name: Optional[str] = None, victim_name: Optional[str] = None, extra_context: str = "", dark_mode: bool = True, used_lines: List[str] = None) -> str:
+async def ai_banter(event_type: str, killer_name: Optional[str] = None, victim_name: Optional[str] = None, extra_context: str = "", dark_mode: bool = True) -> str:
     if not OPENAI_API_KEY: return basic_fallback_banter(event_type, killer_name, victim_name)
 
     if event_type == "status_footer":
@@ -284,8 +283,8 @@ async def ai_banter(event_type: str, killer_name: Optional[str] = None, victim_n
     else:
         persona = (
             "You are Mug-Off, a snarky, edgy British voice. Your humor is dark, sharp, and biting. "
-            "You deliver brutal roasts and snarky ego slaps. You monitor chat context and topics "
-            "to find dirt to use in your roasts."
+            "You deliver brutal roasts and snarky ego slaps. You monitor chat context and specific topics "
+            "to find dirt or themes to use in your roasts."
         )
         naming = "YAELI / ELI RULE: Refer to her ONLY as 'Yaeli' or 'Eli'. NEVER use 'sugar mum' or benefactor terms."
         
@@ -293,33 +292,24 @@ async def ai_banter(event_type: str, killer_name: Optional[str] = None, victim_n
         if event_type in ["solo_kill", "two_kill"]:
             role_instruction = (
                 f"IMPORTANT: The winner of this event is {killer_name}. The loser is {victim_name}. "
-                f"Humiliate {victim_name} brutally. Use the context and topic to make it personal. "
+                "Use the provided context and topic to make the roast personal, thematic, and dark. "
+                f"Your sentence must clearly show {killer_name} dominating or humiliating {victim_name}. "
                 "NEVER use placeholders like 'User1' or 'User2'."
             )
         elif event_type == "winner":
-            role_instruction = f"IMPORTANT: {killer_name} is the grand winner. Praise them snarkily while roasting everyone else. NEVER use placeholders like 'User1'."
+            role_instruction = f"IMPORTANT: {killer_name} is the grand winner of the game. Praise them snarkily while roasting everyone else. NEVER use placeholders like 'User1'."
         elif event_type == "season_end":
-            role_instruction = "IMPORTANT: This is the end of the entire MugWar season. Roast the top players listed in the context brutally. NEVER use placeholders like 'User1'."
-
-        # VARIETY FIX: Explicitly forbid repetition and participation trophy cliches
-        variety_instruction = (
-            "CRITICAL: Be original. NEVER repeat concepts, phrasing, or metaphors you've used recently. "
-            "STRICT BAN: Do NOT use phrases like 'participation trophy', 'ambition of a soggy biscuit', or 'absolute mediocrity'. "
-            "If this is a TEST game, find NEW ways to call them losers for playing a trial."
-        )
-
-        history_str = ""
-        if used_lines:
-            history_str = "Recently used jokes (DO NOT REPEAT THESE): " + " | ".join(used_lines[-5:])
+            role_instruction = "IMPORTANT: This is the end of the entire MugWar season. Roast the top players listed in the context and provide a final summary of their performance. NEVER use placeholders like 'User1'."
 
         system_prompt = (
-            f"{persona} {naming} {role_instruction} {variety_instruction} {history_str} "
+            f"{persona} {naming} {role_instruction} "
             "STRICT: ONE short, witty sentence (Max 25 words). No emojis. "
             "CRITICAL: Always use the actual names provided. NEVER output 'User1' or 'User2'. "
             "CRITICAL: Never start your sentence with 'Looks like', 'It looks like', or 'It seems'. Avoid repetitive lead-ins."
-            "STRICT FORBIDDEN: Never mention being an AI, a language model, or OpenAI."
+            "STRICT FORBIDDEN: Never mention being an AI, a language model, or OpenAI. Never mention 'mood label' or 'banter'."
         )
         
+        # Build specific prompt details to avoid confusing the AI with "None" values
         prompt_details = [f"Event: {event_type}"]
         if killer_name: prompt_details.append(f"Victor Name: {killer_name}")
         if victim_name: prompt_details.append(f"Loser Name: {victim_name}")
@@ -328,6 +318,7 @@ async def ai_banter(event_type: str, killer_name: Optional[str] = None, victim_n
         user_prompt = ". ".join(prompt_details)
 
     try:
+        # Wrap AI call in a timeout to prevent the game loop from getting "stuck"
         line = await asyncio.wait_for(call_openai_chat(system_prompt, user_prompt), timeout=15)
     except:
         line = None
@@ -381,6 +372,7 @@ async def mugoff_config(interaction: discord.Interaction):
 @bot.tree.command(name="mugoff_topic", description="(Admin) Set the banter theme.")
 @app_commands.default_permissions(administrator=True)
 async def mugoff_topic(interaction: discord.Interaction):
+    # Modals don't support deferral until after submit
     await interaction.response.send_modal(MugoffTopicModal())
 
 @bot.tree.command(name="mugoff_reset", description="(Admin) Force-clear a stuck game state in this channel.")
@@ -411,9 +403,12 @@ async def mugwar_off(interaction: discord.Interaction):
         gifts = wins * 2
         reward_str = f"({gifts} 🎁)" if not is_test else "(Test Session - No Rewards)"
         lines.append(f"<@{r['user_id']}>: {wins} wins {reward_str}")
+        
+        # Build context for the AI wrap-up
         u_name = await get_display_name(interaction.guild, r['user_id'])
         lb_text_for_ai.append(f"{u_name}: {wins} wins")
         
+    # Get a brutal wrap-up from the AI
     final_summary = await ai_banter("season_end", extra_context=f"Leaderboard: {' | '.join(lb_text_for_ai)}. Mode: {'Test' if is_test else 'Real'}. Topic: {cfg.topic}")
     
     embed = discord.Embed(
@@ -422,6 +417,7 @@ async def mugwar_off(interaction: discord.Interaction):
         colour=discord.Colour.gold()
     )
     
+    # 🎭 NEW: Funny Dark Banter Footers about rewards
     if is_test:
         test_footers = [
             "This was a test, you absolute mugs. Eli is keeping the gifts and laughing at your effort.",
@@ -477,14 +473,14 @@ async def mugoff_cmd(interaction: discord.Interaction):
 
 async def join_countdown_task(channel, view, gs):
     try:
+        # Checkpoints: 30s and 15s marks
         for sleep_dur, sec_label in [(22, 30), (15, 15)]:
             await asyncio.sleep(sleep_dur)
             if gs.started: return
             
-            line = await ai_banter(f"join_{sec_label}", extra_context=build_banter_context(channel, gs.config.topic), used_lines=gs.used_banter)
-            if line: gs.used_banter.append(line)
-            
+            line = await ai_banter(f"join_{sec_label}", extra_context=build_banter_context(channel, gs.config.topic))
             title = f"⏳ MugWar Game {gs.config.current_game_number} ({sec_label}s)"
+            
             embed = discord.Embed(title=title, description=f"{line}\n\nTap **[⚔️ Join Mug-Off]({view.message.jump_url})** to enter.", colour=mugoff_embed_colour(True))
             await channel.send(embed=embed)
 
@@ -500,22 +496,27 @@ async def join_countdown_task(channel, view, gs):
             return
 
         await pre_cache_members(channel.guild, gs.players)
+
+        # Prize Pool notification - Detect Test Mode
         is_test = "test" in (gs.config.topic or "").lower()
         prize_desc = "**Reward:** 1 WIN = 2 WL 🎁" if not is_test else "**Reward:** TEST GAME — No Rewards."
+        
         await channel.send(embed=discord.Embed(title="💰 Prize Pool", description=f"{prize_desc}\n**Chapter:** {channel.guild.name}", colour=mugoff_embed_colour(True)))
 
         target_name = await get_display_name(channel.guild, random.choice(gs.players))
-        locked_line = await ai_banter("players_locked", killer_name=target_name, extra_context=f"Theme: {gs.config.topic}", used_lines=gs.used_banter)
-        if locked_line: gs.used_banter.append(locked_line)
+        locked_line = await ai_banter("players_locked", killer_name=target_name, extra_context=f"Theme: {gs.config.topic}")
         
-        await channel.send(embed=discord.Embed(title=f"🔒 Game {gs.config.current_game_number} Locked", description=f"**{len(gs.players)} locked in.**\n{locked_line}", colour=mugoff_embed_colour(True)))
+        title = f"🔒 Game {gs.config.current_game_number} Locked"
+        await channel.send(embed=discord.Embed(title=title, description=f"**{len(gs.players)} locked in.**\n{locked_line}", colour=mugoff_embed_colour(True)))
         
+        # Mark as in loop so cleanup doesn't fire prematurely
         gs.in_loop = True
         await run_game_loop(channel, gs)
     except Exception:
         traceback.print_exc()
         await channel.send("⚠️ An error occurred during setup. Clearing game state.")
     finally:
+        # Cleanup if logic died before entering the main loop
         if not gs.in_loop:
             active_games.pop(gs.channel_id, None)
 
@@ -534,22 +535,31 @@ async def run_game_loop(channel, gs):
         while len(gs.alive_ids) > 1:
             await asyncio.sleep(6)
             gs.round_number += 1
+
             if gs.dead_ids and random.random() < 0.15:
                 await do_revive(channel, gs)
                 await asyncio.sleep(3)
 
             rows = await get_wins_for_guild(guild.id)
+            # FAIRNESS LOGIC: Players with more wins are more likely to be targeted
             wins_data = {r["user_id"]: r["wins"] for r in rows}
-            alive_pool = list(gs.alive_ids); random.shuffle(alive_pool)
-            round_used, round_lines = set(), []
             
-            max_ev = 3 if len(alive_pool) > 12 else (2 if len(alive_pool) > 7 else 1)
+            alive_pool = list(gs.alive_ids); random.shuffle(alive_pool)
+            round_used = set(); round_lines = []
+            
+            if len(alive_pool) > 12:
+                max_ev = 3
+            elif len(alive_pool) > 7:
+                max_ev = 2
+            else:
+                max_ev = 1
 
             for _ in range(max_ev):
                 eligible = [u for u in alive_pool if u not in round_used]
                 if len(eligible) < 2 or len(gs.alive_ids) <= 1: break
                 
                 roll = random.random()
+                # Targeting weight: Base 10 + (Season Wins * 5). Pros get hunted.
                 weights = [max(1.0, 10.0 + (wins_data.get(u, 0) * 5.0)) for u in eligible]
 
                 if roll < 0.15: # Self kill
@@ -568,18 +578,18 @@ async def run_game_loop(channel, gs):
                     if vid in gs.alive_ids:
                         gs.alive_ids.remove(vid); gs.dead_ids.append(vid); gs.death_round[vid] = gs.round_number
 
-                banter = await ai_banter(ev, k_nm, " and ".join(v_nms), build_banter_context(channel, gs.config.topic), used_lines=gs.used_banter)
-                if banter:
-                    gs.used_banter.append(banter)
-                    round_lines.append(f" | {strike_names(banter, v_nms)}")
+                banter = await ai_banter(ev, k_nm, " and ".join(v_nms), build_banter_context(channel, gs.config.topic))
+                round_lines.append(f" | {strike_names(banter, v_nms)}")
                 round_used.update({k_id, *v_ids})
 
             if round_lines:
                 footer = await ai_banter("status_footer", extra_context=build_banter_context(channel, gs.config.topic))
-                await channel.send(embed=discord.Embed(title=f"Game {gs.config.current_game_number} — Round {gs.round_number}", description="\n".join(round_lines), colour=mugoff_embed_colour(True)).set_footer(text=f"{len(gs.alive_ids)} alive — {footer}"))
+                title = f"Game {gs.config.current_game_number} — Round {gs.round_number}"
+                await channel.send(embed=discord.Embed(title=title, description="\n".join(round_lines), colour=mugoff_embed_colour(True)).set_footer(text=f"{len(gs.alive_ids)} alive — {footer}"))
 
         await handle_end(channel, gs)
-    except Exception:
+
+    except Exception as e:
         traceback.print_exc()
         await channel.send("⚠️ The loop glitched. Resetting.")
     finally:
@@ -591,15 +601,15 @@ async def do_revive(channel, gs):
     rid = random.choice(candidates)
     gs.dead_ids.remove(rid); gs.alive_ids.append(rid); gs.revived_once.add(rid)
     nm = await get_display_name(channel.guild, rid)
-    banter = await ai_banter("revival", nm, extra_context=f"Theme: {gs.config.topic}", used_lines=gs.used_banter)
-    if banter: gs.used_banter.append(banter)
+    banter = await ai_banter("revival", nm, extra_context=f"Theme: {gs.config.topic}")
     await channel.send(embed=discord.Embed(title="🩺 Revival!", description=f"**{nm}** is back!\n{banter}", colour=mugoff_embed_colour(True)))
 
 async def handle_end(channel, gs):
     if not gs.alive_ids: return
     w_id = gs.alive_ids[0]; w_nm = await get_display_name(channel.guild, w_id)
-    banter = await ai_banter("winner", w_nm, extra_context=f"Theme: {gs.config.topic}", used_lines=gs.used_banter)
+    banter = await ai_banter("winner", w_nm, extra_context=f"Theme: {gs.config.topic}")
     await channel.send(embed=discord.Embed(title="Winner!", description=f"👑 **{w_nm}** won!\n{banter}", colour=discord.Colour.gold()))
+    
     await record_win(gs.guild_id, w_id)
     rows = await get_wins_for_guild(gs.guild_id)
     lb = "\n".join([f"**{await get_display_name(channel.guild, r['user_id'])}**: {r['wins']}" for r in rows[:5]])
@@ -612,7 +622,7 @@ class MugOffJoinView(discord.ui.View):
         super().__init__(timeout=None)
         self.gs = gs; self.message = None; self.locked = False
     @discord.ui.button(label="⚔️ Join", style=discord.ButtonStyle.primary)
-    async def join(self, interaction: discord.Interaction, button):
+    async def join(self, interaction, button):
         if self.locked: return await interaction.response.send_message("Closed.", ephemeral=True)
         if interaction.user.id in self.gs.players: return await interaction.response.send_message("Already in.", ephemeral=True)
         self.gs.players.append(interaction.user.id); await interaction.response.send_message("Joined!", ephemeral=True)
@@ -626,6 +636,7 @@ class MugoffConfigView(discord.ui.View):
         super().__init__(timeout=120)
         self.guild_id = guild_id
         self.cfg = cfg
+
         self.target_select = discord.ui.Select(
             placeholder="Season Target...",
             options=[
@@ -650,6 +661,7 @@ class MugoffTopicModal(discord.ui.Modal, title="Set Banter Topic"):
 @bot.event
 async def on_ready():
     await init_db()
+    # Batch chunk members to avoid interaction stalls
     for guild in bot.guilds:
         asyncio.create_task(guild.chunk())
     await bot.tree.sync()
