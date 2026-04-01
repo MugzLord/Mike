@@ -39,7 +39,10 @@ member_name_cache = {}
 async def pre_cache_members(guild, user_ids: List[int]):
     """Fetch all players once at the start to avoid rate-limit crashes during the game."""
     for uid in user_ids:
-        await get_display_name(guild, uid)
+        try:
+            await get_display_name(guild, uid)
+        except:
+            continue
 
 async def get_display_name(guild, user_id):
     cache_key = f"{guild.id}-{user_id}"
@@ -170,6 +173,7 @@ class GameState:
     revived_once: Set[int] = field(default_factory=set)
     revive_shield: Set[int] = field(default_factory=set)
     started: bool = False
+    in_loop: bool = False
 
 active_games: Dict[int, GameState] = {}
 
@@ -351,12 +355,19 @@ async def mugoff_config(interaction: discord.Interaction):
 async def mugoff_topic(interaction: discord.Interaction):
     await interaction.response.send_modal(MugoffTopicModal())
 
+@bot.tree.command(name="mugoff_reset", description="(Admin) Force-clear a stuck game state in this channel.", default_permissions=discord.Permissions(administrator=True))
+async def mugoff_reset(interaction: discord.Interaction):
+    if interaction.channel.id in active_games:
+        active_games.pop(interaction.channel.id)
+        await interaction.response.send_message("✅ Game state cleared. You can start a new game now.", ephemeral=True)
+    else:
+        await interaction.response.send_message("❌ No active game found in this channel.", ephemeral=True)
+
 @bot.tree.command(name="mugwar_off", description="(Admin) End MugWar season.", default_permissions=discord.Permissions(administrator=True))
 async def mugwar_off(interaction: discord.Interaction):
     rows = await get_wins_for_guild(interaction.guild.id)
     if not rows: return await interaction.response.send_message("No wins recorded.", ephemeral=True)
     
-    # Updated to show rewards (1 win = 2 gifts)
     lines = []
     for r in rows:
         wins = r['wins']
@@ -364,7 +375,6 @@ async def mugwar_off(interaction: discord.Interaction):
         lines.append(f"<@{r['user_id']}>: {wins} wins ({gifts} 🎁)")
         
     msg = "**MugWar Season Results:**\n" + "\n".join(lines)
-    # 2. Add line about Eli rewarding the winnings
     msg += "\n\nEli will be dropping the rewards for the legends above shortly."
     
     await interaction.response.send_message(msg)
@@ -424,7 +434,7 @@ async def join_countdown_task(channel, view, gs):
 
         await pre_cache_members(channel.guild, gs.players)
 
-        # Prize Pool notification (Always active now)
+        # Prize Pool notification
         await channel.send(embed=discord.Embed(title="💰 Prize Pool", description=f"**Reward:** 1 WIN = 2 WL 🎁\n**Chapter:** {channel.guild.name}", colour=mugoff_embed_colour(True)))
 
         target_name = await get_display_name(channel.guild, random.choice(gs.players))
@@ -433,9 +443,13 @@ async def join_countdown_task(channel, view, gs):
         title = f"🔒 Game {gs.config.current_game_number} Locked"
         await channel.send(embed=discord.Embed(title=title, description=f"**{len(gs.players)} locked in.**\n{locked_line}", colour=mugoff_embed_colour(True)))
         
+        # Start game loop
+        gs.in_loop = True
         await run_game_loop(channel, gs)
     finally:
-        if not gs.started or len(gs.players) < 2:
+        # CRITICAL STUCK FIX: Only clear state if we didn't successfully enter the loop.
+        # If we ARE in the loop, run_game_loop will handle the cleanup.
+        if not gs.in_loop:
             active_games.pop(gs.channel_id, None)
 
 async def run_game_loop(channel, gs):
@@ -533,7 +547,6 @@ async def handle_end(channel, gs):
     banter = await ai_banter("winner", w_nm, extra_context=f"Theme: {gs.config.topic}")
     await channel.send(embed=discord.Embed(title="Winner!", description=f"👑 **{w_nm}** won!\n{banter}", colour=discord.Colour.gold()))
     
-    # Always record wins now
     await record_win(gs.guild_id, w_id)
     rows = await get_wins_for_guild(gs.guild_id)
     lb = "\n".join([f"**{await get_display_name(channel.guild, r['user_id'])}**: {r['wins']}" for r in rows[:5]])
