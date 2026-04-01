@@ -408,10 +408,23 @@ async def mugwar_off(interaction: discord.Interaction):
         colour=discord.Colour.gold()
     )
     
+    # 🎭 NEW: Funny Dark Banter Footers about rewards
     if is_test:
-        embed.set_footer(text="This was a test season. No actual rewards will be distributed by Eli.")
+        test_footers = [
+            "This was a test, you absolute mugs. Eli is keeping the gifts and laughing at your effort.",
+            "You lot sweated for a test? Pathetic. Eli has zero intentions of rewarding this circus.",
+            "Test over. You fought for air. Eli is impressed by your collective stupidity.",
+            "Zero stakes, zero rewards, and you still played like your souls depended on it. Embarrassing."
+        ]
+        embed.set_footer(text=random.choice(test_footers))
     else:
-        embed.set_footer(text="Eli will be dropping the rewards for the legends above shortly.")
+        real_footers = [
+            "Eli is opening her wallet for you lot. Try to act like you've seen money before.",
+            "Eli will be dropping your blood money shortly. Try not to spend it all on therapy.",
+            "The bank of Eli is opening. Don't trip over each other on the way to collect.",
+            "Eli will be dropping the rewards for the legends shortly. Try to look grateful for once."
+        ]
+        embed.set_footer(text=random.choice(real_footers))
     
     await interaction.followup.send(embed=embed)
     await clear_wins_for_guild(interaction.guild.id)
