@@ -189,6 +189,8 @@ def build_banter_context(channel, topic=""):
     
     if topic:
         context_parts.append(f"THEME/TOPIC: {topic}")
+        if "test" in topic.lower():
+            context_parts.append("NOTE: This is a TEST game. Roast them for playing for zero stakes.")
     
     if lines:
         context_parts.append("Recent Chat History: " + " | ".join(lines[-10:]))
@@ -376,6 +378,9 @@ async def mugoff_reset(interaction: discord.Interaction):
 @app_commands.default_permissions(administrator=True)
 async def mugwar_off(interaction: discord.Interaction):
     await interaction.response.defer()
+    cfg = get_guild_config(interaction.guild.id)
+    is_test = "test" in (cfg.topic or "").lower()
+    
     rows = await get_wins_for_guild(interaction.guild.id)
     if not rows: 
         return await interaction.followup.send("No wins recorded.")
@@ -384,10 +389,15 @@ async def mugwar_off(interaction: discord.Interaction):
     for r in rows:
         wins = r['wins']
         gifts = wins * 2
-        lines.append(f"<@{r['user_id']}>: {wins} wins ({gifts} 🎁)")
+        reward_str = f"({gifts} 🎁)" if not is_test else "(Test Session - No Rewards)"
+        lines.append(f"<@{r['user_id']}>: {wins} wins {reward_str}")
         
     msg = "**MugWar Season Results:**\n" + "\n".join(lines)
-    msg += "\n\nEli will be dropping the rewards for the legends above shortly."
+    
+    if is_test:
+        msg += "\n\nThis was a test season. No actual rewards will be distributed by Eli."
+    else:
+        msg += "\n\nEli will be dropping the rewards for the legends above shortly."
     
     await interaction.followup.send(msg)
     await clear_wins_for_guild(interaction.guild.id)
@@ -451,8 +461,11 @@ async def join_countdown_task(channel, view, gs):
 
         await pre_cache_members(channel.guild, gs.players)
 
-        # Prize Pool notification
-        await channel.send(embed=discord.Embed(title="💰 Prize Pool", description=f"**Reward:** 1 WIN = 2 WL 🎁\n**Chapter:** {channel.guild.name}", colour=mugoff_embed_colour(True)))
+        # Prize Pool notification - Detect Test Mode
+        is_test = "test" in (gs.config.topic or "").lower()
+        prize_desc = "**Reward:** 1 WIN = 2 WL 🎁" if not is_test else "**Reward:** TEST GAME — No Rewards."
+        
+        await channel.send(embed=discord.Embed(title="💰 Prize Pool", description=f"{prize_desc}\n**Chapter:** {channel.guild.name}", colour=mugoff_embed_colour(True)))
 
         target_name = await get_display_name(channel.guild, random.choice(gs.players))
         locked_line = await ai_banter("players_locked", killer_name=target_name, extra_context=f"Theme: {gs.config.topic}")
