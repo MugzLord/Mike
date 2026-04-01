@@ -239,7 +239,7 @@ async def call_openai_chat(system_prompt: str, user_prompt: str) -> Optional[str
 
     try:
         async with aiohttp.ClientSession() as session:
-            async with session.post(url, json=payload, headers=headers, timeout=20) as resp:
+            async with session.post(url, json=payload, headers=headers, timeout=12) as resp:
                 if resp.status != 200: return None
                 data = await resp.json()
                 return data["choices"][0]["message"]["content"].strip()
@@ -279,7 +279,6 @@ async def ai_banter(event_type: str, killer_name: Optional[str] = None, victim_n
         )
         user_prompt = f"Game context: {extra_context if extra_context else 'An intense elimination game is happening.'}"
     else:
-        # Persona locked to dark humor
         persona = (
             "You are Mug-Off, a snarky, edgy British voice. Your humor is dark, sharp, and biting. "
             "You deliver brutal roasts and snarky ego slaps. You monitor chat context and specific topics "
@@ -305,7 +304,11 @@ async def ai_banter(event_type: str, killer_name: Optional[str] = None, victim_n
         )
         user_prompt = f"Event: {event_type}. User1 (Killer/Victor): {killer_name}. User2 (Victim/Loser): {victim_name}. Context: {extra_context}"
 
-    line = await call_openai_chat(system_prompt, user_prompt)
+    try:
+        # Wrap AI call in a timeout to prevent the game loop from getting "stuck"
+        line = await asyncio.wait_for(call_openai_chat(system_prompt, user_prompt), timeout=15)
+    except:
+        line = None
     
     forbidden_keywords = [
         "mood label", "label", "openai", "ai model", "language model", 
@@ -336,8 +339,10 @@ async def force_sync(ctx):
     except Exception as e:
         await ctx.send(f"❌ Sync error: {e}")
 
-@bot.tree.command(name="mugoff_config", description="(Admin) Set Season Target.", default_permissions=discord.Permissions(administrator=True))
+@bot.tree.command(name="mugoff_config", description="(Admin) Set Season Target.")
+@app_commands.default_permissions(administrator=True)
 async def mugoff_config(interaction: discord.Interaction):
+    await interaction.response.defer(ephemeral=True)
     cfg = get_guild_config(interaction.guild.id)
     view = MugoffConfigView(interaction.guild.id, cfg)
     
@@ -349,24 +354,31 @@ async def mugoff_config(interaction: discord.Interaction):
     embed.add_field(name="MugWar Status", value="**✅ Permanently Active**", inline=True)
     embed.add_field(name="Season Target", value=f"**{cfg.total_games} Games**", inline=True)
 
-    await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+    await interaction.followup.send(embed=embed, view=view)
 
-@bot.tree.command(name="mugoff_topic", description="(Admin) Set the banter theme.", default_permissions=discord.Permissions(administrator=True))
+@bot.tree.command(name="mugoff_topic", description="(Admin) Set the banter theme.")
+@app_commands.default_permissions(administrator=True)
 async def mugoff_topic(interaction: discord.Interaction):
+    # Modals don't support deferral until after submit
     await interaction.response.send_modal(MugoffTopicModal())
 
-@bot.tree.command(name="mugoff_reset", description="(Admin) Force-clear a stuck game state in this channel.", default_permissions=discord.Permissions(administrator=True))
+@bot.tree.command(name="mugoff_reset", description="(Admin) Force-clear a stuck game state in this channel.")
+@app_commands.default_permissions(administrator=True)
 async def mugoff_reset(interaction: discord.Interaction):
+    await interaction.response.defer(ephemeral=True)
     if interaction.channel.id in active_games:
         active_games.pop(interaction.channel.id)
-        await interaction.response.send_message("✅ Game state cleared. You can start a new game now.", ephemeral=True)
+        await interaction.followup.send("✅ Game state cleared. You can start a new game now.")
     else:
-        await interaction.response.send_message("❌ No active game found in this channel.", ephemeral=True)
+        await interaction.followup.send("❌ No active game found in this channel.")
 
-@bot.tree.command(name="mugwar_off", description="(Admin) End MugWar season.", default_permissions=discord.Permissions(administrator=True))
+@bot.tree.command(name="mugwar_off", description="(Admin) End MugWar season.")
+@app_commands.default_permissions(administrator=True)
 async def mugwar_off(interaction: discord.Interaction):
+    await interaction.response.defer()
     rows = await get_wins_for_guild(interaction.guild.id)
-    if not rows: return await interaction.response.send_message("No wins recorded.", ephemeral=True)
+    if not rows: 
+        return await interaction.followup.send("No wins recorded.")
     
     lines = []
     for r in rows:
@@ -377,13 +389,17 @@ async def mugwar_off(interaction: discord.Interaction):
     msg = "**MugWar Season Results:**\n" + "\n".join(lines)
     msg += "\n\nEli will be dropping the rewards for the legends above shortly."
     
-    await interaction.response.send_message(msg)
+    await interaction.followup.send(msg)
     await clear_wins_for_guild(interaction.guild.id)
 
-@bot.tree.command(name="mugoff", description="(Admin) Start a game.", default_permissions=discord.Permissions(administrator=True))
+@bot.tree.command(name="mugoff", description="(Admin) Start a game.")
+@app_commands.default_permissions(administrator=True)
 async def mugoff_cmd(interaction: discord.Interaction):
     if not interaction.guild: return
-    if interaction.channel.id in active_games: return await interaction.response.send_message("Game running.", ephemeral=True)
+    if interaction.channel.id in active_games: 
+        return await interaction.response.send_message("Game running.", ephemeral=True)
+    
+    await interaction.response.defer()
     
     cfg = get_guild_config(interaction.guild.id)
     played = await get_games_played(interaction.guild.id)
@@ -403,7 +419,7 @@ async def mugoff_cmd(interaction: discord.Interaction):
     embed.add_field(name="Players joined", value="None yet.")
     
     view = MugOffJoinView(gs)
-    await interaction.response.send_message(embed=embed, view=view)
+    await interaction.followup.send(embed=embed, view=view)
     view.message = await interaction.original_response()
     asyncio.create_task(join_countdown_task(interaction.channel, view, gs))
 
@@ -411,14 +427,13 @@ async def mugoff_cmd(interaction: discord.Interaction):
 
 async def join_countdown_task(channel, view, gs):
     try:
-        for sec in [30, 15]:
-            await asyncio.sleep(22)
-            if gs.started: break
+        # Checkpoints: 30s and 15s marks
+        for sleep_dur, sec_label in [(22, 30), (15, 15)]:
+            await asyncio.sleep(sleep_dur)
+            if gs.started: return
             
-            line = await ai_banter(f"join_{sec}", extra_context=build_banter_context(channel, gs.config.topic))
-            
-            title = f"⏳ Lobby Open! ({sec}s)"
-            if gs.config.tournament_mode: title = f"⏳ MugWar Game {gs.config.current_game_number} ({sec}s)"
+            line = await ai_banter(f"join_{sec_label}", extra_context=build_banter_context(channel, gs.config.topic))
+            title = f"⏳ MugWar Game {gs.config.current_game_number} ({sec_label}s)"
             
             embed = discord.Embed(title=title, description=f"{line}\n\nTap **[⚔️ Join Mug-Off]({view.message.jump_url})** to enter.", colour=mugoff_embed_colour(True))
             await channel.send(embed=embed)
@@ -426,7 +441,9 @@ async def join_countdown_task(channel, view, gs):
         await asyncio.sleep(15)
         view.locked = True; gs.started = True
         for child in view.children: child.disabled = True
-        if view.message: await view.message.edit(view=view)
+        if view.message: 
+            try: await view.message.edit(view=view)
+            except: pass
         
         if len(gs.players) < 2:
             await channel.send("❌ Not enough players.")
@@ -443,12 +460,14 @@ async def join_countdown_task(channel, view, gs):
         title = f"🔒 Game {gs.config.current_game_number} Locked"
         await channel.send(embed=discord.Embed(title=title, description=f"**{len(gs.players)} locked in.**\n{locked_line}", colour=mugoff_embed_colour(True)))
         
-        # Start game loop
+        # Mark as in loop so cleanup doesn't fire prematurely
         gs.in_loop = True
         await run_game_loop(channel, gs)
+    except Exception:
+        traceback.print_exc()
+        await channel.send("⚠️ An error occurred during setup. Clearing game state.")
     finally:
-        # CRITICAL STUCK FIX: Only clear state if we didn't successfully enter the loop.
-        # If we ARE in the loop, run_game_loop will handle the cleanup.
+        # Cleanup if logic died before entering the main loop
         if not gs.in_loop:
             active_games.pop(gs.channel_id, None)
 
@@ -474,11 +493,7 @@ async def run_game_loop(channel, gs):
 
             rows = await get_wins_for_guild(guild.id)
             wins_data = {r["user_id"]: r["wins"] for r in rows}
-            loud_data = loudness_tracker.get(guild.id, {})
-
-            def get_weight(uid: int) -> float:
-                return max(1.0, 10.0 + (wins_data.get(uid, 0) * 5.0) - (loud_data.get(uid, 0) * 2.0))
-
+            
             alive_pool = list(gs.alive_ids); random.shuffle(alive_pool)
             round_used = set(); round_lines = []
             
@@ -494,13 +509,13 @@ async def run_game_loop(channel, gs):
                 if len(eligible) < 2 or len(gs.alive_ids) <= 1: break
                 
                 roll = random.random()
-                weights = [get_weight(u) for u in eligible]
+                weights = [max(1.0, 10.0 + (wins_data.get(u, 0) * 5.0)) for u in eligible]
 
                 if roll < 0.15: # Self kill
                     k_id = random.choices(eligible, weights=weights, k=1)[0]; v_ids = [k_id]; ev = "self_kill"
                 elif roll < 0.35 and len(eligible) >= 3: # Two kill
                     v1 = random.choices(eligible, weights=weights, k=1)[0]
-                    rem = [u for u in eligible if u != v1]; v2 = random.choices(rem, weights=[get_weight(u) for u in rem], k=1)[0]
+                    rem = [u for u in eligible if u != v1]; v2 = random.choices(rem, weights=[max(1.0, 10.0 + (wins_data.get(u, 0) * 5.0)) for u in rem], k=1)[0]
                     v_ids = [v1, v2]; k_id = random.choice([u for u in eligible if u not in v_ids]); ev = "two_kill"
                 else: # Solo kill
                     v_id = random.choices(eligible, weights=weights, k=1)[0]; v_ids = [v_id]; k_id = random.choice([u for u in eligible if u not in v_ids]); ev = "solo_kill"
@@ -524,18 +539,15 @@ async def run_game_loop(channel, gs):
         await handle_end(channel, gs)
 
     except Exception as e:
-        print(f"STUCK FIX: {e}"); traceback.print_exc()
+        traceback.print_exc()
         await channel.send("⚠️ The loop glitched. Resetting.")
     finally:
         active_games.pop(gs.channel_id, None)
-        loudness_tracker.get(gs.guild_id, {}).clear()
 
 async def do_revive(channel, gs):
     candidates = [uid for uid in gs.dead_ids if uid not in gs.revived_once]
     if not candidates: return
-    beggars = revive_beggars.get(gs.guild_id, set())
-    weights = [max(1.0, 8.0 - gs.death_round.get(u, gs.round_number)) + (3.0 if u in beggars else 0) for u in candidates]
-    rid = random.choices(candidates, weights=weights, k=1)[0]
+    rid = random.choice(candidates)
     gs.dead_ids.remove(rid); gs.alive_ids.append(rid); gs.revived_once.add(rid)
     nm = await get_display_name(channel.guild, rid)
     banter = await ai_banter("revival", nm, extra_context=f"Theme: {gs.config.topic}")
@@ -574,7 +586,6 @@ class MugoffConfigView(discord.ui.View):
         self.guild_id = guild_id
         self.cfg = cfg
 
-        # Target Dropdown
         self.target_select = discord.ui.Select(
             placeholder="Season Target...",
             options=[
@@ -592,18 +603,16 @@ class MugoffConfigView(discord.ui.View):
 
 class MugoffTopicModal(discord.ui.Modal, title="Set Banter Topic"):
     topic = discord.ui.TextInput(label="Topic / Theme", style=discord.TextStyle.paragraph, required=False)
-    async def on_submit(self, interaction):
+    async def on_submit(self, interaction: discord.Interaction):
         get_guild_config(interaction.guild.id).topic = self.topic.value.strip()
         await interaction.response.send_message("✅ Topic updated.", ephemeral=True)
 
 @bot.event
 async def on_ready():
     await init_db()
+    # Batch chunk members to avoid interaction stalls
     for guild in bot.guilds:
-        try:
-            await guild.chunk()
-        except:
-            pass
+        asyncio.create_task(guild.chunk())
     await bot.tree.sync()
     print(f"Mug-Off Online: {bot.user}")
 
