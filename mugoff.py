@@ -172,14 +172,42 @@ class GameState:
 
 active_games: Dict[int, GameState] = {}
 
-# ------------- Utility -------------
+# ------------- Utility & Message Tracking -------------
 
 def mugoff_embed_colour(dark: bool):
     return discord.Colour.from_rgb(45, 0, 0) if dark else discord.Colour.blue()
 
 def build_banter_context(channel):
+    """Retrieves recent chat history to give OpenAI 'ammo' for dark banter."""
     lines = chat_buffers.get(channel.id, [])
-    return " ".join(lines[-5:]) if lines else ""
+    if not lines:
+        return "The lobby is quiet, but the tension is high."
+    return "Recent Chat Context: " + " | ".join(lines[-10:])
+
+@bot.event
+async def on_message(message: discord.Message):
+    """Listens to chats and records them for future AI roasts."""
+    if message.author.bot:
+        return
+
+    # Don't record command usage
+    if message.content.startswith("!") or message.content.startswith("/"):
+        await bot.process_commands(message)
+        return
+
+    # Update the chat buffer for this channel
+    if message.channel.id not in chat_buffers:
+        chat_buffers[message.channel.id] = []
+    
+    # Store simplified message: "User: Message"
+    entry = f"{message.author.display_name}: {message.content}"
+    chat_buffers[message.channel.id].append(entry)
+
+    # Keep buffer limited
+    if len(chat_buffers[message.channel.id]) > MAX_CHAT_LINES:
+        chat_buffers[message.channel.id].pop(0)
+
+    await bot.process_commands(message)
 
 # ------------- OpenAI HTTP helper -------------
 
@@ -239,37 +267,41 @@ async def ai_banter(event_type: str, killer_name: Optional[str] = None, victim_n
         user_prompt = f"Game context: {extra_context if extra_context else 'An intense elimination game is happening.'}"
     else:
         # Persona locked to dark humor
-        persona = "You are Mug-Off, a snarky, edgy British voice. Your humor is dark, sharp, and biting. You deliver brutal roasts and snarky ego slaps with IMVU/Discord drama vibes."
+        persona = (
+            "You are Mug-Off, a snarky, edgy British voice. Your humor is dark, sharp, and biting. "
+            "You deliver brutal roasts and snarky ego slaps. You have been monitoring the recent chat context "
+            "to find dirt or themes to use in your roasts."
+        )
         naming = "YAELI / ELI RULE: Refer to her ONLY as 'Yaeli' or 'Eli'. NEVER use 'sugar mum' or benefactor terms."
         
         role_instruction = ""
         if event_type in ["solo_kill", "two_kill"]:
-            role_instruction = "IMPORTANT: User1 is the KILLER/VICTOR. User2 is the VICTIM/LOSER. Your sentence must clearly show User1 dominating, destroying, or humiliating User2. Do not treat them as equals."
+            role_instruction = (
+                "IMPORTANT: User1 is the KILLER/VICTOR. User2 is the VICTIM/LOSER. "
+                "Use the provided chat context to make the roast personal and dark. "
+                "Your sentence must clearly show User1 dominating or humiliating User2."
+            )
         elif event_type == "winner":
-            role_instruction = "IMPORTANT: User1 is the grand winner of the entire game. Roast the losers while praising the victor."
+            role_instruction = "IMPORTANT: User1 is the grand winner. Roast the losers while praising the victor based on the chat context."
 
         system_prompt = (
             f"{persona} {naming} {role_instruction} "
             "STRICT: ONE short, witty sentence (Max 25 words). No emojis. "
             "CRITICAL: Never start your sentence with 'Looks like', 'It looks like', or 'It seems'. Avoid repetitive lead-ins."
-            "STRICT FORBIDDEN: Never mention being an AI, a language model, or OpenAI. Never mention 'mood label' or 'banter'. "
-            "Just speak as the character."
+            "STRICT FORBIDDEN: Never mention being an AI, a language model, or OpenAI. Never mention 'mood label' or 'banter'."
         )
-        user_prompt = f"Event: {event_type}. User1 (Killer/Victor): {killer_name}. User2 (Victim/Loser): {victim_name}. Context: {extra_context}"
+        user_prompt = f"Event: {event_type}. User1 (Killer/Victor): {killer_name}. User2 (Victim/Loser): {victim_name}. {extra_context}"
 
     line = await call_openai_chat(system_prompt, user_prompt)
     
-    # FORBIDDEN WORD LIST (Meta scrubbing)
     forbidden_keywords = [
         "mood label", "label", "openai", "ai model", "language model", 
         "provide context", "scenario", "as an ai", "banter:", "footer:"
     ]
     
-    # Scrubbing logic
     if not line or any(word in line.lower() for word in forbidden_keywords) or (event_type == "status_footer" and len(line.split()) > 4):
         return basic_fallback_banter(event_type, killer_name, victim_name)
 
-    # Post-processing to strip "Looks like" patterns
     if line:
         pattern = re.compile(r"^(it )?(looks|seems) like ", re.IGNORECASE)
         if pattern.match(line):
@@ -321,7 +353,6 @@ async def mugwar_off(interaction: discord.Interaction):
     rows = await get_wins_for_guild(interaction.guild.id)
     if not rows: return await interaction.response.send_message("No wins recorded.", ephemeral=True)
     
-    # Updated to show rewards (1 win = 2 gifts)
     lines = []
     for r in rows:
         wins = r['wins']
