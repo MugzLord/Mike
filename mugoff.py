@@ -243,6 +243,7 @@ async def ai_banter(event_type: str, killer_name: Optional[str] = None, victim_n
         system_prompt = (
             f"You are Mug-Off, a snarky British voice. {mode} {naming} "
             "STRICT: ONE short, witty sentence (Max 25 words). No emojis. "
+            "CRITICAL: Never start your sentence with 'Looks like', 'It looks like', or 'It seems'. Avoid repetitive lead-ins."
             "STRICT FORBIDDEN: Never mention being an AI, a language model, or OpenAI. Never mention 'mood label' or 'banter'. "
             "Just speak as the character."
         )
@@ -259,6 +260,15 @@ async def ai_banter(event_type: str, killer_name: Optional[str] = None, victim_n
     # Scrubbing logic: if any forbidden meta-talk is found, trigger the fallback
     if not line or any(word in line.lower() for word in forbidden_keywords) or (event_type == "status_footer" and len(line.split()) > 4):
         return basic_fallback_banter(event_type, killer_name, victim_name)
+
+    # Post-processing to strip "Looks like" patterns if the AI ignored instructions
+    if line:
+        pattern = re.compile(r"^(it )?looks like ", re.IGNORECASE)
+        if pattern.match(line):
+            line = pattern.sub("", line).strip()
+            # Capitalize the new first letter
+            if line:
+                line = line[0].upper() + line[1:]
     
     return line
 
@@ -304,7 +314,14 @@ async def mugwar_off(interaction: discord.Interaction):
     rows = await get_wins_for_guild(interaction.guild.id)
     if not rows: return await interaction.response.send_message("No wins recorded.", ephemeral=True)
     
-    msg = "**MugWar Season Results:**\n" + "\n".join([f"<@{r['user_id']}>: {r['wins']} wins" for r in rows])
+    # Updated to show rewards (1 win = 2 gifts)
+    lines = []
+    for r in rows:
+        wins = r['wins']
+        gifts = wins * 2
+        lines.append(f"<@{r['user_id']}>: {wins} wins ({gifts} 🎁)")
+        
+    msg = "**MugWar Season Results:**\n" + "\n".join(lines)
     await interaction.response.send_message(msg)
     await clear_wins_for_guild(interaction.guild.id)
 
