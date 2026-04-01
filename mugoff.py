@@ -122,9 +122,9 @@ async def get_games_played(guild_id: int) -> int:
 
 @dataclass
 class GuildConfig:
-    tournament_mode: bool = False
-    dark_mode: bool = True # Forced default to dark humor
-    survival_mode: bool = False
+    tournament_mode: bool = True # LOCKED to Tournament
+    dark_mode: bool = True       # LOCKED to Dark
+    survival_mode: bool = True   # LOCKED to Survival
     topic: str = ""
     news_channel_id: Optional[int] = None
     total_games: int = 10
@@ -331,7 +331,7 @@ async def force_sync(ctx):
     except Exception as e:
         await ctx.send(f"❌ Sync error: {e}")
 
-@bot.tree.command(name="mugoff_config", description="(Admin) Set MugWar mode.")
+@bot.tree.command(name="mugoff_config", description="(Admin) Set Season Target.")
 async def mugoff_config(interaction: discord.Interaction):
     if not interaction.user.guild_permissions.administrator: 
         return await interaction.response.send_message("Admins only.", ephemeral=True)
@@ -341,11 +341,10 @@ async def mugoff_config(interaction: discord.Interaction):
     
     embed = discord.Embed(
         title="⚙️ MugWar Configuration", 
-        description="Toggle MugWar season mode and set game targets below.",
+        description="Select the season game target. MugWar and Dark Mode are permanently enabled.",
         colour=mugoff_embed_colour(True)
     )
-    status = "✅ Active" if cfg.tournament_mode else "❌ Disabled"
-    embed.add_field(name="MugWar Status", value=f"**{status}**", inline=True)
+    embed.add_field(name="MugWar Status", value="**✅ Permanently Active**", inline=True)
     embed.add_field(name="Season Target", value=f"**{cfg.total_games} Games**", inline=True)
 
     await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
@@ -361,7 +360,6 @@ async def mugwar_off(interaction: discord.Interaction):
     rows = await get_wins_for_guild(interaction.guild.id)
     if not rows: return await interaction.response.send_message("No wins recorded.", ephemeral=True)
     
-    # Updated to show rewards (1 win = 2 gifts)
     lines = []
     for r in rows:
         wins = r['wins']
@@ -379,17 +377,18 @@ async def mugoff_cmd(interaction: discord.Interaction):
     
     cfg = get_guild_config(interaction.guild.id)
     played = await get_games_played(interaction.guild.id)
-    current_game = (played + 1) if cfg.tournament_mode else None
+    current_game = (played + 1)
+    
     game_cfg = GameConfig(
-        dark_mode=True, tournament_mode=cfg.tournament_mode,
-        survival_mode=cfg.survival_mode, topic=cfg.topic,
+        dark_mode=True, tournament_mode=True,
+        survival_mode=True, topic=cfg.topic,
         total_tourney_games=cfg.total_games,
         current_game_number=current_game
     )
     gs = GameState(guild_id=interaction.guild.id, channel_id=interaction.channel.id, host_id=interaction.user.id, config=game_cfg)
     active_games[interaction.channel.id] = gs
 
-    title = f"⚔️ MugWar — Game {current_game}" if cfg.tournament_mode else "⚔️ Mug-Off Lobby"
+    title = f"⚔️ MugWar — Game {current_game}"
     embed = discord.Embed(title=title, description="Tap ⚔️ Join! Lobby closes in 60s.", colour=mugoff_embed_colour(True))
     embed.add_field(name="Players joined", value="None yet.")
     
@@ -425,13 +424,13 @@ async def join_countdown_task(channel, view, gs):
 
         await pre_cache_members(channel.guild, gs.players)
 
-        if gs.config.tournament_mode:
-            await channel.send(embed=discord.Embed(title="💰 Prize Pool", description=f"**Reward:** 1 WIN = 2 WL 🎁\n**Chapter:** {channel.guild.name}", colour=mugoff_embed_colour(True)))
+        # Prize Pool notification (Always active now)
+        await channel.send(embed=discord.Embed(title="💰 Prize Pool", description=f"**Reward:** 1 WIN = 2 WL 🎁\n**Chapter:** {channel.guild.name}", colour=mugoff_embed_colour(True)))
 
         target_name = await get_display_name(channel.guild, random.choice(gs.players))
         locked_line = await ai_banter("players_locked", killer_name=target_name, extra_context=f"Theme: {gs.config.topic}")
         
-        title = f"🔒 Game {gs.config.current_game_number} Locked" if gs.config.tournament_mode else "🔒 Lobby Locked"
+        title = f"🔒 Game {gs.config.current_game_number} Locked"
         await channel.send(embed=discord.Embed(title=title, description=f"**{len(gs.players)} locked in.**\n{locked_line}", colour=mugoff_embed_colour(True)))
         
         await run_game_loop(channel, gs)
@@ -505,7 +504,7 @@ async def run_game_loop(channel, gs):
 
             if round_lines:
                 footer = await ai_banter("status_footer", extra_context=build_banter_context(channel, gs.config.topic))
-                title = f"Game {gs.config.current_game_number} — Round {gs.round_number}" if gs.config.tournament_mode else f"Round {gs.round_number}"
+                title = f"Game {gs.config.current_game_number} — Round {gs.round_number}"
                 await channel.send(embed=discord.Embed(title=title, description="\n".join(round_lines), colour=mugoff_embed_colour(True)).set_footer(text=f"{len(gs.alive_ids)} alive — {footer}"))
 
         await handle_end(channel, gs)
@@ -533,11 +532,12 @@ async def handle_end(channel, gs):
     w_id = gs.alive_ids[0]; w_nm = await get_display_name(channel.guild, w_id)
     banter = await ai_banter("winner", w_nm, extra_context=f"Theme: {gs.config.topic}")
     await channel.send(embed=discord.Embed(title="Winner!", description=f"👑 **{w_nm}** won!\n{banter}", colour=discord.Colour.gold()))
-    if gs.config.tournament_mode:
-        await record_win(gs.guild_id, w_id)
-        rows = await get_wins_for_guild(gs.guild_id)
-        lb = "\n".join([f"**{await get_display_name(channel.guild, r['user_id'])}**: {r['wins']}" for r in rows[:5]])
-        await channel.send(embed=discord.Embed(title="👑 Leaderboard", description=lb, colour=discord.Colour.gold()))
+    
+    # Always record wins now
+    await record_win(gs.guild_id, w_id)
+    rows = await get_wins_for_guild(gs.guild_id)
+    lb = "\n".join([f"**{await get_display_name(channel.guild, r['user_id'])}**: {r['wins']}" for r in rows[:5]])
+    await channel.send(embed=discord.Embed(title="👑 Leaderboard", description=lb, colour=discord.Colour.gold()))
 
 # ------------- Views & UI -------------
 
@@ -560,18 +560,6 @@ class MugoffConfigView(discord.ui.View):
         super().__init__(timeout=120)
         self.guild_id = guild_id
         self.cfg = cfg
-        
-        # Combined MugWar Dropdown
-        self.mugwar_select = discord.ui.Select(
-            placeholder="MugWar Mode...",
-            options=[
-                discord.SelectOption(label="MugWar On", value="on", emoji="⚔️", description="Enables Tournament & Survival mode", default=cfg.tournament_mode),
-                discord.SelectOption(label="MugWar Off", value="off", emoji="❌", description="Disables season features", default=not cfg.tournament_mode)
-            ],
-            row=0
-        )
-        self.mugwar_select.callback = self.update_mugwar
-        self.add_item(self.mugwar_select)
 
         # Target Dropdown
         self.target_select = discord.ui.Select(
@@ -580,17 +568,10 @@ class MugoffConfigView(discord.ui.View):
                 discord.SelectOption(label=f"{i} Games", value=str(i), emoji="🎯", default=(cfg.total_games == i)) 
                 for i in [5, 10, 15, 20, 25, 30, 40, 50]
             ],
-            row=1
+            row=0
         )
         self.target_select.callback = self.update_target
         self.add_item(self.target_select)
-
-    async def update_mugwar(self, interaction: discord.Interaction):
-        is_on = self.mugwar_select.values[0] == "on"
-        self.cfg.tournament_mode = is_on
-        self.cfg.survival_mode = is_on
-        status = "Enabled" if is_on else "Disabled"
-        await interaction.response.send_message(f"✅ MugWar mode **{status}**.", ephemeral=True)
 
     async def update_target(self, interaction: discord.Interaction):
         self.cfg.total_games = int(self.target_select.values[0])
