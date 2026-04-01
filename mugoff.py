@@ -9,6 +9,7 @@ from typing import Dict, List, Optional, Set
 
 import aiohttp
 import discord
+from discord import app_commands
 from discord.ext import commands
 
 # ------------- Config & env -------------
@@ -331,11 +332,8 @@ async def force_sync(ctx):
     except Exception as e:
         await ctx.send(f"❌ Sync error: {e}")
 
-@bot.tree.command(name="mugoff_config", description="(Admin) Set Season Target.")
+@bot.tree.command(name="mugoff_config", description="(Admin) Set Season Target.", default_permissions=discord.Permissions(administrator=True))
 async def mugoff_config(interaction: discord.Interaction):
-    if not interaction.user.guild_permissions.administrator: 
-        return await interaction.response.send_message("Admins only.", ephemeral=True)
-    
     cfg = get_guild_config(interaction.guild.id)
     view = MugoffConfigView(interaction.guild.id, cfg)
     
@@ -349,17 +347,16 @@ async def mugoff_config(interaction: discord.Interaction):
 
     await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
-@bot.tree.command(name="mugoff_topic", description="(Admin) Set the banter theme.")
+@bot.tree.command(name="mugoff_topic", description="(Admin) Set the banter theme.", default_permissions=discord.Permissions(administrator=True))
 async def mugoff_topic(interaction: discord.Interaction):
-    if not interaction.user.guild_permissions.administrator: return await interaction.response.send_message("Admins only.", ephemeral=True)
     await interaction.response.send_modal(MugoffTopicModal())
 
-@bot.tree.command(name="mugwar_off", description="(Admin) End MugWar season.")
+@bot.tree.command(name="mugwar_off", description="(Admin) End MugWar season.", default_permissions=discord.Permissions(administrator=True))
 async def mugwar_off(interaction: discord.Interaction):
-    if not interaction.user.guild_permissions.administrator: return await interaction.response.send_message("Admins only.", ephemeral=True)
     rows = await get_wins_for_guild(interaction.guild.id)
     if not rows: return await interaction.response.send_message("No wins recorded.", ephemeral=True)
     
+    # Updated to show rewards (1 win = 2 gifts)
     lines = []
     for r in rows:
         wins = r['wins']
@@ -367,10 +364,13 @@ async def mugwar_off(interaction: discord.Interaction):
         lines.append(f"<@{r['user_id']}>: {wins} wins ({gifts} 🎁)")
         
     msg = "**MugWar Season Results:**\n" + "\n".join(lines)
+    # 2. Add line about Eli rewarding the winnings
+    msg += "\n\nEli will be dropping the rewards for the legends above shortly."
+    
     await interaction.response.send_message(msg)
     await clear_wins_for_guild(interaction.guild.id)
 
-@bot.tree.command(name="mugoff", description="Start a game.")
+@bot.tree.command(name="mugoff", description="(Admin) Start a game.", default_permissions=discord.Permissions(administrator=True))
 async def mugoff_cmd(interaction: discord.Interaction):
     if not interaction.guild: return
     if interaction.channel.id in active_games: return await interaction.response.send_message("Game running.", ephemeral=True)
