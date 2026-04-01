@@ -297,6 +297,8 @@ async def ai_banter(event_type: str, killer_name: Optional[str] = None, victim_n
             )
         elif event_type == "winner":
             role_instruction = "IMPORTANT: User1 is the grand winner. Roast the losers while praising the victor based on the theme and chat context."
+        elif event_type == "season_end":
+            role_instruction = "IMPORTANT: This is the end of the entire MugWar season. Roast the top players listed in the context and provide a final summary of their performance. Be brutally funny."
 
         system_prompt = (
             f"{persona} {naming} {role_instruction} "
@@ -383,23 +385,35 @@ async def mugwar_off(interaction: discord.Interaction):
     
     rows = await get_wins_for_guild(interaction.guild.id)
     if not rows: 
-        return await interaction.followup.send("No wins recorded.")
+        return await interaction.followup.send("No wins recorded. Boring.")
     
     lines = []
+    lb_text_for_ai = []
     for r in rows:
         wins = r['wins']
         gifts = wins * 2
         reward_str = f"({gifts} 🎁)" if not is_test else "(Test Session - No Rewards)"
         lines.append(f"<@{r['user_id']}>: {wins} wins {reward_str}")
         
-    msg = "**MugWar Season Results:**\n" + "\n".join(lines)
+        # Build context for the AI wrap-up
+        u_name = await get_display_name(interaction.guild, r['user_id'])
+        lb_text_for_ai.append(f"{u_name}: {wins} wins")
+        
+    # Get a brutal wrap-up from the AI
+    final_summary = await ai_banter("season_end", extra_context=f"Leaderboard: {' | '.join(lb_text_for_ai)}. Mode: {'Test' if is_test else 'Real'}. Topic: {cfg.topic}")
+    
+    embed = discord.Embed(
+        title="🏆 MugWar Season Finale",
+        description=f"**{final_summary}**\n\n" + "\n".join(lines),
+        colour=discord.Colour.gold()
+    )
     
     if is_test:
-        msg += "\n\nThis was a test season. No actual rewards will be distributed by Eli."
+        embed.set_footer(text="This was a test season. No actual rewards will be distributed by Eli.")
     else:
-        msg += "\n\nEli will be dropping the rewards for the legends above shortly."
+        embed.set_footer(text="Eli will be dropping the rewards for the legends above shortly.")
     
-    await interaction.followup.send(msg)
+    await interaction.followup.send(embed=embed)
     await clear_wins_for_guild(interaction.guild.id)
 
 @bot.tree.command(name="mugoff", description="(Admin) Start a game.")
@@ -505,6 +519,7 @@ async def run_game_loop(channel, gs):
                 await asyncio.sleep(3)
 
             rows = await get_wins_for_guild(guild.id)
+            # FAIRNESS LOGIC: Players with more wins are more likely to be targeted
             wins_data = {r["user_id"]: r["wins"] for r in rows}
             
             alive_pool = list(gs.alive_ids); random.shuffle(alive_pool)
@@ -522,6 +537,7 @@ async def run_game_loop(channel, gs):
                 if len(eligible) < 2 or len(gs.alive_ids) <= 1: break
                 
                 roll = random.random()
+                # Targeting weight: Base 10 + (Season Wins * 5). Pros get hunted.
                 weights = [max(1.0, 10.0 + (wins_data.get(u, 0) * 5.0)) for u in eligible]
 
                 if roll < 0.15: # Self kill
