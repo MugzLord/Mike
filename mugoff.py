@@ -241,14 +241,21 @@ async def ai_banter(event_type: str, killer_name: Optional[str] = None, victim_n
         # Persona locked to dark humor
         persona = "You are Mug-Off, a snarky, edgy British voice. Your humor is dark, sharp, and biting. You deliver brutal roasts and snarky ego slaps with IMVU/Discord drama vibes."
         naming = "YAELI / ELI RULE: Refer to her ONLY as 'Yaeli' or 'Eli'. NEVER use 'sugar mum' or benefactor terms."
+        
+        role_instruction = ""
+        if event_type in ["solo_kill", "two_kill"]:
+            role_instruction = "IMPORTANT: User1 is the KILLER/VICTOR. User2 is the VICTIM/LOSER. Your sentence must clearly show User1 dominating, destroying, or humiliating User2. Do not treat them as equals."
+        elif event_type == "winner":
+            role_instruction = "IMPORTANT: User1 is the grand winner of the entire game. Roast the losers while praising the victor."
+
         system_prompt = (
-            f"{persona} {naming} "
+            f"{persona} {naming} {role_instruction} "
             "STRICT: ONE short, witty sentence (Max 25 words). No emojis. "
             "CRITICAL: Never start your sentence with 'Looks like', 'It looks like', or 'It seems'. Avoid repetitive lead-ins."
             "STRICT FORBIDDEN: Never mention being an AI, a language model, or OpenAI. Never mention 'mood label' or 'banter'. "
             "Just speak as the character."
         )
-        user_prompt = f"Event: {event_type}. User1: {killer_name}. User2: {victim_name}. Context: {extra_context}"
+        user_prompt = f"Event: {event_type}. User1 (Killer/Victor): {killer_name}. User2 (Victim/Loser): {victim_name}. Context: {extra_context}"
 
     line = await call_openai_chat(system_prompt, user_prompt)
     
@@ -314,6 +321,7 @@ async def mugwar_off(interaction: discord.Interaction):
     rows = await get_wins_for_guild(interaction.guild.id)
     if not rows: return await interaction.response.send_message("No wins recorded.", ephemeral=True)
     
+    # Updated to show rewards (1 win = 2 gifts)
     lines = []
     for r in rows:
         wins = r['wins']
