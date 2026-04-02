@@ -34,7 +34,7 @@ bot = commands.Bot(command_prefix="!", intents=INTENTS)
 member_name_cache = {}
 
 async def pre_cache_members(guild, user_ids: List[int]):
-    """Background task to fetch names without blocking the game loop."""
+    """Fetch names in the background. Does not block the loop."""
     for uid in user_ids:
         try:
             await get_display_name(guild, uid)
@@ -49,7 +49,8 @@ async def get_display_name(guild, user_id):
     m = guild.get_member(user_id)
     if not m:
         try:
-            m = await guild.fetch_member(user_id)
+            # Short timeout for API fetch to prevent hanging the bot
+            m = await asyncio.wait_for(guild.fetch_member(user_id), timeout=2.0)
         except:
             return f"Player_{user_id}"
     
@@ -71,6 +72,7 @@ async def record_win(guild_id: int, user_id: int, amount: int = 1):
     def _sync():
         with sqlite3.connect(DB_PATH) as con:
             con.execute("INSERT INTO wins (guild_id, user_id, wins) VALUES (?, ?, ?) ON CONFLICT(guild_id, user_id) DO UPDATE SET wins = wins + excluded.wins", (guild_id, user_id, amount))
+            con.commit() # CRITICAL: Actually save the data
     await asyncio.to_thread(_sync)
 
 async def get_wins_for_guild(guild_id: int):
@@ -174,11 +176,10 @@ def build_banter_context(channel_id, topic=""):
     if lines: context_parts.append("Chat History: " + " | ".join(lines[-10:]))
     else: 
         silence_hooks = [
-            "The chat is a graveyard of silence.",
+            "The chat is empty.",
             "Mock their cowardice for staying quiet.",
-            "The room is dead. Roast their lack of vibe.",
-            "Nobody is speaking; comment on the boredom.",
-            "Silence reigns. Mock the lack of life."
+            "The room is boring. Roast their lack of vibe.",
+            "Comment on how pathetic the silence is."
         ]
         context_parts.append(random.choice(silence_hooks))
     return " ".join(context_parts)
@@ -192,60 +193,53 @@ async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_na
     else:
         persona = "You are Mug-Off, a snarky British voice. Dark, sharp, and biting humor."
         
-        # SUPER STRICT RULES:
-        eli_rule = "PERSONA FORBIDDEN: NEVER mention 'Yaeli' or 'Eli' unless they are victor/loser. NEVER talk TO them. NO observers."
-        anti_repetition = "STRICT STYLE: NEVER start with 'Oh', 'Well', 'Ah', 'Blimey', 'Right', 'Listen', or 'Recruits'. NO CLICHÉS."
-        variety = "NAME RULE: NEVER use 'None' or 'Recruits' as a person's name. Focus only on real players. NEVER refer to victims as 'None'."
+        # FORBIDDEN WORDS & THEMES
+        rules = [
+            "NEVER mention 'Yaeli' or 'Eli' unless they are victor/loser.",
+            "NEVER start with 'Oh', 'Well', 'Ah', 'Blimey', 'Right', 'Listen', or 'Recruits'.",
+            "NEVER use the word 'None' or 'Recruits' as a person's name.",
+            "NEVER use placeholders like 'Victim' or 'Killer'.",
+            "NEVER use metaphors about goldfish, paper bags, or trophies.",
+            "Keep it under 20 words."
+        ]
         
         history = f"Recently used jokes: {' | '.join(used_lines[-5:])}" if used_lines else ""
-        sys_p = f"{persona} {eli_rule} {anti_repetition} {variety} ONE sharp sentence. Max 20 words."
+        sys_p = f"{persona} {' '.join(rules)} {history} ONE sentence."
         
-        # Ensure "None" string never enters the prompt
-        v_final = victor_name if victor_name and victor_name.lower() != "none" else "Someone"
-        l_final = loser_name if loser_name and loser_name.strip() and loser_name.lower() != "none" else ""
+        # Name Scrubbing for Prompt
+        v_final = victor_name if victor_name and victor_name.lower() not in ["none", "recruits", "recruit"] else "Someone"
+        l_final = loser_name if loser_name and loser_name.strip() and loser_name.lower() not in ["none", "recruits", "recruit"] else ""
         
         usr_p = f"Event: {event_type}. Victor={v_final}"
         if l_final: usr_p += f", Loser={l_final}"
         usr_p += f". Context: {extra_context}"
 
         if event_type == "season_end":
-            sys_p = (
-                f"{persona} {eli_rule} Create a BRUTAL season finale summary. "
-                "1. For EVERY player on the leaderboard, write a unique 1-sentence roast block. "
-                "2. Add a 'In summary...' transition. "
-                "3. END with a final vicious concluding insult (no emojis). "
-            )
+            sys_p = f"{persona} Create a BRUTAL season finale summary. Unique 1-sentence roast per player, summary transition, final sting."
             usr_p = f"LEADERBOARD DATA: {extra_context}"
 
     try:
         async with aiohttp.ClientSession() as session:
             payload = {"model": "gpt-4o-mini", "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": usr_p}], "temperature": 1.2}
-            # Shorter timeout to prevent "stuck" game logic
-            async with session.post("https://api.openai.com/v1/chat/completions", json=payload, headers={"Authorization": f"Bearer {OPENAI_API_KEY}"}, timeout=8) as resp:
-                if resp.status != 200: return "Absolute carnage."
+            async with session.post("https://api.openai.com/v1/chat/completions", json=payload, headers={"Authorization": f"Bearer {OPENAI_API_KEY}"}, timeout=7) as resp:
+                if resp.status != 200: return "The bloodbath begins."
                 data = await resp.json()
                 line = data["choices"][0]["message"]["content"].strip()
                 
-                # --- THE HARD SCRUBBER ---
+                # --- AGGRESSIVE CLEANUP ---
                 if event_type != "season_end":
-                    # 1. Kill any leading filler
-                    line = re.sub(r"^(oh|well|ah|so|and|blimey|right|listen|eli|yaeli|recruits|recruit),?\s*", "", line, flags=re.IGNORECASE)
-                    
-                    # 2. Kill "None" or "Recruits" if they slip through
-                    line = re.sub(r"\b(none|recruits|recruit)\b", victor_name if victor_name and victor_name.lower() != "none" else "Everyone", line, flags=re.IGNORECASE)
-                    
-                    # 3. Scrub hallucinated "Yaeli" mentions
+                    # Remove leading filler
+                    line = re.sub(r"^(oh|well|ah|so|and|blimey|right|listen|eli|yaeli|recruits|recruit|none),?\s*", "", line, flags=re.IGNORECASE)
+                    # Scrub "None" and "Recruits" from the middle
+                    line = re.sub(r"\b(none|recruits|recruit)\b", victor_name if victor_name else "this bunch", line, flags=re.IGNORECASE)
+                    # Scrub "Yaeli/Eli" if not involved
                     v_involved = (v_final and any(x in v_final.lower() for x in ["yaeli", "eli"])) or \
                                  (l_final and any(x in l_final.lower() for x in ["yaeli", "eli"]))
-                    
                     if not v_involved:
-                        line = re.sub(r"(yaeli|eli),?\s*", "", line, flags=re.IGNORECASE)
-                        line = re.sub(r"(yaeli|eli) must be [^,]+,?\s*", "", line, flags=re.IGNORECASE)
-                        line = re.sub(r"yaeli|eli", v_final, line, flags=re.IGNORECASE)
+                        line = re.sub(r"\b(yaeli|eli)\b", "this lot", line, flags=re.IGNORECASE)
                     
-                    # 4. Final safety scrub
                     line = re.sub(r"^(it )?(looks|seems) like ", "", line, flags=re.IGNORECASE)
-                    return line[0].upper() + line[1:] if line else "Chaos reigns."
+                    return line[0].upper() + line[1:] if line else "Absolute mayhem."
                 
                 return line
     except:
@@ -327,30 +321,30 @@ async def mugoff_cmd(interaction: discord.Interaction):
 async def join_countdown_task(msg, gs, view):
     channel = msg.channel
     try:
-        # T-minus 30s
+        # Phase 1: 30s Wait
         await asyncio.sleep(30)
         if gs.channel_id not in active_games: return
-        gs.last_activity = time.time()
+        
         try:
             ctx = build_banter_context(gs.channel_id, gs.topic)
-            line = await ai_banter("join_30", victor_name="This lot", extra_context=ctx, used_lines=gs.used_banter)
+            line = await ai_banter("join_30", victor_name="This bunch", extra_context=ctx, used_lines=gs.used_banter)
             await channel.send(embed=discord.Embed(title="⏳ 30s left!", description=line, colour=discord.Colour.red()))
-        except:
-            await channel.send(embed=discord.Embed(title="⏳ 30s left!", description="Tension is rising.", colour=discord.Colour.red()))
+        except: pass
 
-        # T-minus 15s
+        # Phase 2: 15s Wait
         await asyncio.sleep(15)
         if gs.channel_id not in active_games: return
-        gs.last_activity = time.time()
+        
         try:
             ctx = build_banter_context(gs.channel_id, gs.topic)
-            line = await ai_banter("join_15", victor_name="You lot", extra_context=ctx, used_lines=gs.used_banter)
+            line = await ai_banter("join_15", victor_name="You bunch", extra_context=ctx, used_lines=gs.used_banter)
             await channel.send(embed=discord.Embed(title="⏳ 15s left!", description=line, colour=discord.Colour.red()))
-        except:
-            await channel.send(embed=discord.Embed(title="⏳ 15s left!", description="Almost time.", colour=discord.Colour.red()))
+        except: pass
 
-        # Final close
+        # Phase 3: Final 15s Wait
         await asyncio.sleep(15)
+        
+        # CRITICAL: LOBBY IS NOW PERMANENTLY CLOSED
         gs.started = True
         gs.last_activity = time.time()
         
@@ -365,17 +359,18 @@ async def join_countdown_task(msg, gs, view):
             active_games.pop(gs.channel_id, None)
             return
 
-        # Prize display
+        # Start Caching Names (DO NOT AWAIT - background task)
+        asyncio.create_task(pre_cache_members(channel.guild, gs.players))
+
+        # Show Prize Pool immediately
         is_test = "test" in (gs.topic or "").lower()
         prize_desc = "**Reward:** 1 WIN = 2 WL 🎁" if not is_test else "**Reward:** TEST GAME — No Rewards."
         await channel.send(embed=discord.Embed(title="💰 Prize Pool", description=f"{prize_desc}\n**Chapter:** {channel.guild.name}", colour=discord.Colour.gold()))
 
-        # Start background caching
-        asyncio.create_task(pre_cache_members(channel.guild, gs.players))
-
-        # Immediate Lobby Lock - No AI wait
-        await channel.send(embed=discord.Embed(title=f"🔒 Lobby Locked — {len(gs.players)} Players", description="Calculating the odds of spectacular failure...", colour=discord.Colour.red()))
+        # Immediate Lobby Lock - No AI generation here, just start.
+        await channel.send(embed=discord.Embed(title=f"🔒 Lobby Locked — {len(gs.players)} Players", description="Calculation in progress... stay sharp.", colour=discord.Colour.red()))
         
+        # ENTER GAME LOOP IMMEDIATELY
         gs.in_loop = True
         await run_game_loop(channel, gs)
     except:
@@ -398,6 +393,7 @@ async def run_game_loop(channel, gs):
             gs.round_number += 1
             max_ev = 3 if len(gs.alive_ids) > 12 else (2 if len(gs.alive_ids) > 7 else 1)
 
+            # Revival check
             if gs.dead_ids and random.random() < 0.15:
                 candidates = [u for u in gs.dead_ids if u not in gs.revived_once]
                 if candidates:
@@ -416,8 +412,10 @@ async def run_game_loop(channel, gs):
             for _ in range(max_ev):
                 pool = [u for u in gs.alive_ids if u not in round_used]
                 if len(pool) < 2 or len(gs.alive_ids) <= 1: break
+                
                 weights = [max(1.0, 10.0 + (wins_data.get(u, 0) * 5.0) + (loud_data.get(u, 0) * 2.0)) for u in pool]
                 roll = random.random()
+                
                 if roll < 0.15: # Self kill
                     v_id = random.choices(pool, weights=weights, k=1)[0]; v_ids = [v_id]; k_id = v_id; ev = "self_kill"
                 elif roll < 0.35 and len(pool) >= 3: # Double
