@@ -195,7 +195,7 @@ async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_na
         # SUPER STRICT RULES:
         eli_rule = "PERSONA FORBIDDEN: NEVER mention 'Yaeli' or 'Eli' unless they are specifically victor or loser. NEVER talk TO them. NO observers."
         anti_repetition = "STRICT STYLE: NEVER start with 'Oh', 'Well', 'Ah', 'Blimey', 'Right', 'Listen', or 'Recruits'. Jump straight to the point."
-        variety = "NAME RULE: NEVER use 'None' as a name. If a loser isn't provided, focus solely on the winner. DO NOT use placeholders like 'Recruits' or 'Victim'."
+        variety = "NAME RULE: NEVER use 'None' or 'Recruits' as a person's name. NEVER use placeholders like 'Victim' or 'Killer'. Focus only on the provided names."
         
         history = f"Recently used jokes: {' | '.join(used_lines[-5:])}" if used_lines else ""
         
@@ -203,7 +203,7 @@ async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_na
         
         # LOSER FIX: If loser_name is None or empty, don't pass it to the prompt as "None"
         victor_str = f"Victor={victor_name}" if victor_name else "Victor=Someone"
-        loser_str = f", Loser={loser_name}" if loser_name and loser_name.strip() else ""
+        loser_str = f", Loser={loser_name}" if loser_name and loser_name.strip() and loser_name.lower() != "none" else ""
         usr_p = f"Event: {event_type}. {victor_str}{loser_str}. Context: {extra_context}"
 
         if event_type == "season_end":
@@ -229,8 +229,8 @@ async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_na
                     # 1. Kill any leading filler (including Recruits)
                     line = re.sub(r"^(oh|well|ah|so|and|blimey|right|listen|eli|yaeli|recruits),?\s*", "", line, flags=re.IGNORECASE)
                     
-                    # 2. Kill the literal word "None" if treated as a person
-                    line = re.sub(r"\bnone\b", victor_name or "everyone", line, flags=re.IGNORECASE)
+                    # 2. Kill "None" or "Recruits" hallucinated as people
+                    line = re.sub(r"\b(none|recruits|recruit)\b", victor_name or "this bunch", line, flags=re.IGNORECASE)
                     
                     # 3. Kill repetitive tropes
                     line = re.sub(r"(this )?lobby('s| is) (so )?(quiet|silent|dead|empty)[^,\.!]*[,\.!]\s*", "", line, flags=re.IGNORECASE)
@@ -325,6 +325,7 @@ async def mugwar_off(interaction: discord.Interaction):
 async def mugoff_cmd(interaction: discord.Interaction):
     cid = interaction.channel.id
     if cid in active_games:
+        # 180s timeout to clear stuck games
         if time.time() - active_games[cid].last_activity > 180: active_games.pop(cid)
         else: return await interaction.response.send_message("Game running.", ephemeral=True)
     
@@ -348,27 +349,30 @@ async def join_countdown_task(msg, gs, view):
     try:
         # 30s Countdown
         await asyncio.sleep(30)
+        if gs.started: return # Safety check
         gs.last_activity = time.time()
         ctx = build_banter_context(gs.channel_id, gs.topic)
-        # Randomize the group name to stop "Recruits" repetition
-        target = random.choice(["This gathering", "The current lot", "The hopefuls", "These applicants", "The mob"])
+        target = random.choice(["The bunch", "This gathering", "The current lot", "These applicants", "The mob"])
         line = await ai_banter("join_30", victor_name=target, extra_context=ctx, used_lines=gs.used_banter)
         if line: gs.used_banter.append(line)
         await channel.send(embed=discord.Embed(title="⏳ 30s left!", description=line, colour=discord.Colour.red()))
 
         # 15s Countdown
         await asyncio.sleep(15)
+        if gs.started: return
         gs.last_activity = time.time()
         ctx = build_banter_context(gs.channel_id, gs.topic)
-        target = random.choice(["You bunch", "The collection", "This crowd", "The prospects", "The lobby"])
+        target = random.choice(["This collection", "The group", "The prospects", "The lobby", "You lot"])
         line = await ai_banter("join_15", victor_name=target, extra_context=ctx, used_lines=gs.used_banter)
         if line: gs.used_banter.append(line)
         await channel.send(embed=discord.Embed(title="⏳ 15s left!", description=line, colour=discord.Colour.red()))
 
-        # Start logic
+        # Final sleep before closure
         await asyncio.sleep(15)
         gs.started = True
+        gs.last_activity = time.time()
         
+        # Disable button IMMEDIATELY
         for item in view.children:
             if isinstance(item, discord.ui.Button):
                 item.disabled = True
@@ -382,12 +386,18 @@ async def join_countdown_task(msg, gs, view):
             active_games.pop(gs.channel_id, None)
             return
 
+        # Pre-cache names
         await pre_cache_members(channel.guild, gs.players)
+        
+        # Announce Locked Status IMMEDIATELY before slow AI generation
         is_test = "test" in (gs.topic or "").lower()
         prize_desc = "**Reward:** 1 WIN = 2 WL 🎁" if not is_test else "**Reward:** TEST GAME — No Rewards."
         await channel.send(embed=discord.Embed(title="💰 Prize Pool", description=f"{prize_desc}\n**Chapter:** {channel.guild.name}", colour=discord.Colour.gold()))
 
-        target_name = await get_display_name(channel.guild, random.choice(gs.players))
+        # Select a random target for the locked-in roast
+        p_choice = random.choice(gs.players)
+        target_name = await get_display_name(channel.guild, p_choice)
+        
         line = await ai_banter("players_locked", victor_name=target_name, extra_context=f"Theme: {gs.topic}", used_lines=gs.used_banter)
         await channel.send(embed=discord.Embed(title=f"🔒 Lobby Locked — {len(gs.players)} Players", description=line, colour=discord.Colour.red()))
         
