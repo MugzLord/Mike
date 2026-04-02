@@ -375,6 +375,7 @@ async def run_game_loop(channel, gs):
                 candidates = [u for u in gs.dead_ids if u not in gs.revived_once]
                 if candidates:
                     beggars = revive_beggars.get(gs.guild_id, set())
+                    # Weight by rounds dead + beggars boost
                     weights = [max(1.0, (gs.round_number - gs.death_round.get(u, 0)) + (5.0 if u in beggars else 0)) for u in candidates]
                     rid = random.choices(candidates, weights=weights, k=1)[0]
                     gs.dead_ids.remove(rid); gs.alive_ids.append(rid); gs.revived_once.add(rid)
