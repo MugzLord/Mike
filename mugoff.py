@@ -29,30 +29,41 @@ INTENTS.message_content = True
 
 bot = commands.Bot(command_prefix="!", intents=INTENTS)
 
+# ------------- Utility: The Hard Scrubber -------------
+
+def scrub_bad_words(text: str, victor_name: Optional[str] = None) -> str:
+    """Aggressively removes repetitive fillers, 'None', 'Recruits', and hallucinations."""
+    if not text: return ""
+    # 1. Kill leading fillers & repetitive persona names
+    text = re.sub(r"^(oh|well|ah|so|and|blimey|right|listen|eli|yaeli|recruits|recruit|none),?\s*", "", text, flags=re.IGNORECASE)
+    # 2. Kill "None" or "Recruits" hallucinated as people
+    sub_name = victor_name if (victor_name and victor_name.lower() not in ["none", "recruits"]) else "everyone"
+    text = re.sub(r"\b(none|recruits|recruit)\b", sub_name, text, flags=re.IGNORECASE)
+    # 3. Kill repetitive lobby tropes
+    text = re.sub(r"(this )?lobby('s| is) (so )?(quiet|silent|dead|empty)[^,\.!]*[,\.!]\s*", "", text, flags=re.IGNORECASE)
+    # 4. Persona safety: Only mention Yaeli if she is the victor/loser
+    if victor_name and "yaeli" not in victor_name.lower() and "eli" not in victor_name.lower():
+        text = re.sub(r"\b(yaeli|eli)\b", "this lot", text, flags=re.IGNORECASE)
+    text = re.sub(r"^(it )?(looks|seems) like ", "", text, flags=re.IGNORECASE)
+    return text[0].upper() + text[1:] if text else ""
+
 # ------------- Member Lookup & Cache -------------
 
 member_name_cache = {}
 
 async def pre_cache_members(guild, user_ids: List[int]):
-    """Fetch names once at the start to avoid mid-game crashes."""
+    """Background fetch to avoid blocking."""
     for uid in user_ids:
-        try:
-            await get_display_name(guild, uid)
-        except:
-            continue
+        try: await get_display_name(guild, uid)
+        except: continue
 
 async def get_display_name(guild, user_id):
     cache_key = f"{guild.id}-{user_id}"
-    if cache_key in member_name_cache:
-        return member_name_cache[cache_key]
-
+    if cache_key in member_name_cache: return member_name_cache[cache_key]
     m = guild.get_member(user_id)
     if not m:
-        try:
-            m = await asyncio.wait_for(guild.fetch_member(user_id), timeout=2.0)
-        except:
-            return f"User_{user_id}"
-    
+        try: m = await asyncio.wait_for(guild.fetch_member(user_id), timeout=2.5)
+        except: return f"User_{user_id}"
     name = m.display_name
     member_name_cache[cache_key] = name
     return name
@@ -95,7 +106,7 @@ async def get_games_played(guild_id: int) -> int:
             return int(row[0]) if row else 0
     return await asyncio.to_thread(_sync)
 
-# ------------- Global Interaction State -------------
+# ------------- Global State -------------
 
 @dataclass
 class GuildConfig:
@@ -139,11 +150,10 @@ active_games: Dict[int, GameState] = {}
 async def on_message(message: discord.Message):
     if message.author.bot: return
     gid = message.guild.id if message.guild else 0
-    
     if gid not in loudness_tracker: loudness_tracker[gid] = {}
     loudness_tracker[gid][message.author.id] = loudness_tracker[gid].get(message.author.id, 0) + 1
 
-    if any(word in message.content.lower() for word in ["revive", "bring me back", "rev me", "pls bot"]):
+    if any(word in message.content.lower() for word in ["revive", "bring me back", "rev me"]):
         if gid not in revive_beggars: revive_beggars[gid] = set()
         revive_beggars[gid].add(message.author.id)
 
@@ -155,37 +165,25 @@ async def on_message(message: discord.Message):
     chat_buffers[message.channel.id].append(f"{message.author.display_name}: {message.content}")
     if len(chat_buffers[message.channel.id]) > MAX_CHAT_LINES: chat_buffers[message.channel.id].pop(0)
 
-# ------------- OpenAI Dark Banter Logic -------------
-
-def scrub_bad_words(text: str, victor_name: Optional[str] = None) -> str:
-    """Aggressively removes repetitive fillers and hallucinations."""
-    if not text: return ""
-    text = re.sub(r"^(oh|well|ah|so|and|blimey|right|listen|eli|yaeli|recruits|recruit|none),?\s*", "", text, flags=re.IGNORECASE)
-    sub_name = victor_name if (victor_name and victor_name.lower() not in ["none", "recruits"]) else "everyone"
-    text = re.sub(r"\b(none|recruits|recruit)\b", sub_name, text, flags=re.IGNORECASE)
-    text = re.sub(r"(this )?lobby('s| is) (so )?(quiet|silent|dead|empty)[^,\.!]*[,\.!]\s*", "", text, flags=re.IGNORECASE)
-    if victor_name and "yaeli" not in victor_name.lower() and "eli" not in victor_name.lower():
-        text = re.sub(r"\b(yaeli|eli)\b", "this lot", text, flags=re.IGNORECASE)
-    text = re.sub(r"^(it )?(looks|seems) like ", "", text, flags=re.IGNORECASE)
-    return text[0].upper() + text[1:] if text else ""
+# ------------- AI Banter Engine -------------
 
 def build_banter_context(channel_id, topic=""):
     lines = chat_buffers.get(channel_id, [])
     parts = [f"THEME: {topic}"] if topic else []
-    if lines: parts.append("Chat: " + " | ".join(lines[-10:]))
-    else: parts.append("The lobby is dead silent; mock them.")
+    if lines: parts.append("Chat History: " + " | ".join(lines[-10:]))
+    else: parts.append("Lobby is quiet. Roast their lack of energy.")
     return " ".join(parts)
 
 async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_name: Optional[str] = None, extra_context: str = "", used_lines: List[str] = None) -> str:
-    if not OPENAI_API_KEY: return "Chaos ensues."
+    if not OPENAI_API_KEY: return "Drama ensues."
 
     persona = "You are Mug-Off, a snarky British voice. Dark, sharp, biting humor."
-    rules = "RULES: NEVER start with Oh/Well/Ah/Blimey/Recruits. NEVER use 'None' as a name. ONE sentence under 20 words."
+    rules = "RULES: NEVER start with Oh/Well/Ah/Blimey/Recruits. NEVER use 'None' as a name. NO observers. Max 20 words."
     
     if event_type == "status_footer":
         sys_p, usr_p = "2-word dark vibe check.", f"Context: {extra_context}"
     elif event_type == "season_end":
-        sys_p = f"{persona} Create a BRUTAL season finale. Roast every name provided in 1 sentence each, then a summary transition, then a final vicious sting."
+        sys_p = f"{persona} Create a BRUTAL season finale. Roast every name in 1 sentence each, then an 'In summary' block, then a final vicious sting."
         usr_p = f"LEADERBOARD: {extra_context}"
     else:
         history = f"History: {' | '.join(used_lines[-3:])}" if used_lines else ""
@@ -201,7 +199,7 @@ async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_na
                 data = await resp.json()
                 raw = data["choices"][0]["message"]["content"].strip()
                 return scrub_bad_words(raw, victor_name) if event_type != "season_end" else raw
-    except: return "The drama continues."
+    except: return "The slaughter continues."
 
 # ------------- Admin Commands -------------
 
@@ -233,14 +231,12 @@ async def mugoff_reset(interaction: discord.Interaction):
     active_games.pop(interaction.channel.id, None)
     await interaction.response.send_message("✅ State cleared.", ephemeral=True)
 
-@bot.tree.command(name="mugwar_off", description="(Admin) End MugWar season.")
+@bot.tree.command(name="mugwar_off", description="(Admin) End season.")
 @app_commands.default_permissions(administrator=True)
 async def mugwar_off(interaction: discord.Interaction):
     await interaction.response.defer()
-    cfg = get_guild_config(interaction.guild.id)
-    is_test = "test" in (cfg.topic or "").lower()
     rows = await get_wins_for_guild(interaction.guild.id)
-    if not rows: return await interaction.followup.send("No wins.")
+    if not rows: return await interaction.followup.send("No recorded wins.")
     lb, mentions = [], []
     for r in rows:
         nm = await get_display_name(interaction.guild, r['user_id'])
@@ -267,10 +263,10 @@ async def mugoff_cmd(interaction: discord.Interaction):
     msg = await interaction.followup.send(embed=discord.Embed(title=f"⚔️ MugWar — Game {gs.game_num}", description="Tap ⚔️ Join! Lobby closes in 60s.").add_field(name="Players joined", value="None yet."), view=view)
     asyncio.create_task(join_countdown_task(msg, gs, view))
 
-# ------------- Core Logic -------------
+# ------------- The Independent Timer (FIX) -------------
 
-async def fire_banter(channel, event, target, gs, title):
-    """Fires countdown banter as a background task so it NEVER blocks the timer."""
+async def fire_countdown_banter(channel, event, target, gs, title):
+    """Fires countdown roasts as background tasks so they never block the timer."""
     try:
         line = await ai_banter(event, victor_name=target, extra_context=build_banter_context(gs.channel_id, gs.topic), used_lines=gs.used_banter)
         await channel.send(embed=discord.Embed(title=title, description=line, colour=discord.Colour.red()))
@@ -278,32 +274,48 @@ async def fire_banter(channel, event, target, gs, title):
 
 async def join_countdown_task(msg, gs, view):
     channel = msg.channel
-    try:
-        await asyncio.sleep(30)
+    start_time = time.time()
+    
+    # 1. 30s Checkpoint
+    while time.time() - start_time < 30:
+        await asyncio.sleep(1)
         if gs.channel_id not in active_games: return
-        asyncio.create_task(fire_banter(channel, "join_30", random.choice(["This lot", "The bunch"]), gs, "⏳ 30s left!"))
+    asyncio.create_task(fire_countdown_banter(channel, "join_30", "This lot", gs, "⏳ 30s left!"))
 
-        await asyncio.sleep(15)
+    # 2. 45s Checkpoint (15s left)
+    while time.time() - start_time < 45:
+        await asyncio.sleep(1)
         if gs.channel_id not in active_games: return
-        asyncio.create_task(fire_banter(channel, "join_15", random.choice(["You bunch", "This crowd"]), gs, "⏳ 15s left!"))
+    asyncio.create_task(fire_countdown_banter(channel, "join_15", "You lot", gs, "⏳ 15s left!"))
 
-        await asyncio.sleep(15)
-        gs.started = True
+    # 3. 60s Checkpoint (Game Start)
+    while time.time() - start_time < 60:
+        await asyncio.sleep(1)
+        if gs.channel_id not in active_games: return
+
+    # GUARANTEED LOCK
+    gs.started = True
+    gs.last_activity = time.time()
+    
+    # Fire and forget UI update
+    async def disable_join():
         for item in view.children:
             if isinstance(item, discord.ui.Button): item.disabled = True
         try: await msg.edit(view=view)
         except: pass
+    asyncio.create_task(disable_join())
 
-        if len(gs.players) < 2:
-            await channel.send("❌ Cancelled: Need at least 2 players.")
-            active_games.pop(gs.channel_id, None)
-            return
+    if len(gs.players) < 2:
+        await channel.send("❌ Cancelled: Need at least 2 players.")
+        active_games.pop(gs.channel_id, None)
+        return
 
-        asyncio.create_task(pre_cache_members(channel.guild, gs.players))
-        await channel.send(embed=discord.Embed(title=f"🔒 Lobby Locked — {len(gs.players)} Players", description="Calculating survival probabilities...", colour=discord.Colour.red()))
-        gs.in_loop = True
-        await run_game_loop(channel, gs)
-    except: active_games.pop(gs.channel_id, None)
+    asyncio.create_task(pre_cache_members(channel.guild, gs.players))
+    await channel.send(embed=discord.Embed(title=f"🔒 Lobby Locked — {len(gs.players)} Players", description="Calculating survival probabilities...", colour=discord.Colour.red()))
+    gs.in_loop = True
+    await run_game_loop(channel, gs)
+
+# ------------- Game Loop (Restored Features) -------------
 
 async def run_game_loop(channel, gs):
     def strike_names(text: str, names: List[str]) -> str:
@@ -327,9 +339,7 @@ async def run_game_loop(channel, gs):
             if gs.dead_ids and random.random() < 0.15:
                 candidates = [u for u in gs.dead_ids if u not in gs.revived_once]
                 if candidates:
-                    beggars = revive_beggars.get(gs.guild_id, set())
-                    weights = [max(1.0, (gs.round_number - gs.death_round.get(u, 0)) + (5.0 if u in beggars else 0)) for u in candidates]
-                    rid = random.choices(candidates, weights=weights, k=1)[0]
+                    rid = random.choices(candidates, weights=[max(1.0, (gs.round_number - gs.death_round.get(u, 0)) + (5.0 if u in revive_beggars.get(gs.guild_id, set()) else 0)) for u in candidates], k=1)[0]
                     gs.dead_ids.remove(rid); gs.alive_ids.append(rid); gs.revived_once.add(rid)
                     nm = await get_display_name(guild, rid)
                     await channel.send(embed=discord.Embed(title="🩺 Revival!", description=f"**{nm}** is back!", colour=discord.Colour.green()))
@@ -351,8 +361,7 @@ async def run_game_loop(channel, gs):
                     v_id = random.choices(pool, weights=weights, k=1)[0]; v_ids = [v_id]; k_id = v_id; ev = "self_kill"
                 elif roll < 0.35 and len(pool) >= 3: # Double
                     v1 = random.choices(pool, weights=weights, k=1)[0]
-                    rem = [u for u in pool if u != v1]
-                    v2 = random.choices(rem, weights=[max(1.0, 10.0 + (wins_data.get(u, 0) * 5.0) + (loud_data.get(u, 0) * 2.0)) for u in rem], k=1)[0]
+                    v2 = random.choices([u for u in pool if u != v1], weights=[max(1.0, 10.0 + (wins_data.get(u, 0) * 5.0) + (loud_data.get(u, 0) * 2.0)) for u in pool if u != v1], k=1)[0]
                     v_ids = [v1, v2]
                     k_pool = [u for u in pool if u not in v_ids]
                     if not k_pool: break
@@ -388,7 +397,7 @@ async def run_game_loop(channel, gs):
         active_games.pop(gs.channel_id, None)
         if gs.guild_id in loudness_tracker: loudness_tracker[gs.guild_id].clear()
 
-# ------------- Views & UI -------------
+# ------------- Views -------------
 
 class MugOffJoinView(discord.ui.View):
     def __init__(self, gs):
@@ -413,12 +422,13 @@ class MugoffConfigView(discord.ui.View):
         self.cfg.total_games = int(self.select.values[0]); await it.response.send_message(f"✅ Target set to {self.cfg.total_games}.", ephemeral=True)
 
 class MugoffTopicModal(discord.ui.Modal, title="Set Theme"):
-    topic = discord.ui.TextInput(label="Topic", style=discord.TextStyle.paragraph)
+    topic = discord.ui.TextInput(label="Theme", style=discord.TextStyle.paragraph)
     async def on_submit(self, it: discord.Interaction):
         get_guild_config(it.guild.id).topic = self.topic.value.strip(); await it.response.send_message("✅ Theme updated.", ephemeral=True)
 
 @bot.event
 async def on_ready():
-    await init_db(); await bot.tree.sync(); print(f"Online: {bot.user}")
+    await init_db(); await bot.tree.sync(); print(f"Mug-Off Online: {bot.user}")
 
-if __name__ == "__main__": bot.run(DISCORD_TOKEN)
+if __name__ == "__main__":
+    bot.run(DISCORD_TOKEN)
