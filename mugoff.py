@@ -173,13 +173,13 @@ def build_banter_context(channel_id, topic=""):
             context_parts.append("STRICT: This is a TEST. Mock them for being sweats with no rewards.")
     if lines: context_parts.append("Chat History: " + " | ".join(lines[-10:]))
     else: 
-        # DIVERSIFY SILENCE: Stop the AI from always saying "this lobby is quiet"
+        # DIVERSIFY SILENCE
         silence_hooks = [
-            "Lobby is a graveyard of ambition.",
-            "Roast their lack of personality.",
-            "Mock the fact that no one is talking.",
-            "The tension is thick enough to choke on.",
-            "Comment on the lack of life in the channel."
+            "The chat is a graveyard.",
+            "Nobody is speaking; mock their cowardice.",
+            "They are all hiding in silence.",
+            "The tension is boringly quiet.",
+            "Comment on how pathetic the silence is."
         ]
         context_parts.append(random.choice(silence_hooks))
     return " ".join(context_parts)
@@ -194,9 +194,9 @@ async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_na
         persona = "You are Mug-Off, a snarky British voice. Dark, sharp, and biting humor."
         
         # SUPER STRICT RULES:
-        eli_rule = "PERSONA FORBIDDEN: NEVER mention 'Yaeli' or 'Eli' unless they are specifically the winner or loser. DO NOT talk TO them. DO NOT use them as witnesses."
-        anti_repetition = "STRICT STYLE: NEVER start a sentence with 'Oh', 'Well', 'Ah', 'Blimey', 'Right', or 'Listen'. DO NOT use 'this lobby is so quiet' or similar tropes. NO REPETITION."
-        variety = "INSULT RULE: Vary your metaphors. DO NOT use goldfish, paper bags, cats, or 'participation trophies'. Make it raw and unique."
+        eli_rule = "PERSONA FORBIDDEN: NEVER mention 'Yaeli' or 'Eli' unless they are the winner or loser. DO NOT talk TO them. DO NOT use them as witnesses."
+        anti_repetition = "STRICT STYLE: NEVER start a sentence with 'Oh', 'Well', 'Ah', 'Blimey', 'Right', 'Listen', or 'Recruits'. Jump straight to the point. NO CLICHÉS."
+        variety = "VARY EVERYTHING: Do NOT repeat the same sentence structure twice. Do NOT start with the same word as any previous lines provided in history."
         name_rule = f"IDENTITY: You are roasting {victor_name} and {loser_name}."
         
         history = f"Recently used jokes: {' | '.join(used_lines[-5:])}" if used_lines else ""
@@ -216,18 +216,18 @@ async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_na
 
     try:
         async with aiohttp.ClientSession() as session:
-            payload = {"model": "gpt-4o-mini", "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": usr_p}], "temperature": 1.15}
+            payload = {"model": "gpt-4o-mini", "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": usr_p}], "temperature": 1.2}
             async with session.post("https://api.openai.com/v1/chat/completions", json=payload, headers={"Authorization": f"Bearer {OPENAI_API_KEY}"}, timeout=12) as resp:
                 if resp.status != 200: return "Absolute carnage."
                 data = await resp.json()
                 line = data["choices"][0]["message"]["content"].strip()
                 
-                # --- THE HARD SCRUBBER (AGGRESSIVE CLEANUP) ---
+                # --- THE HARD SCRUBBER ---
                 if event_type != "season_end":
-                    # 1. Kill any leading filler (Blimey, Oh, Well, Eli,)
-                    line = re.sub(r"^(oh|well|ah|so|and|blimey|right|listen|eli|yaeli),?\s*", "", line, flags=re.IGNORECASE)
+                    # 1. Kill any leading filler (Blimey, Oh, Well, Eli, Recruits)
+                    line = re.sub(r"^(oh|well|ah|so|and|blimey|right|listen|eli|yaeli|recruits),?\s*", "", line, flags=re.IGNORECASE)
                     
-                    # 2. Kill the "Lobby is quiet" trope if AI forces it
+                    # 2. Kill "Lobby is quiet" tropes
                     line = re.sub(r"(this )?lobby('s| is) (so )?(quiet|silent|dead|empty)[^,\.!]*[,\.!]\s*", "", line, flags=re.IGNORECASE)
                     
                     # 3. Scrub hallucinated "Yaeli" mentions
@@ -242,7 +242,6 @@ async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_na
                     # 4. Final safety scrub
                     line = re.sub(r"^(it )?(looks|seems) like ", "", line, flags=re.IGNORECASE)
                     
-                    # Return formatted
                     return line[0].upper() + line[1:] if line else "Chaos reigns."
                 
                 return line
@@ -321,7 +320,7 @@ async def mugwar_off(interaction: discord.Interaction):
 async def mugoff_cmd(interaction: discord.Interaction):
     cid = interaction.channel.id
     if cid in active_games:
-        if time.time() - active_games[cid].last_activity > 150: active_games.pop(cid)
+        if time.time() - active_games[cid].last_activity > 180: active_games.pop(cid)
         else: return await interaction.response.send_message("Game running.", ephemeral=True)
     
     await interaction.response.defer()
@@ -342,14 +341,26 @@ async def mugoff_cmd(interaction: discord.Interaction):
 async def join_countdown_task(msg, gs, view):
     channel = msg.channel
     try:
-        for sec in [30, 15]:
-            await asyncio.sleep(22)
-            gs.last_activity = time.time()
-            ctx = build_banter_context(gs.channel_id, gs.topic)
-            line = await ai_banter(f"join_{sec}", victor_name="Recruits", extra_context=ctx, used_lines=gs.used_banter)
-            if line: gs.used_banter.append(line)
-            await channel.send(embed=discord.Embed(title=f"⏳ {sec}s left!", description=line, colour=discord.Colour.red()))
+        # 30s Countdown
+        await asyncio.sleep(30)
+        gs.last_activity = time.time()
+        ctx = build_banter_context(gs.channel_id, gs.topic)
+        # Randomize the group name to stop "Recruits" repetition
+        target = random.choice(["The Crowd", "This Bunch", "The Waitlist", "The Nobodies", "The Mob"])
+        line = await ai_banter("join_30", victor_name=target, extra_context=ctx, used_lines=gs.used_banter)
+        if line: gs.used_banter.append(line)
+        await channel.send(embed=discord.Embed(title="⏳ 30s left!", description=line, colour=discord.Colour.red()))
 
+        # 15s Countdown
+        await asyncio.sleep(15)
+        gs.last_activity = time.time()
+        ctx = build_banter_context(gs.channel_id, gs.topic)
+        target = random.choice(["You Lot", "The Lobby", "The Group", "The Collection", "The Prospects"])
+        line = await ai_banter("join_15", victor_name=target, extra_context=ctx, used_lines=gs.used_banter)
+        if line: gs.used_banter.append(line)
+        await channel.send(embed=discord.Embed(title="⏳ 15s left!", description=line, colour=discord.Colour.red()))
+
+        # Start logic
         await asyncio.sleep(15)
         gs.started = True
         
@@ -377,7 +388,8 @@ async def join_countdown_task(msg, gs, view):
         
         gs.in_loop = True
         await run_game_loop(channel, gs)
-    except:
+    except Exception:
+        traceback.print_exc()
         active_games.pop(gs.channel_id, None)
 
 async def run_game_loop(channel, gs):
