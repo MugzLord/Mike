@@ -57,30 +57,23 @@ def scrub_output(text: str, victor_name: Optional[str] = None) -> str:
 
 member_name_cache = {}
 
-async def pre_cache_members(guild, user_ids: List[int]):
-    """Background fetch names to avoid mid-game lag."""
-    for uid in user_ids:
-        try:
-            await get_display_name(guild, uid)
-        except:
-            continue
-
 async def get_display_name(guild, user_id):
+    """Instant cache lookup. No HTTP fetch to prevent API deadlocks!"""
     cache_key = f"{guild.id}-{user_id}"
     if cache_key in member_name_cache:
         return member_name_cache[cache_key]
 
+    # Instantly check websocket cache. NO blocking API calls.
     m = guild.get_member(user_id)
     if not m:
-        try:
-            # Use a strict timeout to prevent hanging the whole bot on one name
-            m = await asyncio.wait_for(guild.fetch_member(user_id), timeout=2.0)
-        except:
-            return f"User_{user_id}"
+        m = bot.get_user(user_id)
     
-    name = m.display_name
-    member_name_cache[cache_key] = name
-    return name
+    if m:
+        name = getattr(m, 'display_name', m.name)
+        member_name_cache[cache_key] = name
+        return name
+    else:
+        return f"Player_{str(user_id)[-4:]}"
 
 # ------------- Database Helpers -------------
 
@@ -280,7 +273,7 @@ async def mugoff_cmd(interaction: discord.Interaction):
     active_games[cid] = gs
     view = MugOffJoinView(gs)
     
-    # RESTORED UI LINE: Exact string format you requested
+    # Text from image_7e1a64.png
     embed = discord.Embed(title=f"⚔️ MugWar — Game {gs.game_num}", description="Tap ⚔️ **Join Mug-Off** to enter.\nLobby closes in 60s.", colour=discord.Colour.red())
     embed.add_field(name="Players joined", value="None yet.")
     
@@ -291,12 +284,14 @@ async def mugoff_cmd(interaction: discord.Interaction):
 
 # ------------- Core Logic: The Independent Timer -------------
 
-async def fire_countdown_banter(channel, event, target, gs, title):
-    """Background task so AI slowness never stops the clock."""
+async def fire_countdown_banter(channel, event, target, gs, title, jump_url):
+    """Background task so AI slowness never stops the clock. Includes jump URL link!"""
     try:
         line = await ai_banter(event, victor_name=target, extra_context=build_banter_context(gs.channel_id, gs.topic), used_lines=gs.used_banter)
-        await channel.send(embed=discord.Embed(title=title, description=line, colour=discord.Colour.red()))
-    except Exception as e: 
+        # THE FIX: Adds the clickable jump url back to the join button
+        desc = f"{line}\n\nTap [**Join Mug-Off**]({jump_url}) to enter!"
+        await channel.send(embed=discord.Embed(title=title, description=desc, colour=discord.Colour.red()))
+    except Exception: 
         traceback.print_exc()
 
 async def join_countdown_task(interaction, msg, gs, view):
@@ -309,13 +304,13 @@ async def join_countdown_task(interaction, msg, gs, view):
         while time.time() - start_time < 30:
             await asyncio.sleep(0.5)
             if gs.channel_id not in active_games: return
-        asyncio.create_task(fire_countdown_banter(channel, "join_30", "This lot", gs, "⏳ 30s left!"))
+        asyncio.create_task(fire_countdown_banter(channel, "join_30", "This lot", gs, "⏳ 30s left!", msg.jump_url))
 
         # 2. 45s Checkpoint (15s left)
         while time.time() - start_time < 45:
             await asyncio.sleep(0.5)
             if gs.channel_id not in active_games: return
-        asyncio.create_task(fire_countdown_banter(channel, "join_15", "You bunch", gs, "⏳ 15s left!"))
+        asyncio.create_task(fire_countdown_banter(channel, "join_15", "You bunch", gs, "⏳ 15s left!", msg.jump_url))
 
         # 3. 60s Checkpoint (Game Start)
         while time.time() - start_time < 60:
@@ -339,13 +334,10 @@ async def join_countdown_task(interaction, msg, gs, view):
             active_games.pop(gs.channel_id, None)
             return
 
-        # Prize display - Safe from NoneType exceptions since we use interaction.guild
+        # Prize display 
         is_test = "test" in (gs.topic or "").lower()
         prize_desc = "**Reward:** 1 WIN = 2 WL 🎁" if not is_test else "**Reward:** TEST SESSION — No Rewards."
         await channel.send(embed=discord.Embed(title="💰 Prize Pool", description=f"{prize_desc}\n**Chapter:** {guild.name}", colour=discord.Colour.gold()))
-
-        # Start loop logic without waiting for AI roast
-        asyncio.create_task(pre_cache_members(guild, gs.players))
         
         # Immediate Locked-in status
         await channel.send(embed=discord.Embed(title=f"🔒 Lobby Locked — {len(gs.players)} Players", description="Calculation in progress... stay sharp.", colour=discord.Colour.red()))
@@ -353,7 +345,7 @@ async def join_countdown_task(interaction, msg, gs, view):
         gs.in_loop = True
         await run_game_loop(channel, guild, gs)
         
-    except Exception as e:
+    except Exception:
         traceback.print_exc()
         active_games.pop(gs.channel_id, None)
 
@@ -372,7 +364,7 @@ async def run_game_loop(channel, guild, gs):
             gs.last_activity = time.time()
             gs.round_number += 1
             
-            # --- PROGRESS SIGNAL: Send header IMMEDIATELY ---
+            # --- PROGRESS SIGNAL: Send header IMMEDIATELY so it never gets "stuck" ---
             round_header = await channel.send(embed=discord.Embed(title=f"Round {gs.round_number}", description="*Generating mayhem...*", colour=discord.Colour.red()))
             
             # Survival Scaling: Restored (3 kills if many players, 1 if few)
@@ -434,7 +426,7 @@ async def run_game_loop(channel, guild, gs):
 
             # Update header with content
             if round_lines:
-                footer = await ai_banter("status_footer", build_banter_context(gs.channel_id))
+                footer = await ai_banter("status_footer", extra_context=build_banter_context(gs.channel_id, gs.topic))
                 await round_header.edit(embed=discord.Embed(title=f"Round {gs.round_number}", description="\n".join(round_lines), colour=discord.Colour.red()).set_footer(text=f"{len(gs.alive_ids)} alive — {footer}"))
             
             await asyncio.sleep(6) # Final delay between rounds
@@ -444,7 +436,7 @@ async def run_game_loop(channel, guild, gs):
         line = await ai_banter("winner", victor_name=w_nm, extra_context=build_banter_context(gs.channel_id, gs.topic), used_lines=gs.used_banter)
         await channel.send(embed=discord.Embed(title="Winner!", description=f"👑 **{w_nm}** won!\n{line}", colour=discord.Colour.gold()))
         await record_win(gs.guild_id, w_id)
-    except Exception as e:
+    except Exception:
         traceback.print_exc()
     finally:
         active_games.pop(gs.channel_id, None)
@@ -462,6 +454,7 @@ class MugOffJoinView(discord.ui.View):
         self.gs.players.append(interaction.user.id)
         self.gs.last_activity = time.time()
         await interaction.response.send_message("Joined!", ephemeral=True)
+        
         # RESTORED CLICKABLE LINKS: Use mentions instead of text names
         mentions = [f"<@{uid}>" for uid in self.gs.players]
         emb = interaction.message.embeds[0]
