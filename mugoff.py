@@ -172,7 +172,16 @@ def build_banter_context(channel_id, topic=""):
         if "test" in topic.lower():
             context_parts.append("STRICT: This is a TEST. Mock them for being sweats with no rewards.")
     if lines: context_parts.append("Chat History: " + " | ".join(lines[-10:]))
-    else: context_parts.append("Lobby is quiet; roast their silence.")
+    else: 
+        # DIVERSIFY SILENCE: Stop the AI from always saying "this lobby is quiet"
+        silence_hooks = [
+            "Lobby is a graveyard of ambition.",
+            "Roast their lack of personality.",
+            "Mock the fact that no one is talking.",
+            "The tension is thick enough to choke on.",
+            "Comment on the lack of life in the channel."
+        ]
+        context_parts.append(random.choice(silence_hooks))
     return " ".join(context_parts)
 
 async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_name: Optional[str] = None, extra_context: str = "", used_lines: List[str] = None) -> str:
@@ -183,9 +192,11 @@ async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_na
         usr_p = f"Context: {extra_context}"
     else:
         persona = "You are Mug-Off, a snarky British voice. Dark, sharp, and biting humor."
-        eli_rule = "PERSONA FORBIDDEN: Do NOT mention 'Yaeli' or 'Eli' unless they are specifically the subject of a roast or on the leaderboard. DO NOT use them as generic witnesses."
-        anti_repetition = "STRICT STYLE: NEVER start a sentence with 'Oh,', 'Well,', 'Ah,', or 'Ah.'. Jump straight into the action or the insult."
-        variety = "INSULT RULE: No metaphors about goldfish, paper bags, or cats. Keep insults specific to the names provided."
+        
+        # SUPER STRICT RULES:
+        eli_rule = "PERSONA FORBIDDEN: NEVER mention 'Yaeli' or 'Eli' unless they are specifically the winner or loser. DO NOT talk TO them. DO NOT use them as witnesses."
+        anti_repetition = "STRICT STYLE: NEVER start a sentence with 'Oh', 'Well', 'Ah', 'Blimey', 'Right', or 'Listen'. DO NOT use 'this lobby is so quiet' or similar tropes. NO REPETITION."
+        variety = "INSULT RULE: Vary your metaphors. DO NOT use goldfish, paper bags, cats, or 'participation trophies'. Make it raw and unique."
         name_rule = f"IDENTITY: You are roasting {victor_name} and {loser_name}."
         
         history = f"Recently used jokes: {' | '.join(used_lines[-5:])}" if used_lines else ""
@@ -211,14 +222,27 @@ async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_na
                 data = await resp.json()
                 line = data["choices"][0]["message"]["content"].strip()
                 
-                # --- SCRUBBER (Only if not season_end) ---
+                # --- THE HARD SCRUBBER (AGGRESSIVE CLEANUP) ---
                 if event_type != "season_end":
-                    line = re.sub(r"^(oh|well|ah|so|and),?\s*", "", line, flags=re.IGNORECASE)
-                    v_involved = (victor_name and "yaeli" in victor_name.lower()) or (loser_name and "yaeli" in loser_name.lower())
+                    # 1. Kill any leading filler (Blimey, Oh, Well, Eli,)
+                    line = re.sub(r"^(oh|well|ah|so|and|blimey|right|listen|eli|yaeli),?\s*", "", line, flags=re.IGNORECASE)
+                    
+                    # 2. Kill the "Lobby is quiet" trope if AI forces it
+                    line = re.sub(r"(this )?lobby('s| is) (so )?(quiet|silent|dead|empty)[^,\.!]*[,\.!]\s*", "", line, flags=re.IGNORECASE)
+                    
+                    # 3. Scrub hallucinated "Yaeli" mentions
+                    v_involved = (victor_name and any(x in victor_name.lower() for x in ["yaeli", "eli"])) or \
+                                 (loser_name and any(x in loser_name.lower() for x in ["yaeli", "eli"]))
+                    
                     if not v_involved:
-                        line = re.sub(r"^yaeli must be [^,]+,?\s*(watching|witnessing|surrounded by)?\s*", "", line, flags=re.IGNORECASE)
-                        line = re.sub(r"yaeli", victor_name or "Everyone", line, flags=re.IGNORECASE)
+                        line = re.sub(r"(yaeli|eli),?\s*", "", line, flags=re.IGNORECASE)
+                        line = re.sub(r"(yaeli|eli) must be [^,]+,?\s*", "", line, flags=re.IGNORECASE)
+                        line = re.sub(r"yaeli|eli", victor_name or "Everyone", line, flags=re.IGNORECASE)
+                    
+                    # 4. Final safety scrub
                     line = re.sub(r"^(it )?(looks|seems) like ", "", line, flags=re.IGNORECASE)
+                    
+                    # Return formatted
                     return line[0].upper() + line[1:] if line else "Chaos reigns."
                 
                 return line
@@ -268,7 +292,6 @@ async def mugwar_off(interaction: discord.Interaction):
     if not rows: 
         return await interaction.followup.send("No wins recorded. Pitiful.")
     
-    # Format leaderboard for AI context
     lb_context_lines = []
     mention_lines = []
     for r in rows:
@@ -276,15 +299,12 @@ async def mugwar_off(interaction: discord.Interaction):
         u_name = await get_display_name(interaction.guild, r['user_id'])
         lb_context_lines.append(f"{u_name}: {wins} wins")
         
-        # Format the mention line correctly
         reward_tag = "(Test Session - No Rewards)" if is_test else f"({wins*2} 🎁)"
         mention_lines.append(f"<@{r['user_id']}>: {wins} wins {reward_tag}")
         
     lb_str = " | ".join(lb_context_lines)
     summary_and_roasts = await ai_banter("season_end", extra_context=lb_str)
     
-    # Split the AI response to insert the mentions in the middle if possible, 
-    # or just assemble them in a clean embed.
     full_desc = f"{summary_and_roasts}\n\n" + "\n".join(mention_lines)
     
     embed = discord.Embed(
@@ -293,7 +313,6 @@ async def mugwar_off(interaction: discord.Interaction):
         colour=discord.Colour.gold()
     )
     
-    # Split the last line of summary if it's too long or structured differently
     await interaction.followup.send(embed=embed)
     await clear_wins_for_guild(interaction.guild.id)
 
