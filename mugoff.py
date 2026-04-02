@@ -201,8 +201,8 @@ async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_na
         
         sys_p = f"{persona} {eli_rule} {anti_repetition} {variety} ONE sharp sentence. Max 20 words."
         
-        # LOSER FIX: If loser_name is None or empty, don't pass it to the prompt as "None"
-        victor_str = f"Victor={victor_name}" if victor_name else "Victor=Someone"
+        # LOSER FIX: Ensure "None" doesn't appear in the prompt
+        victor_str = f"Victor={victor_name}" if victor_name and victor_name.lower() != "none" else "Victor=Someone"
         loser_str = f", Loser={loser_name}" if loser_name and loser_name.strip() and loser_name.lower() != "none" else ""
         usr_p = f"Event: {event_type}. {victor_str}{loser_str}. Context: {extra_context}"
 
@@ -218,8 +218,8 @@ async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_na
 
     try:
         async with aiohttp.ClientSession() as session:
-            payload = {"model": "gpt-4o-mini", "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": usr_p}], "temperature": 1.25}
-            async with session.post("https://api.openai.com/v1/chat/completions", json=payload, headers={"Authorization": f"Bearer {OPENAI_API_KEY}"}, timeout=12) as resp:
+            payload = {"model": "gpt-4o-mini", "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": usr_p}], "temperature": 1.2}
+            async with session.post("https://api.openai.com/v1/chat/completions", json=payload, headers={"Authorization": f"Bearer {OPENAI_API_KEY}"}, timeout=10) as resp:
                 if resp.status != 200: return "Absolute carnage."
                 data = await resp.json()
                 line = data["choices"][0]["message"]["content"].strip()
@@ -227,7 +227,7 @@ async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_na
                 # --- THE HARD SCRUBBER ---
                 if event_type != "season_end":
                     # 1. Kill any leading filler (including Recruits)
-                    line = re.sub(r"^(oh|well|ah|so|and|blimey|right|listen|eli|yaeli|recruits),?\s*", "", line, flags=re.IGNORECASE)
+                    line = re.sub(r"^(oh|well|ah|so|and|blimey|right|listen|eli|yaeli|recruits|recruit),?\s*", "", line, flags=re.IGNORECASE)
                     
                     # 2. Kill "None" or "Recruits" hallucinated as people
                     line = re.sub(r"\b(none|recruits|recruit)\b", victor_name or "this bunch", line, flags=re.IGNORECASE)
@@ -325,7 +325,7 @@ async def mugwar_off(interaction: discord.Interaction):
 async def mugoff_cmd(interaction: discord.Interaction):
     cid = interaction.channel.id
     if cid in active_games:
-        # 180s timeout to clear stuck games
+        # Clear stuck games if no activity for 3 mins
         if time.time() - active_games[cid].last_activity > 180: active_games.pop(cid)
         else: return await interaction.response.send_message("Game running.", ephemeral=True)
     
@@ -347,27 +347,37 @@ async def mugoff_cmd(interaction: discord.Interaction):
 async def join_countdown_task(msg, gs, view):
     channel = msg.channel
     try:
-        # 30s Countdown
+        # First 30s Wait
         await asyncio.sleep(30)
-        if gs.started: return # Safety check
+        if gs.started: return
         gs.last_activity = time.time()
-        ctx = build_banter_context(gs.channel_id, gs.topic)
-        target = random.choice(["The bunch", "This gathering", "The current lot", "These applicants", "The mob"])
-        line = await ai_banter("join_30", victor_name=target, extra_context=ctx, used_lines=gs.used_banter)
-        if line: gs.used_banter.append(line)
-        await channel.send(embed=discord.Embed(title="⏳ 30s left!", description=line, colour=discord.Colour.red()))
+        
+        # Banter for 30s - Wrapped in try to prevent "stuck" timer
+        try:
+            ctx = build_banter_context(gs.channel_id, gs.topic)
+            target = random.choice(["This mob", "The current lot", "The hopefuls", "These applicants", "The gathering"])
+            line = await ai_banter("join_30", victor_name=target, extra_context=ctx, used_lines=gs.used_banter)
+            if line: gs.used_banter.append(line)
+            await channel.send(embed=discord.Embed(title="⏳ 30s left!", description=line, colour=discord.Colour.red()))
+        except:
+            await channel.send(embed=discord.Embed(title="⏳ 30s left!", description="Tension is rising.", colour=discord.Colour.red()))
 
-        # 15s Countdown
+        # Next 15s Wait
         await asyncio.sleep(15)
         if gs.started: return
         gs.last_activity = time.time()
-        ctx = build_banter_context(gs.channel_id, gs.topic)
-        target = random.choice(["This collection", "The group", "The prospects", "The lobby", "You lot"])
-        line = await ai_banter("join_15", victor_name=target, extra_context=ctx, used_lines=gs.used_banter)
-        if line: gs.used_banter.append(line)
-        await channel.send(embed=discord.Embed(title="⏳ 15s left!", description=line, colour=discord.Colour.red()))
+        
+        # Banter for 15s - Wrapped in try to prevent "stuck" timer
+        try:
+            ctx = build_banter_context(gs.channel_id, gs.topic)
+            target = random.choice(["You lot", "The collection", "This crowd", "The prospects", "The lobby"])
+            line = await ai_banter("join_15", victor_name=target, extra_context=ctx, used_lines=gs.used_banter)
+            if line: gs.used_banter.append(line)
+            await channel.send(embed=discord.Embed(title="⏳ 15s left!", description=line, colour=discord.Colour.red()))
+        except:
+            await channel.send(embed=discord.Embed(title="⏳ 15s left!", description="Almost time to lock in.", colour=discord.Colour.red()))
 
-        # Final sleep before closure
+        # Final 15s Wait
         await asyncio.sleep(15)
         gs.started = True
         gs.last_activity = time.time()
@@ -389,17 +399,19 @@ async def join_countdown_task(msg, gs, view):
         # Pre-cache names
         await pre_cache_members(channel.guild, gs.players)
         
-        # Announce Locked Status IMMEDIATELY before slow AI generation
+        # Prize Announcement
         is_test = "test" in (gs.topic or "").lower()
         prize_desc = "**Reward:** 1 WIN = 2 WL 🎁" if not is_test else "**Reward:** TEST GAME — No Rewards."
         await channel.send(embed=discord.Embed(title="💰 Prize Pool", description=f"{prize_desc}\n**Chapter:** {channel.guild.name}", colour=discord.Colour.gold()))
 
-        # Select a random target for the locked-in roast
-        p_choice = random.choice(gs.players)
-        target_name = await get_display_name(channel.guild, p_choice)
-        
-        line = await ai_banter("players_locked", victor_name=target_name, extra_context=f"Theme: {gs.topic}", used_lines=gs.used_banter)
-        await channel.send(embed=discord.Embed(title=f"🔒 Lobby Locked — {len(gs.players)} Players", description=line, colour=discord.Colour.red()))
+        # Locked Roast
+        try:
+            p_choice = random.choice(gs.players)
+            target_name = await get_display_name(channel.guild, p_choice)
+            line = await ai_banter("players_locked", victor_name=target_name, extra_context=f"Theme: {gs.topic}", used_lines=gs.used_banter)
+            await channel.send(embed=discord.Embed(title=f"🔒 Lobby Locked — {len(gs.players)} Players", description=line, colour=discord.Colour.red()))
+        except:
+            await channel.send(embed=discord.Embed(title=f"🔒 Lobby Locked — {len(gs.players)} Players", description="Let the games begin.", colour=discord.Colour.red()))
         
         gs.in_loop = True
         await run_game_loop(channel, gs)
