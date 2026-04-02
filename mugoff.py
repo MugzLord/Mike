@@ -34,36 +34,50 @@ bot = commands.Bot(command_prefix="!", intents=INTENTS)
 def scrub_bad_words(text: str, victor_name: Optional[str] = None) -> str:
     """Aggressively removes repetitive fillers, 'None', 'Recruits', and hallucinations."""
     if not text: return ""
+    
     # 1. Kill leading fillers & repetitive persona names
     text = re.sub(r"^(oh|well|ah|so|and|blimey|right|listen|eli|yaeli|recruits|recruit|none),?\s*", "", text, flags=re.IGNORECASE)
+    
     # 2. Kill "None" or "Recruits" hallucinated as people
-    sub_name = victor_name if (victor_name and victor_name.lower() not in ["none", "recruits"]) else "everyone"
+    sub_name = victor_name if (victor_name and victor_name.lower() not in ["none", "recruits"]) else "this lot"
     text = re.sub(r"\b(none|recruits|recruit)\b", sub_name, text, flags=re.IGNORECASE)
+    
     # 3. Kill repetitive lobby tropes
     text = re.sub(r"(this )?lobby('s| is) (so )?(quiet|silent|dead|empty)[^,\.!]*[,\.!]\s*", "", text, flags=re.IGNORECASE)
-    # 4. Persona safety: Only mention Yaeli if she is the victor/loser
-    if victor_name and "yaeli" not in victor_name.lower() and "eli" not in victor_name.lower():
-        text = re.sub(r"\b(yaeli|eli)\b", "this lot", text, flags=re.IGNORECASE)
+    
+    # 4. Persona safety: Only mention Yaeli if she is actually involved in the event
+    v_involved = victor_name and any(x in victor_name.lower() for x in ["yaeli", "eli"])
+    if not v_involved:
+        text = re.sub(r"\b(yaeli|eli)\b", "everyone", text, flags=re.IGNORECASE)
+        
     text = re.sub(r"^(it )?(looks|seems) like ", "", text, flags=re.IGNORECASE)
-    return text[0].upper() + text[1:] if text else ""
+    return text[0].upper() + text[1:] if text else "Absolute mayhem."
 
 # ------------- Member Lookup & Cache -------------
 
 member_name_cache = {}
 
 async def pre_cache_members(guild, user_ids: List[int]):
-    """Background fetch to avoid blocking."""
+    """Background fetch names to avoid mid-game lag."""
     for uid in user_ids:
-        try: await get_display_name(guild, uid)
-        except: continue
+        try:
+            await get_display_name(guild, uid)
+        except:
+            continue
 
 async def get_display_name(guild, user_id):
     cache_key = f"{guild.id}-{user_id}"
-    if cache_key in member_name_cache: return member_name_cache[cache_key]
+    if cache_key in member_name_cache:
+        return member_name_cache[cache_key]
+
     m = guild.get_member(user_id)
     if not m:
-        try: m = await asyncio.wait_for(guild.fetch_member(user_id), timeout=2.5)
-        except: return f"User_{user_id}"
+        try:
+            # Use a strict timeout to prevent hanging the whole bot on one name
+            m = await asyncio.wait_for(guild.fetch_member(user_id), timeout=2.0)
+        except:
+            return f"User_{user_id}"
+    
     name = m.display_name
     member_name_cache[cache_key] = name
     return name
@@ -144,7 +158,7 @@ class GameState:
 
 active_games: Dict[int, GameState] = {}
 
-# ------------- Message Interaction Listener -------------
+# ------------- Interaction Listener -------------
 
 @bot.event
 async def on_message(message: discord.Message):
@@ -170,8 +184,8 @@ async def on_message(message: discord.Message):
 def build_banter_context(channel_id, topic=""):
     lines = chat_buffers.get(channel_id, [])
     parts = [f"THEME: {topic}"] if topic else []
-    if lines: parts.append("Chat History: " + " | ".join(lines[-10:]))
-    else: parts.append("Lobby is quiet. Roast their lack of energy.")
+    if lines: parts.append("Chat: " + " | ".join(lines[-10:]))
+    else: parts.append("The lobby is boring. Roast their silence.")
     return " ".join(parts)
 
 async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_name: Optional[str] = None, extra_context: str = "", used_lines: List[str] = None) -> str:
@@ -199,7 +213,7 @@ async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_na
                 data = await resp.json()
                 raw = data["choices"][0]["message"]["content"].strip()
                 return scrub_bad_words(raw, victor_name) if event_type != "season_end" else raw
-    except: return "The slaughter continues."
+    except: return "The drama continues."
 
 # ------------- Admin Commands -------------
 
@@ -231,7 +245,7 @@ async def mugoff_reset(interaction: discord.Interaction):
     active_games.pop(interaction.channel.id, None)
     await interaction.response.send_message("✅ State cleared.", ephemeral=True)
 
-@bot.tree.command(name="mugwar_off", description="(Admin) End season.")
+@bot.tree.command(name="mugwar_off", description="(Admin) End MugWar season.")
 @app_commands.default_permissions(administrator=True)
 async def mugwar_off(interaction: discord.Interaction):
     await interaction.response.defer()
@@ -253,7 +267,7 @@ async def mugoff_cmd(interaction: discord.Interaction):
     cid = interaction.channel.id
     if cid in active_games:
         if time.time() - active_games[cid].last_activity > 180: active_games.pop(cid)
-        else: return await interaction.response.send_message("Lobby active.", ephemeral=True)
+        else: return await interaction.response.send_message("Lobby already active.", ephemeral=True)
     await interaction.response.defer()
     cfg = get_guild_config(interaction.guild.id)
     played = await get_games_played(interaction.guild.id)
@@ -263,10 +277,10 @@ async def mugoff_cmd(interaction: discord.Interaction):
     msg = await interaction.followup.send(embed=discord.Embed(title=f"⚔️ MugWar — Game {gs.game_num}", description="Tap ⚔️ Join! Lobby closes in 60s.").add_field(name="Players joined", value="None yet."), view=view)
     asyncio.create_task(join_countdown_task(msg, gs, view))
 
-# ------------- The Independent Timer (FIX) -------------
+# ------------- Core Logic: The Independent Timer -------------
 
 async def fire_countdown_banter(channel, event, target, gs, title):
-    """Fires countdown roasts as background tasks so they never block the timer."""
+    """Background task so AI slowness never stops the clock."""
     try:
         line = await ai_banter(event, victor_name=target, extra_context=build_banter_context(gs.channel_id, gs.topic), used_lines=gs.used_banter)
         await channel.send(embed=discord.Embed(title=title, description=line, colour=discord.Colour.red()))
@@ -278,44 +292,45 @@ async def join_countdown_task(msg, gs, view):
     
     # 1. 30s Checkpoint
     while time.time() - start_time < 30:
-        await asyncio.sleep(1)
+        await asyncio.sleep(0.5)
         if gs.channel_id not in active_games: return
     asyncio.create_task(fire_countdown_banter(channel, "join_30", "This lot", gs, "⏳ 30s left!"))
 
     # 2. 45s Checkpoint (15s left)
     while time.time() - start_time < 45:
-        await asyncio.sleep(1)
+        await asyncio.sleep(0.5)
         if gs.channel_id not in active_games: return
-    asyncio.create_task(fire_countdown_banter(channel, "join_15", "You lot", gs, "⏳ 15s left!"))
+    asyncio.create_task(fire_countdown_banter(channel, "join_15", "You bunch", gs, "⏳ 15s left!"))
 
     # 3. 60s Checkpoint (Game Start)
     while time.time() - start_time < 60:
-        await asyncio.sleep(1)
+        await asyncio.sleep(0.5)
         if gs.channel_id not in active_games: return
 
-    # GUARANTEED LOCK
+    # CRITICAL: LOCK LOBBY IMMEDIATELY
     gs.started = True
     gs.last_activity = time.time()
     
-    # Fire and forget UI update
-    async def disable_join():
+    # Disable buttons in background
+    async def kill_ui():
         for item in view.children:
             if isinstance(item, discord.ui.Button): item.disabled = True
         try: await msg.edit(view=view)
         except: pass
-    asyncio.create_task(disable_join())
+    asyncio.create_task(kill_ui())
 
     if len(gs.players) < 2:
         await channel.send("❌ Cancelled: Need at least 2 players.")
         active_games.pop(gs.channel_id, None)
         return
 
+    # Start loop logic without waiting for AI
     asyncio.create_task(pre_cache_members(channel.guild, gs.players))
-    await channel.send(embed=discord.Embed(title=f"🔒 Lobby Locked — {len(gs.players)} Players", description="Calculating survival probabilities...", colour=discord.Colour.red()))
+    await channel.send(embed=discord.Embed(title=f"🔒 Lobby Locked — {len(gs.players)} Players", description="Calculating survival probabilities... stay sharp.", colour=discord.Colour.red()))
     gs.in_loop = True
     await run_game_loop(channel, gs)
 
-# ------------- Game Loop (Restored Features) -------------
+# ------------- Game Loop (Full Features Restored) -------------
 
 async def run_game_loop(channel, gs):
     def strike_names(text: str, names: List[str]) -> str:
@@ -332,19 +347,22 @@ async def run_game_loop(channel, gs):
             await asyncio.sleep(6)
             gs.round_number += 1
             
-            # Survival Scaling
+            # Survival Scaling: Restored
             max_ev = 3 if len(gs.alive_ids) > 12 else (2 if len(gs.alive_ids) > 7 else 1)
 
-            # Revival Interaction
+            # Revival Interaction: Restored
             if gs.dead_ids and random.random() < 0.15:
                 candidates = [u for u in gs.dead_ids if u not in gs.revived_once]
                 if candidates:
-                    rid = random.choices(candidates, weights=[max(1.0, (gs.round_number - gs.death_round.get(u, 0)) + (5.0 if u in revive_beggars.get(gs.guild_id, set()) else 0)) for u in candidates], k=1)[0]
+                    beggars = revive_beggars.get(gs.guild_id, set())
+                    # Weight by rounds dead + beggars boost
+                    weights = [max(1.0, (gs.round_number - gs.death_round.get(u, 0)) + (5.0 if u in beggars else 0)) for u in candidates]
+                    rid = random.choices(candidates, weights=weights, k=1)[0]
                     gs.dead_ids.remove(rid); gs.alive_ids.append(rid); gs.revived_once.add(rid)
                     nm = await get_display_name(guild, rid)
-                    await channel.send(embed=discord.Embed(title="🩺 Revival!", description=f"**{nm}** is back!", colour=discord.Colour.green()))
+                    await channel.send(embed=discord.Embed(title="🩺 Revival!", description=f"**{nm}** is back from the dead!", colour=discord.Colour.green()))
 
-            # Targeting Weights (Wins + Loudness)
+            # Targeting Weights (Wins + Loudness): Restored
             rows = await get_wins_for_guild(gs.guild_id)
             wins_data = {r["user_id"]: r["wins"] for r in rows}
             loud_data = loudness_tracker.get(gs.guild_id, {})
@@ -361,7 +379,8 @@ async def run_game_loop(channel, gs):
                     v_id = random.choices(pool, weights=weights, k=1)[0]; v_ids = [v_id]; k_id = v_id; ev = "self_kill"
                 elif roll < 0.35 and len(pool) >= 3: # Double
                     v1 = random.choices(pool, weights=weights, k=1)[0]
-                    v2 = random.choices([u for u in pool if u != v1], weights=[max(1.0, 10.0 + (wins_data.get(u, 0) * 5.0) + (loud_data.get(u, 0) * 2.0)) for u in pool if u != v1], k=1)[0]
+                    rem = [u for u in pool if u != v1]
+                    v2 = random.choices(rem, weights=[max(1.0, 10.0 + (wins_data.get(u, 0) * 5.0) + (loud_data.get(u, 0) * 2.0)) for u in rem], k=1)[0]
                     v_ids = [v1, v2]
                     k_pool = [u for u in pool if u not in v_ids]
                     if not k_pool: break
@@ -397,7 +416,7 @@ async def run_game_loop(channel, gs):
         active_games.pop(gs.channel_id, None)
         if gs.guild_id in loudness_tracker: loudness_tracker[gs.guild_id].clear()
 
-# ------------- Views -------------
+# ------------- Views & UI -------------
 
 class MugOffJoinView(discord.ui.View):
     def __init__(self, gs):
