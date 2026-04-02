@@ -280,12 +280,14 @@ async def mugoff_cmd(interaction: discord.Interaction):
     active_games[cid] = gs
     view = MugOffJoinView(gs)
     
-    # RESTORED UI LINE: Exact string from image_7e1a64.png
+    # RESTORED UI LINE: Exact string format you requested
     embed = discord.Embed(title=f"⚔️ MugWar — Game {gs.game_num}", description="Tap ⚔️ **Join Mug-Off** to enter.\nLobby closes in 60s.", colour=discord.Colour.red())
     embed.add_field(name="Players joined", value="None yet.")
     
     msg = await interaction.followup.send(embed=embed, view=view)
-    asyncio.create_task(join_countdown_task(msg, gs, view))
+    
+    # Pass the interaction explicitly to completely prevent silent 'NoneType' crashes on start
+    asyncio.create_task(join_countdown_task(interaction, msg, gs, view))
 
 # ------------- Core Logic: The Independent Timer -------------
 
@@ -294,70 +296,76 @@ async def fire_countdown_banter(channel, event, target, gs, title):
     try:
         line = await ai_banter(event, victor_name=target, extra_context=build_banter_context(gs.channel_id, gs.topic), used_lines=gs.used_banter)
         await channel.send(embed=discord.Embed(title=title, description=line, colour=discord.Colour.red()))
-    except: pass
+    except Exception as e: 
+        traceback.print_exc()
 
-async def join_countdown_task(msg, gs, view):
-    channel = msg.channel
+async def join_countdown_task(interaction, msg, gs, view):
+    channel = interaction.channel
+    guild = interaction.guild
     start_time = time.time()
     
-    # 1. 30s Checkpoint
-    while time.time() - start_time < 30:
-        await asyncio.sleep(0.5)
-        if gs.channel_id not in active_games: return
-    asyncio.create_task(fire_countdown_banter(channel, "join_30", "This lot", gs, "⏳ 30s left!"))
+    try:
+        # 1. 30s Checkpoint
+        while time.time() - start_time < 30:
+            await asyncio.sleep(0.5)
+            if gs.channel_id not in active_games: return
+        asyncio.create_task(fire_countdown_banter(channel, "join_30", "This lot", gs, "⏳ 30s left!"))
 
-    # 2. 45s Checkpoint (15s left)
-    while time.time() - start_time < 45:
-        await asyncio.sleep(0.5)
-        if gs.channel_id not in active_games: return
-    asyncio.create_task(fire_countdown_banter(channel, "join_15", "You bunch", gs, "⏳ 15s left!"))
+        # 2. 45s Checkpoint (15s left)
+        while time.time() - start_time < 45:
+            await asyncio.sleep(0.5)
+            if gs.channel_id not in active_games: return
+        asyncio.create_task(fire_countdown_banter(channel, "join_15", "You bunch", gs, "⏳ 15s left!"))
 
-    # 3. 60s Checkpoint (Game Start)
-    while time.time() - start_time < 60:
-        await asyncio.sleep(0.5)
-        if gs.channel_id not in active_games: return
+        # 3. 60s Checkpoint (Game Start)
+        while time.time() - start_time < 60:
+            await asyncio.sleep(0.5)
+            if gs.channel_id not in active_games: return
 
-    # --- CRITICAL: LOBBY LOCK ---
-    gs.started = True
-    gs.last_activity = time.time()
-    
-    # Disable buttons in background
-    async def kill_ui():
-        for item in view.children:
-            if isinstance(item, discord.ui.Button): item.disabled = True
-        try: await msg.edit(view=view)
-        except: pass
-    asyncio.create_task(kill_ui())
+        # --- CRITICAL: LOBBY LOCK ---
+        gs.started = True
+        gs.last_activity = time.time()
+        
+        # Disable buttons in background
+        async def kill_ui():
+            for item in view.children:
+                if isinstance(item, discord.ui.Button): item.disabled = True
+            try: await msg.edit(view=view)
+            except: pass
+        asyncio.create_task(kill_ui())
 
-    if len(gs.players) < 2:
-        await channel.send("❌ Cancelled: Need at least 2 players.")
+        if len(gs.players) < 2:
+            await channel.send("❌ Cancelled: Need at least 2 players.")
+            active_games.pop(gs.channel_id, None)
+            return
+
+        # Prize display - Safe from NoneType exceptions since we use interaction.guild
+        is_test = "test" in (gs.topic or "").lower()
+        prize_desc = "**Reward:** 1 WIN = 2 WL 🎁" if not is_test else "**Reward:** TEST SESSION — No Rewards."
+        await channel.send(embed=discord.Embed(title="💰 Prize Pool", description=f"{prize_desc}\n**Chapter:** {guild.name}", colour=discord.Colour.gold()))
+
+        # Start loop logic without waiting for AI roast
+        asyncio.create_task(pre_cache_members(guild, gs.players))
+        
+        # Immediate Locked-in status
+        await channel.send(embed=discord.Embed(title=f"🔒 Lobby Locked — {len(gs.players)} Players", description="Calculation in progress... stay sharp.", colour=discord.Colour.red()))
+        
+        gs.in_loop = True
+        await run_game_loop(channel, guild, gs)
+        
+    except Exception as e:
+        traceback.print_exc()
         active_games.pop(gs.channel_id, None)
-        return
-
-    # Prize display
-    is_test = "test" in (gs.topic or "").lower()
-    prize_desc = "**Reward:** 1 WIN = 2 WL 🎁" if not is_test else "**Reward:** TEST SESSION — No Rewards."
-    await channel.send(embed=discord.Embed(title="💰 Prize Pool", description=f"{prize_desc}\n**Chapter:** {channel.guild.name}", colour=discord.Colour.gold()))
-
-    # Start loop logic without waiting for AI roast
-    asyncio.create_task(pre_cache_members(channel.guild, gs.players))
-    
-    # Immediate Locked-in status
-    await channel.send(embed=discord.Embed(title=f"🔒 Lobby Locked — {len(gs.players)} Players", description="Calculation in progress... stay sharp.", colour=discord.Colour.red()))
-    
-    gs.in_loop = True
-    await run_game_loop(channel, gs)
 
 # ------------- Game Loop (Full Features Restored) -------------
 
-async def run_game_loop(channel, gs):
+async def run_game_loop(channel, guild, gs):
     def strike_names(text: str, names: List[str]) -> str:
         for name in names:
             if name: text = re.compile(re.escape(name), re.IGNORECASE).sub(f"~~{name}~~", text)
         return text
 
     gs.alive_ids = list(gs.players); random.shuffle(gs.alive_ids)
-    guild = channel.guild
 
     try:
         while len(gs.alive_ids) > 1:
@@ -436,6 +444,8 @@ async def run_game_loop(channel, gs):
         line = await ai_banter("winner", victor_name=w_nm, extra_context=build_banter_context(gs.channel_id, gs.topic), used_lines=gs.used_banter)
         await channel.send(embed=discord.Embed(title="Winner!", description=f"👑 **{w_nm}** won!\n{line}", colour=discord.Colour.gold()))
         await record_win(gs.guild_id, w_id)
+    except Exception as e:
+        traceback.print_exc()
     finally:
         active_games.pop(gs.channel_id, None)
         if gs.guild_id in loudness_tracker: loudness_tracker[gs.guild_id].clear()
