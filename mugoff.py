@@ -51,7 +51,7 @@ def scrub_output(text: str, victor_name: Optional[str] = None) -> str:
         text = re.sub(r"\b(yaeli|eli)\b", "everyone", text, flags=re.IGNORECASE)
         
     text = re.sub(r"^(it )?(looks|seems) like ", "", text, flags=re.IGNORECASE)
-    return text[0].upper() + text[1:] if text else "Absolute mayhem."
+    return text[0].upper() + text[1:] if text else "The chaos continues."
 
 # ------------- Member Lookup & Cache -------------
 
@@ -279,7 +279,12 @@ async def mugoff_cmd(interaction: discord.Interaction):
     gs = GameState(guild_id=interaction.guild.id, channel_id=cid, topic=cfg.topic, target=cfg.total_games, game_num=played+1)
     active_games[cid] = gs
     view = MugOffJoinView(gs)
-    msg = await interaction.followup.send(embed=discord.Embed(title=f"⚔️ MugWar — Game {gs.game_num}", description="Tap ⚔️ Join! Lobby closes in 60s.").add_field(name="Players joined", value="None yet."), view=view)
+    
+    # RESTORED UI LINE: Exact string from image_7e1a64.png
+    embed = discord.Embed(title=f"⚔️ MugWar — Game {gs.game_num}", description="Tap ⚔️ **Join Mug-Off** to enter.\nLobby closes in 60s.", colour=discord.Colour.red())
+    embed.add_field(name="Players joined", value="None yet.")
+    
+    msg = await interaction.followup.send(embed=embed, view=view)
     asyncio.create_task(join_countdown_task(msg, gs, view))
 
 # ------------- Core Logic: The Independent Timer -------------
@@ -312,11 +317,11 @@ async def join_countdown_task(msg, gs, view):
         await asyncio.sleep(0.5)
         if gs.channel_id not in active_games: return
 
-    # --- CRITICAL: LOBBY LOCK (STUCK FIX) ---
+    # --- CRITICAL: LOBBY LOCK ---
     gs.started = True
     gs.last_activity = time.time()
     
-    # Fire UI update in background so it doesn't block the loop
+    # Disable buttons in background
     async def kill_ui():
         for item in view.children:
             if isinstance(item, discord.ui.Button): item.disabled = True
@@ -357,8 +362,10 @@ async def run_game_loop(channel, gs):
     try:
         while len(gs.alive_ids) > 1:
             gs.last_activity = time.time()
-            await asyncio.sleep(6)
             gs.round_number += 1
+            
+            # --- PROGRESS SIGNAL: Send header IMMEDIATELY ---
+            round_header = await channel.send(embed=discord.Embed(title=f"Round {gs.round_number}", description="*Generating mayhem...*", colour=discord.Colour.red()))
             
             # Survival Scaling: Restored (3 kills if many players, 1 if few)
             max_ev = 3 if len(gs.alive_ids) > 12 else (2 if len(gs.alive_ids) > 7 else 1)
@@ -368,7 +375,6 @@ async def run_game_loop(channel, gs):
                 candidates = [u for u in gs.dead_ids if u not in gs.revived_once]
                 if candidates:
                     beggars = revive_beggars.get(gs.guild_id, set())
-                    # Weight by rounds dead + beggars boost
                     weights = [max(1.0, (gs.round_number - gs.death_round.get(u, 0)) + (5.0 if u in beggars else 0)) for u in candidates]
                     rid = random.choices(candidates, weights=weights, k=1)[0]
                     gs.dead_ids.remove(rid); gs.alive_ids.append(rid); gs.revived_once.add(rid)
@@ -393,7 +399,8 @@ async def run_game_loop(channel, gs):
                     v_id = random.choices(pool, weights=weights, k=1)[0]; v_ids = [v_id]; k_id = v_id; ev = "self_kill"
                 elif roll < 0.35 and len(pool) >= 3: # Double
                     v1 = random.choices(pool, weights=weights, k=1)[0]
-                    v2 = random.choices([u for u in pool if u != v1], weights=[max(1.0, 10.0 + (wins_data.get(u, 0) * 5.0) + (loud_data.get(u, 0) * 2.0)) for u in pool if u != v1], k=1)[0]
+                    rem = [u for u in pool if u != v1]
+                    v2 = random.choices(rem, weights=[max(1.0, 10.0 + (wins_data.get(u, 0) * 5.0) + (loud_data.get(u, 0) * 2.0)) for u in rem], k=1)[0]
                     v_ids = [v1, v2]
                     k_pool = [u for u in pool if u not in v_ids]
                     if not k_pool: break
@@ -416,10 +423,13 @@ async def run_game_loop(channel, gs):
                     round_lines.append(f" | {strike_names(line, v_nms)}")
                 round_used.update({k_id, *v_ids})
 
+            # Update header with content
             if round_lines:
                 footer = await ai_banter("status_footer", build_banter_context(gs.channel_id))
-                await channel.send(embed=discord.Embed(title=f"Round {gs.round_number}", description="\n".join(round_lines), colour=discord.Colour.red()).set_footer(text=f"{len(gs.alive_ids)} alive — {footer}"))
-        
+                await round_header.edit(embed=discord.Embed(title=f"Round {gs.round_number}", description="\n".join(round_lines), colour=discord.Colour.red()).set_footer(text=f"{len(gs.alive_ids)} alive — {footer}"))
+            
+            await asyncio.sleep(6) # Final delay between rounds
+            
         w_id = gs.alive_ids[0]
         w_nm = await get_display_name(guild, w_id)
         line = await ai_banter("winner", victor_name=w_nm, extra_context=build_banter_context(gs.channel_id, gs.topic), used_lines=gs.used_banter)
@@ -441,10 +451,10 @@ class MugOffJoinView(discord.ui.View):
         self.gs.players.append(interaction.user.id)
         self.gs.last_activity = time.time()
         await interaction.response.send_message("Joined!", ephemeral=True)
-        # MENTIONS RESTORED: User mentions instead of display names for the clickable links
+        # RESTORED CLICKABLE LINKS: Use mentions instead of text names
         mentions = [f"<@{uid}>" for uid in self.gs.players]
         emb = interaction.message.embeds[0]
-        emb.set_field_at(0, name="Players joined", value=", ".join(mentions), inline=False)
+        emb.set_field_at(0, name="Players joined", value=", ".join(mentions) if mentions else "None yet.", inline=False)
         await interaction.message.edit(embed=emb)
 
 class MugoffConfigView(discord.ui.View):
