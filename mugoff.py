@@ -183,33 +183,45 @@ async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_na
         usr_p = f"Context: {extra_context}"
     else:
         persona = "You are Mug-Off, a snarky British voice. Dark, sharp, and biting humor."
-        eli_rule = "ELI RULE: Refer to her ONLY as 'Yaeli' or 'Eli'. NEVER use benefactor/sugar mum terms."
-        variety = "NEVER repeat metaphors. NO 'participation trophy' clichés. NEVER use User1/User2 placeholders."
-        
-        # USER1/USER2 HARD FIX:
-        name_rule = f"IDENTITY RULES: You are roasting {victor_name} and {loser_name} specifically. NEVER output the words 'User1', 'User2', 'Killer', or 'Victim'. Use their actual names only."
+        eli_rule = "PERSONA FORBIDDEN: Do NOT mention 'Yaeli' or 'Eli' unless they are specifically the subject of a roast or on the leaderboard. DO NOT use them as generic witnesses."
+        anti_repetition = "STRICT STYLE: NEVER start a sentence with 'Oh,', 'Well,', 'Ah,', or 'Ah.'. Jump straight into the action or the insult."
+        variety = "INSULT RULE: No metaphors about goldfish, paper bags, or cats. Keep insults specific to the names provided."
+        name_rule = f"IDENTITY: You are roasting {victor_name} and {loser_name}."
         
         history = f"Recently used jokes: {' | '.join(used_lines[-5:])}" if used_lines else ""
         
-        instruction = ""
-        if event_type in ["solo_kill", "two_kill"]: instruction = f"Show {victor_name} destroying {loser_name}."
-        elif event_type == "winner": instruction = f"Grand Winner: {victor_name}. Praise them while mocking everyone else."
-        elif event_type == "season_end": instruction = "End of MugWar Season. Roast the leaderboard brutally."
-
-        sys_p = f"{persona} {eli_rule} {variety} {name_rule} {history} ONE sentence. Max 25 words."
+        sys_p = f"{persona} {eli_rule} {anti_repetition} {variety} {name_rule} {history} ONE sharp sentence. Max 20 words."
         usr_p = f"Event: {event_type}. Victor={victor_name}, Loser={loser_name}. Context: {extra_context}"
+
+        if event_type == "season_end":
+            sys_p = (
+                f"{persona} {eli_rule} Create a BRUTAL season finale summary. "
+                "1. For EVERY player on the leaderboard provided in the context, write a unique 1-sentence roast block. "
+                "2. Add a 'In summary...' transition. "
+                "3. END with a final vicious concluding insult (no emojis). "
+                "Structure: [Individual Roasts] \n\n In summary, [Summary] \n\n [Final sting]"
+            )
+            usr_p = f"LEADERBOARD DATA: {extra_context}"
 
     try:
         async with aiohttp.ClientSession() as session:
-            payload = {"model": "gpt-4o-mini", "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": usr_p}], "temperature": 1.1}
+            payload = {"model": "gpt-4o-mini", "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": usr_p}], "temperature": 1.15}
             async with session.post("https://api.openai.com/v1/chat/completions", json=payload, headers={"Authorization": f"Bearer {OPENAI_API_KEY}"}, timeout=12) as resp:
                 if resp.status != 200: return "Absolute carnage."
                 data = await resp.json()
                 line = data["choices"][0]["message"]["content"].strip()
-                # Scrubber layer
-                line = re.sub(r"^(it )?(looks|seems) like ", "", line, flags=re.IGNORECASE)
-                line = re.sub(r"User\d|Killer|Victim", victor_name or "Someone", line, flags=re.IGNORECASE)
-                return line[0].upper() + line[1:] if line else "Chaos reigns."
+                
+                # --- SCRUBBER (Only if not season_end) ---
+                if event_type != "season_end":
+                    line = re.sub(r"^(oh|well|ah|so|and),?\s*", "", line, flags=re.IGNORECASE)
+                    v_involved = (victor_name and "yaeli" in victor_name.lower()) or (loser_name and "yaeli" in loser_name.lower())
+                    if not v_involved:
+                        line = re.sub(r"^yaeli must be [^,]+,?\s*(watching|witnessing|surrounded by)?\s*", "", line, flags=re.IGNORECASE)
+                        line = re.sub(r"yaeli", victor_name or "Everyone", line, flags=re.IGNORECASE)
+                    line = re.sub(r"^(it )?(looks|seems) like ", "", line, flags=re.IGNORECASE)
+                    return line[0].upper() + line[1:] if line else "Chaos reigns."
+                
+                return line
     except:
         return "The drama continues."
 
@@ -252,22 +264,36 @@ async def mugwar_off(interaction: discord.Interaction):
     cfg = get_guild_config(interaction.guild.id)
     is_test = "test" in (cfg.topic or "").lower()
     rows = await get_wins_for_guild(interaction.guild.id)
-    if not rows: return await interaction.followup.send("No wins recorded. Pitiful.")
     
-    lines, lb_ai = [], []
+    if not rows: 
+        return await interaction.followup.send("No wins recorded. Pitiful.")
+    
+    # Format leaderboard for AI context
+    lb_context_lines = []
+    mention_lines = []
     for r in rows:
         wins = r['wins']
         u_name = await get_display_name(interaction.guild, r['user_id'])
-        lb_ai.append(f"{u_name}: {wins} wins")
-        reward_tag = f"({wins*2} 🎁)" if not is_test else "(Test - No Reward)"
-        lines.append(f"<@{r['user_id']}>: {wins} wins {reward_tag}")
+        lb_context_lines.append(f"{u_name}: {wins} wins")
         
-    summary = await ai_banter("season_end", victor_name="Champions", extra_context=f"Leaderboard: {' | '.join(lb_ai)}")
-    embed = discord.Embed(title="🏆 MugWar Season Finale", description=f"**{summary}**\n\n" + "\n".join(lines), colour=discord.Colour.gold())
+        # Format the mention line correctly
+        reward_tag = "(Test Session - No Rewards)" if is_test else f"({wins*2} 🎁)"
+        mention_lines.append(f"<@{r['user_id']}>: {wins} wins {reward_tag}")
+        
+    lb_str = " | ".join(lb_context_lines)
+    summary_and_roasts = await ai_banter("season_end", extra_context=lb_str)
     
-    if is_test: embed.set_footer(text="Eli is keeping the gifts. You sweated for nothing.")
-    else: embed.set_footer(text="Eli will be rewarding the legends above shortly.")
-        
+    # Split the AI response to insert the mentions in the middle if possible, 
+    # or just assemble them in a clean embed.
+    full_desc = f"{summary_and_roasts}\n\n" + "\n".join(mention_lines)
+    
+    embed = discord.Embed(
+        title="🏆 MugWar Season Finale", 
+        description=full_desc, 
+        colour=discord.Colour.gold()
+    )
+    
+    # Split the last line of summary if it's too long or structured differently
     await interaction.followup.send(embed=embed)
     await clear_wins_for_guild(interaction.guild.id)
 
@@ -289,12 +315,13 @@ async def mugoff_cmd(interaction: discord.Interaction):
     embed.add_field(name="Players joined", value="None yet.")
     
     view = MugOffJoinView(gs)
-    await interaction.followup.send(embed=embed, view=view)
-    asyncio.create_task(join_countdown_task(interaction.channel, gs))
+    msg = await interaction.followup.send(embed=embed, view=view)
+    asyncio.create_task(join_countdown_task(msg, gs, view))
 
 # ------------- Core Logic Loops -------------
 
-async def join_countdown_task(channel, gs):
+async def join_countdown_task(msg, gs, view):
+    channel = msg.channel
     try:
         for sec in [30, 15]:
             await asyncio.sleep(22)
@@ -306,6 +333,15 @@ async def join_countdown_task(channel, gs):
 
         await asyncio.sleep(15)
         gs.started = True
+        
+        for item in view.children:
+            if isinstance(item, discord.ui.Button):
+                item.disabled = True
+        try:
+            await msg.edit(view=view)
+        except:
+            pass
+
         if len(gs.players) < 2:
             await channel.send("❌ Cancelled: Not enough players.")
             active_games.pop(gs.channel_id, None)
@@ -318,7 +354,7 @@ async def join_countdown_task(channel, gs):
 
         target_name = await get_display_name(channel.guild, random.choice(gs.players))
         line = await ai_banter("players_locked", victor_name=target_name, extra_context=f"Theme: {gs.topic}", used_lines=gs.used_banter)
-        await channel.send(embed=discord.Embed(title="🔒 Lobby Locked", description=line, colour=discord.Colour.red()))
+        await channel.send(embed=discord.Embed(title=f"🔒 Lobby Locked — {len(gs.players)} Players", description=line, colour=discord.Colour.red()))
         
         gs.in_loop = True
         await run_game_loop(channel, gs)
@@ -340,10 +376,8 @@ async def run_game_loop(channel, gs):
             await asyncio.sleep(6)
             gs.round_number += 1
             
-            # Survival Scaling
             max_ev = 3 if len(gs.alive_ids) > 12 else (2 if len(gs.alive_ids) > 7 else 1)
 
-            # Revival Interaction
             if gs.dead_ids and random.random() < 0.15:
                 candidates = [u for u in gs.dead_ids if u not in gs.revived_once]
                 if candidates:
@@ -356,7 +390,6 @@ async def run_game_loop(channel, gs):
                     await channel.send(embed=discord.Embed(title="🩺 Revival!", description=f"**{nm}** is back!\n{line}", colour=discord.Colour.green()))
                     if rid in beggars: beggars.remove(rid)
 
-            # Fairness + Loudness Targeting
             rows = await get_wins_for_guild(gs.guild_id)
             wins_data = {r["user_id"]: r["wins"] for r in rows}
             loud_data = loudness_tracker.get(gs.guild_id, {})
@@ -375,10 +408,17 @@ async def run_game_loop(channel, gs):
                     v1 = random.choices(pool, weights=weights, k=1)[0]
                     rem = [u for u in pool if u != v1]
                     v2 = random.choices(rem, weights=[max(1.0, 10.0 + (wins_data.get(u, 0) * 5.0) + (loud_data.get(u, 0) * 2.0)) for u in rem], k=1)[0]
-                    v_ids = [v1, v2]; k_id = random.choice([u for u in pool if u not in v_ids]); ev = "two_kill"
+                    v_ids = [v1, v2]
+                    k_pool = [u for u in pool if u not in v_ids]
+                    if not k_pool: break
+                    k_id = random.choice(k_pool)
+                    ev = "two_kill"
                 else: # Solo
                     v_id = random.choices(pool, weights=weights, k=1)[0]; v_ids = [v_id]
-                    k_id = random.choice([u for u in pool if u not in v_ids]); ev = "solo_kill"
+                    k_pool = [u for u in pool if u not in v_ids]
+                    if not k_pool: break
+                    k_id = random.choice(k_pool)
+                    ev = "solo_kill"
 
                 k_nm = await get_display_name(guild, k_id)
                 v_nms = [await get_display_name(guild, v) for v in v_ids]
@@ -390,6 +430,7 @@ async def run_game_loop(channel, gs):
                 if line:
                     gs.used_banter.append(line)
                     round_lines.append(f" | {strike_names(line, v_nms)}")
+                
                 round_used.update({k_id, *v_ids})
 
             if round_lines:
@@ -413,7 +454,10 @@ class MugOffJoinView(discord.ui.View):
         self.gs = gs
     @discord.ui.button(label="⚔️ Join", style=discord.ButtonStyle.primary)
     async def join(self, interaction: discord.Interaction, button):
-        if interaction.user.id in self.gs.players: return await interaction.response.send_message("Already in.", ephemeral=True)
+        if self.gs.started:
+            return await interaction.response.send_message("The lobby is closed. Better luck next time!", ephemeral=True)
+        if interaction.user.id in self.gs.players: 
+            return await interaction.response.send_message("Already in.", ephemeral=True)
         self.gs.players.append(interaction.user.id)
         self.gs.last_activity = time.time()
         await interaction.response.send_message("Joined!", ephemeral=True)
