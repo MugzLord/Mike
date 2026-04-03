@@ -57,6 +57,14 @@ def scrub_output(text: str, victor_name: Optional[str] = None) -> str:
 
 member_name_cache = {}
 
+async def pre_cache_members(guild, user_ids: List[int]):
+    """Background fetch names to avoid mid-game lag."""
+    for uid in user_ids:
+        try:
+            await get_display_name(guild, uid)
+        except:
+            continue
+
 async def get_display_name(guild, user_id):
     """Instant cache lookup. No HTTP fetch to prevent API deadlocks!"""
     cache_key = f"{guild.id}-{user_id}"
@@ -447,7 +455,7 @@ async def run_game_loop(channel, guild, gs):
         w_id = gs.alive_ids[0]
         w_nm = await get_display_name(guild, w_id)
         line = await ai_banter("winner", victor_name=w_nm, extra_context=build_banter_context(gs.channel_id, gs.topic), used_lines=gs.used_banter)
-        await channel.send(embed=discord.Embed(title=f"Game {gs.game_num} Winner!", description=f"👑 **{w_nm}** won!\n{line}", colour=discord.Colour.gold()))
+        await channel.send(embed=discord.Embed(title=f"Game {gs.game_num} Winner!", description=f"👑 **{w_nm}** won!\n{line}\n\n*Yaeli will send you your winnings shortly!*", colour=discord.Colour.gold()))
         await record_win(gs.guild_id, w_id)
     except Exception:
         traceback.print_exc()
