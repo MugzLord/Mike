@@ -263,7 +263,7 @@ async def mugwar_off(interaction: discord.Interaction):
         lb.append(f"{nm}: {r['wins']} wins")
         mentions.append(f"<@{r['user_id']}>: {r['wins']} wins ({r['wins']*2} 🎁)")
     summary = await ai_banter("season_end", extra_context=" | ".join(lb))
-    desc = f"{summary}\n\n" + "\n".join(mentions)
+    desc = f"{summary}\n\n" + "\n".join(mentions) + "\n\n*Yaeli will send you your winnings shortly!*"
     await interaction.followup.send(embed=discord.Embed(title="🏆 MugWar Season Finale", description=desc, colour=discord.Colour.gold()))
     await clear_wins_for_guild(interaction.guild.id)
 
@@ -455,7 +455,7 @@ async def run_game_loop(channel, guild, gs):
         w_id = gs.alive_ids[0]
         w_nm = await get_display_name(guild, w_id)
         line = await ai_banter("winner", victor_name=w_nm, extra_context=build_banter_context(gs.channel_id, gs.topic), used_lines=gs.used_banter)
-        await channel.send(embed=discord.Embed(title=f"Game {gs.game_num} Winner!", description=f"👑 **{w_nm}** won!\n{line}\n\n*Yaeli will send you your winnings shortly!*", colour=discord.Colour.gold()))
+        await channel.send(embed=discord.Embed(title=f"Game {gs.game_num} Winner!", description=f"👑 **{w_nm}** won!\n{line}", colour=discord.Colour.gold()))
         await record_win(gs.guild_id, w_id)
     except Exception:
         traceback.print_exc()
