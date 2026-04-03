@@ -199,10 +199,9 @@ async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_na
         sys_p, usr_p = "2-word dark vibe check.", f"Context: {extra_context}"
     elif event_type == "season_end":
         sys_p = (
-            f"{persona} Create a BRUTAL season finale summary. "
-            "1. Roast every player on the leaderboard in 1 sentence each. "
-            "2. Add an 'In summary' transition block. "
-            "3. End with a final vicious sting."
+            f"{persona} Create a short, HILARIOUS, and BRUTAL season finale summary. "
+            "In just 2 or 3 punchy sentences: Roast the overall 'winner', mock the absolute failure of everyone else, "
+            "and deliver a final vicious sting. Keep it fast and savage."
         )
         usr_p = f"LEADERBOARD: {extra_context}"
     else:
