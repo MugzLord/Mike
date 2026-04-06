@@ -194,12 +194,12 @@ async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_na
     
     friendly_event = event_descriptions.get(event_type, event_type)
     persona = "You are Mug-Off, a snarky British host. Dark, sharp, biting humor."
-    rules = "RULES: INCLUDE NAMES. NO technical terms like 'solo-kill', 'two-kill', or 'event'. Max 20 words."
+    rules = "RULES: INCLUDE NAMES. NO technical terms. ALWAYS use they/them/theirs pronouns or player names; NEVER use he/she/his/hers. Max 20 words."
     
     if event_type == "status_footer":
         sys_p, usr_p = "2-word dark vibe check.", f"Context: {extra_context}"
     elif event_type == "season_end":
-        sys_p = f"{persona} Create a short, HILARIOUS, and BRUTAL season finale summary. 2 punchy sentences. Roast everyone."
+        sys_p = f"{persona} Create a short, HILARIOUS, and BRUTAL season finale summary. 2 punchy sentences. Roast everyone. Use they/them pronouns exclusively."
         usr_p = f"LEADERBOARD: {extra_context}"
     else:
         history = f"History: {' | '.join(used_lines[-3:])}" if used_lines else ""
@@ -253,14 +253,30 @@ async def mugwar_off(interaction: discord.Interaction):
     await interaction.response.defer()
     rows = await get_wins_for_guild(interaction.guild.id)
     if not rows: return await interaction.followup.send("No recorded wins.")
+    
+    # Fetch config to check if it's a test session
+    cfg = get_guild_config(interaction.guild.id)
+    is_test = "test" in (cfg.topic or "").lower()
+    
     lb, mentions = [], []
     for r in rows:
         nm = await get_display_name(interaction.guild, r['user_id'])
         lb.append(f"{nm}: {r['wins']} wins")
-        mentions.append(f"<@{r['user_id']}>: {r['wins']} wins ({r['wins']*2} 🎁)")
+        
+        # If it's a test, do NOT calculate gifts
+        if is_test:
+            mentions.append(f"<@{r['user_id']}>: {r['wins']} wins")
+        else:
+            mentions.append(f"<@{r['user_id']}>: {r['wins']} wins ({r['wins']*2} 🎁)")
+            
     summary = await ai_banter("season_end", extra_context=" | ".join(lb))
-    desc = f"{summary}\n\n" + "\n".join(mentions) + "\n\n*Yaeli will send you your winnings shortly!*"
-    await interaction.followup.send(embed=discord.Embed(title="🏆 MugWar Season Finale", description=desc, colour=discord.Colour.gold()))
+    
+    # Change the footer and title based on test status
+    footer = "*This was a TEST SESSION. No real rewards!*" if is_test else "*Yaeli will send you your winnings shortly!*"
+    title = "🛠️ MugWar Season Finale (TEST)" if is_test else "🏆 MugWar Season Finale"
+    
+    desc = f"{summary}\n\n" + "\n".join(mentions) + f"\n\n{footer}"
+    await interaction.followup.send(embed=discord.Embed(title=title, description=desc, colour=discord.Colour.gold()))
     await clear_wins_for_guild(interaction.guild.id)
 
 @bot.tree.command(name="mugoff", description="(Admin) Start game.")
