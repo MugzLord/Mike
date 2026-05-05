@@ -267,7 +267,7 @@ async def mugwar_off(interaction: discord.Interaction):
         if is_test:
             mentions.append(f"<@{r['user_id']}>: {r['wins']} wins")
         else:
-            mentions.append(f"<@{r['user_id']}>: {r['wins']} wins ({r['wins']*2} 🎁)")
+            mentions.append(f"<@{r['user_id']}>: {r['wins']} wins ({r['wins']} 🎁)")
             
     summary = await ai_banter("season_end", extra_context=" | ".join(lb))
     
@@ -345,7 +345,7 @@ async def join_countdown_task(interaction, msg, gs, view):
             return
 
         is_test = "test" in (gs.topic or "").lower()
-        prize_desc = "**Reward:** 1 WIN = 2 WL 🎁" if not is_test else "**Reward:** TEST SESSION."
+        prize_desc = "**Reward:** 1 WIN = 1 WL 🎁" if not is_test else "**Reward:** TEST SESSION."
         await channel.send(embed=discord.Embed(title="💰 Prize Pool", description=f"{prize_desc}\n**Chapter:** {interaction.guild.name}", colour=discord.Colour.gold()))
         await channel.send(embed=discord.Embed(title=f"🔒 Lobby Locked — {len(gs.players)} Players", description="Calculation in progress...", colour=discord.Colour.red()))
         gs.in_loop = True
