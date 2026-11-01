@@ -348,7 +348,7 @@ async def join_countdown_task(interaction, msg, gs, view):
         is_test = "test" in (gs.topic or "").lower()
         prize_desc = "**Reward:** 1 WIN = 1 WL 🎁" if not is_test else "**Reward:** TEST SESSION."
         await channel.send(embed=discord.Embed(title="💰 Prize Pool", description=f"{prize_desc}\n**Chapter:** {interaction.guild.name}", colour=discord.Colour.gold()))
-        await channel.send(embed=discord.Embed(title=f"🔒 Lobby Locked — {len(gs.players)} Players", description="Calculation in progress...", colour=discord.Colour.red()))
+        await channel.send(embed=discord.Embed(title=f"🔒 Lobby Locked — {len(gs.players)} Players", description="Lobby's shut. Your dignity is officially up for elimination.", colour=discord.Colour.red()))
         gs.in_loop = True
         await run_game_loop(channel, interaction.guild, gs)
     except Exception:
