@@ -139,6 +139,53 @@ async def get_games_played(guild_id: int) -> int:
 
 
 # ============================================================
+# MUGWAR SEASON LOCK
+# ============================================================
+
+async def init_mugwar_lock():
+    def _sync():
+        with sqlite3.connect(DB_PATH) as con:
+            con.execute(
+                "CREATE TABLE IF NOT EXISTS mugwar_settings "
+                "(guild_id INTEGER PRIMARY KEY, "
+                "is_open INTEGER NOT NULL DEFAULT 1)"
+            )
+            con.commit()
+
+    await asyncio.to_thread(_sync)
+
+
+async def is_mugwar_open(guild_id):
+    if guild_id is None:
+        return False
+
+    def _sync():
+        with sqlite3.connect(DB_PATH) as con:
+            row = con.execute(
+                "SELECT is_open FROM mugwar_settings WHERE guild_id = ?",
+                (guild_id,)
+            ).fetchone()
+            return True if row is None else bool(row[0])
+
+    return await asyncio.to_thread(_sync)
+
+
+async def set_mugwar_open(guild_id, is_open):
+    def _sync():
+        with sqlite3.connect(DB_PATH) as con:
+            con.execute(
+                "INSERT INTO mugwar_settings (guild_id, is_open) "
+                "VALUES (?, ?) "
+                "ON CONFLICT(guild_id) "
+                "DO UPDATE SET is_open=excluded.is_open",
+                (guild_id, int(is_open))
+            )
+            con.commit()
+
+    await asyncio.to_thread(_sync)
+
+
+# ============================================================
 # PLAYER LOOKUP
 # ============================================================
 
@@ -414,7 +461,6 @@ async def ai_banter(
         )
         user_prompt = f"Context: {extra_context}"
 
-    
     elif event_type == "season_end":
         system_prompt = (
             f"{persona} "
@@ -426,7 +472,6 @@ async def ai_banter(
             "Respect supplied pronouns. No em dashes."
         )
         user_prompt = f"LEADERBOARD: {extra_context}"
-
 
     else:
         history = ""
@@ -605,38 +650,6 @@ class MugOffJoinView(discord.ui.View):
 
         await self.register_join(interaction)
 
-async def init_mugwar_lock():
-    async with aiosqlite.connect("mugoff.db") as db:
-        await db.execute("""
-            CREATE TABLE IF NOT EXISTS mugwar_settings (
-                guild_id INTEGER PRIMARY KEY,
-                is_open INTEGER NOT NULL DEFAULT 1
-            )
-        """)
-        await db.commit()
-
-
-async def is_mugwar_open(guild_id):
-    async with aiosqlite.connect("mugoff.db") as db:
-        async with db.execute(
-            "SELECT is_open FROM mugwar_settings WHERE guild_id = ?",
-            (guild_id,)
-        ) as cursor:
-            row = await cursor.fetchone()
-
-    return True if row is None else bool(row[0])
-
-
-async def set_mugwar_open(guild_id, is_open):
-    async with aiosqlite.connect("mugoff.db") as db:
-        await db.execute("""
-            INSERT INTO mugwar_settings (guild_id, is_open)
-            VALUES (?, ?)
-            ON CONFLICT(guild_id)
-            DO UPDATE SET is_open = excluded.is_open
-        """, (guild_id, int(is_open)))
-        await db.commit()
-
 
 class MugOffProfileView(discord.ui.View):
 
@@ -729,6 +742,11 @@ async def mugoff_profile(
         ephemeral=True
     )
 
+
+# ============================================================
+# MUGWAR ON
+# ============================================================
+
 @bot.tree.command(
     name="mugwar_on",
     description="Unlock Mug-Off for a new season."
@@ -755,6 +773,8 @@ async def mugwar_on(interaction: discord.Interaction):
         "⚔️ MUG-OFF IS BACK!\n"
         "The season is officially open. Let the roasting begin!"
     )
+
+
 # ============================================================
 # CONFIGURATION VIEWS
 # ============================================================
@@ -878,6 +898,10 @@ async def mugoff_reset(interaction: discord.Interaction):
     )
 
 
+# ============================================================
+# MUGWAR OFF
+# ============================================================
+
 @bot.tree.command(
     name="mugwar_off",
     description="(Admin) End season."
@@ -891,8 +915,10 @@ async def mugwar_off(interaction: discord.Interaction):
     )
 
     if not rows:
+        await set_mugwar_open(interaction.guild.id, False)
         return await interaction.followup.send(
-            "No recorded wins."
+            "No recorded wins. 🔒 Mug-Off is now closed. "
+            "An administrator can reopen it with `/mugwar_on`."
         )
 
     cfg = get_guild_config(interaction.guild.id)
@@ -962,6 +988,8 @@ async def mugwar_off(interaction: discord.Interaction):
         interaction.guild.id
     )
 
+    await set_mugwar_open(interaction.guild.id, False)
+
 
 # ============================================================
 # START GAME
@@ -986,7 +1014,6 @@ async def mugoff_cmd(interaction: discord.Interaction):
 
     if channel_id in active_games:
         existing = active_games[channel_id]
-
 
         if time.time() - existing.last_activity > 180:
             active_games.pop(channel_id, None)
