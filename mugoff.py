@@ -1683,12 +1683,20 @@ async def run_game_loop(channel, guild, gs):
 # STARTUP
 # ============================================================
 
+
 @bot.event
 async def on_ready():
     await init_db()
     await init_mugwar_lock()
+
+    for guild in bot.guilds:
+        bot.tree.clear_commands(guild=guild)
+        await bot.tree.sync(guild=guild)
+
     await bot.tree.sync()
+
     print(f"Mug-Off Online: {bot.user}", flush=True)
+
 
 
 if __name__ == "__main__":
