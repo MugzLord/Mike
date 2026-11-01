@@ -33,7 +33,8 @@ bot = commands.Bot(command_prefix="!", intents=INTENTS)
 def scrub_output(text: str, victor_name: Optional[str] = None) -> str:
     """Aggressively removes repetitive fillers and hallucinations."""
     if not text: return ""
-    
+        text = re.sub(r"\s*[—–]\s*", ", ", text)
+        
     # 1. Kill leading fillers & repetitive persona names
     text = re.sub(r"^(oh|well|ah|so|and|blimey|right|listen|eli|yaeli|recruits|recruit|none),?\s*", "", text, flags=re.IGNORECASE)
     
