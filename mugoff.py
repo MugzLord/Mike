@@ -834,20 +834,22 @@ class MugoffTopicModal(discord.ui.Modal, title="Set Theme"):
 # ADMIN COMMANDS
 # ============================================================
 
+
 @bot.command(name="sync")
 @commands.has_permissions(administrator=True)
 async def force_sync(ctx):
     try:
-        bot.tree.copy_global_to(guild=ctx.guild)
-
+        bot.tree.clear_commands(guild=ctx.guild)
         synced = await bot.tree.sync(guild=ctx.guild)
 
         await ctx.send(
-            f"✅ Synced {len(synced)} slash commands."
+            "✅ Duplicate server commands removed. "
+            "Global commands remain available."
         )
 
     except Exception as error:
-        await ctx.send(f"❌ Error: {error}")
+        await ctx.send(f"❌ Sync error: {error}")
+
 
 
 @bot.tree.command(
