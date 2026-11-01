@@ -214,7 +214,9 @@ async def ai_banter(event_type: str, victor_name: Optional[str] = None, loser_na
                 data = await resp.json()
                 raw = data["choices"][0]["message"]["content"].strip()
                 return scrub_output(raw, victor_name) if event_type != "season_end" else raw
-    except: return "The drama continues."
+    except Exception as e:
+    print(f"OPENAI ERROR: {type(e).__name__}: {e}", flush=True)
+    return "The drama continues."
 
 # ------------- Admin Commands -------------
 
