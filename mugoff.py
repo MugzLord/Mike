@@ -1,138 +1,128 @@
-for vid in v_ids: 
-                    if vid in gs.alive_ids: gs.alive_ids.remove(vid); gs.dead_ids.append(vid); gs.death_round[vid] = gs.round_number
+import os
+import asyncio
+import random
+import sqlite3
+import re
+import traceback
+import time
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Set
 
-                line = await ai_banter(ev, victor_name=k_nm, loser_name=" and ".join(v_nms), extra_context=build_banter_context(gs.channel_id, gs.topic), used_lines=gs.used_banter)
-                if line: gs.used_banter.append(line); round_lines.append(f" | {strike_names(line, v_nms)}")
-                round_used.update({k_id, *v_ids})
+import aiohttp
+import discord
+from discord import app_commands
+from discord.ext import commands
+# ------------- Config & env -------------
 
-            if round_lines:
-                footer = await ai_banter("status_footer", extra_context=build_banter_context(gs.channel_id, gs.topic))
-                await round_header.edit(embed=discord.Embed(title=round_title, description="\n".join(round_lines), colour=discord.Colour.red()).set_footer(text=f"{len(gs.alive_ids)} alive — {footer}"))
-            await asyncio.sleep(6)
-            
-        w_id = gs.alive_ids[0]; w_nm = await get_display_name(guild, w_id)
-        line = await ai_banter("winner", victor_name=w_nm, extra_context=build_banter_context(gs.channel_id, gs.topic), used_lines=gs.used_banter)
-        await channel.send(embed=discord.Embed(title=f"Game {gs.game_num} Winner!", description=f"👑 **{w_nm}** won!\n{line}", colour=discord.Colour.gold()))
-        await record_win(gs.guild_id, w_id)
+DISCORD_TOKEN = os.getenv("DISCORD_TOKEN")
+if not DISCORD_TOKEN:
+    raise RuntimeError("DISCORD_TOKEN env var not set")
+
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+MUGOFF_OWNER_ID = int(os.getenv("MUGOFF_OWNER_ID", "0"))
+DB_PATH = os.getenv("MUGOFF_DB_PATH", "mugoff.db")
+
+INTENTS = discord.Intents.default()
+INTENTS.members = True
+INTENTS.message_content = True
+
+bot = commands.Bot(command_prefix="!", intents=INTENTS)
+
+# ------------- Utility: The Hard Scrubber -------------
+
+def scrub_output(text: str, victor_name: Optional[str] = None) -> str:
+    """Aggressively removes repetitive fillers and hallucinations."""
+    if not text: return ""
+    text = re.sub(r"\s*[—–]\s*", ", ", text)
+    
+    # 1. Kill leading fillers & repetitive persona names
+    text = re.sub(r"^(oh|well|ah|so|and|blimey|right|listen|eli|yaeli|recruits|recruit|none),?\s*", "", text, flags=re.IGNORECASE)
+    
+    # 2. Kill "None" or "Recruits" hallucinated as people
+    sub_name = victor_name if (victor_name and victor_name.lower() not in ["none", "recruits"]) else "this lot"
+    text = re.sub(r"\b(none|recruits|recruit)\b", sub_name, text, flags=re.IGNORECASE)
+    
+    # 3. Kill repetitive lobby tropes
+    text = re.sub(r"(this )?lobby('s| is) (so )?(quiet|silent|dead|empty)[^,\.!]*[,\.!]\s*", "", text, flags=re.IGNORECASE)
+    
+    # 4. Persona safety
+    v_involved = victor_name and any(x in victor_name.lower() for x in ["yaeli", "eli"])
+    if not v_involved:
+        text = re.sub(r"\b(yaeli|eli)\b", "everyone", text, flags=re.IGNORECASE)
         
-        standings = await get_wins_for_guild(gs.guild_id)
-        if standings:
-            lb_rows = [f"**{await get_display_name(guild, r['user_id'])}**: {r['wins']} wins" for r in standings]
-            await channel.send(embed=discord.Embed(title="🏆 MugWar Standings", description="\n".join(lb_rows), colour=discord.Colour.blue()))
+    text = re.sub(r"^(it )?(looks|seems) like ", "", text, flags=re.IGNORECASE)
+    return text[0].upper() + text[1:] if text else "The chaos continues."
 
-    except Exception: traceback.print_exc()
-    finally:
-        active_games.pop(gs.channel_id, None)
-        if gs.guild_id in loudness_tracker: loudness_tracker[gs.guild_id].clear()
+# ------------- Member Lookup & Cache -------------
 
-# ------------- Views & UI -------------
+member_name_cache = {}
 
-class MugOffJoinView(discord.ui.View):
-    def __init__(self, gs):
-        super().__init__(timeout=70)
-        self.gs = gs
-        self.join_lock = asyncio.Lock()
-        self.lobby_message = None
+async def get_display_name(guild, user_id):
+    cache_key = f"{guild.id}-{user_id}"
+    if cache_key in member_name_cache:
+        return member_name_cache[cache_key]
 
-    async def register_join(self, interaction: discord.Interaction):
-        async with self.join_lock:
-            if self.gs.started or active_games.get(self.gs.channel_id) is not self.gs:
-                return await interaction.response.send_message("Lobby closed.", ephemeral=True)
-            if interaction.user.id in self.gs.players:
-                return await interaction.response.send_message("Already in.", ephemeral=True)
-            if self.lobby_message is None:
-                return await interaction.response.send_message("Lobby is not ready. Try again.", ephemeral=True)
+    m = guild.get_member(user_id)
+    if not m:
+        m = bot.get_user(user_id)
+    
+    if m:
+        name = getattr(m, 'display_name', m.name)
+        member_name_cache[cache_key] = name
+        return name
+    else:
+        return f"Player_{str(user_id)[-4:]}"
 
-            self.gs.players.append(interaction.user.id)
-            self.gs.last_activity = time.time()
-            mentions = [f"<@{uid}>" for uid in self.gs.players]
-            embed = self.lobby_message.embeds[0].copy()
-            embed.set_field_at(0, name="Players joined",
-                               value=", ".join(mentions)[:1024], inline=False)
-            try:
-                await self.lobby_message.edit(embed=embed)
-            except discord.HTTPException:
-                # Revert registration if Discord cannot display the updated list.
-                self.gs.players.remove(interaction.user.id)
-                return await interaction.response.send_message(
-                    "Couldn't update the lobby. Please try again.", ephemeral=True
-                )
-            await interaction.response.send_message("You're in! Good luck, you muppet.", ephemeral=True)
+# ------------- Database Helpers -------------
 
-    @discord.ui.button(label="⚔️ Join", style=discord.ButtonStyle.primary)
-    async def join(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if self.gs.started or active_games.get(self.gs.channel_id) is not self.gs:
-            return await interaction.response.send_message("Lobby closed.", ephemeral=True)
-        if interaction.user.id in self.gs.players:
-            return await interaction.response.send_message("Already in.", ephemeral=True)
-        pronouns = await get_player_pronouns(interaction.user.id)
-        if pronouns is None:
-            return await interaction.response.send_message(
-                "Welcome to Mug-Off! Choose your pronouns once to join. "
-                "We'll remember them for future games.",
-                view=MugOffProfileView(self, interaction.user.id),
-                ephemeral=True
+def _sync_init_db():
+    with sqlite3.connect(DB_PATH) as con:
+        con.execute("CREATE TABLE IF NOT EXISTS wins (guild_id INTEGER, user_id INTEGER, wins INTEGER DEFAULT 0, PRIMARY KEY (guild_id, user_id))")
+        con.execute("CREATE TABLE IF NOT EXISTS player_profiles (user_id INTEGER PRIMARY KEY, pronouns TEXT NOT NULL)")
+        con.commit()
+
+async def init_db():
+    await asyncio.to_thread(_sync_init_db)
+
+async def get_player_pronouns(user_id: int):
+    def _sync():
+        with sqlite3.connect(DB_PATH) as con:
+            row = con.execute("SELECT pronouns FROM player_profiles WHERE user_id=?", (user_id,)).fetchone()
+            return row[0] if row else None
+    return await asyncio.to_thread(_sync)
+
+async def save_player_profile(user_id: int, pronouns: str):
+    def _sync():
+        with sqlite3.connect(DB_PATH) as con:
+            con.execute(
+                "INSERT INTO player_profiles (user_id, pronouns) VALUES (?, ?) "
+                "ON CONFLICT(user_id) DO UPDATE SET pronouns=excluded.pronouns",
+                (user_id, pronouns)
             )
-        await self.register_join(interaction)
+            con.commit()
+    await asyncio.to_thread(_sync)
 
+async def player_pronoun_context(guild, user_ids):
+    details = []
+    for uid in dict.fromkeys(user_ids):
+        name = await get_display_name(guild, uid)
+        pronouns = await get_player_pronouns(uid) or "they/them"
+        details.append(f"{name}: {pronouns}")
+    return "PLAYER PRONOUNS: " + "; ".join(details) + ". Use these pronouns; do not infer from names."
 
-class MugOffProfileView(discord.ui.View):
-    def __init__(self, lobby_view, user_id):
-        super().__init__(timeout=65)
-        self.lobby_view = lobby_view
-        self.user_id = user_id
+async def record_win(guild_id: int, user_id: int, amount: int = 1):
+    def _sync():
+        with sqlite3.connect(DB_PATH) as con:
+            con.execute("INSERT INTO wins (guild_id, user_id, wins) VALUES (?, ?, ?) ON CONFLICT(guild_id, user_id) DO UPDATE SET wins = wins + excluded.wins", (guild_id, user_id, amount))
+            con.commit()
+    await asyncio.to_thread(_sync)
 
-    @discord.ui.select(
-        placeholder="Choose your pronouns to join",
-        options=[
-            discord.SelectOption(label="He / Him", value="he/him"),
-            discord.SelectOption(label="She / Her", value="she/her"),
-            discord.SelectOption(label="They / Them", value="they/them"),
-        ]
-    )
-    async def choose(self, interaction: discord.Interaction, select: discord.ui.Select):
-        if interaction.user.id != self.user_id:
-            return await interaction.response.send_message("This profile selection is not yours.", ephemeral=True)
-        gs = self.lobby_view.gs
-        if gs.started or active_games.get(gs.channel_id) is not gs:
-            return await interaction.response.send_message(
-                "Lobby closed. Try joining the next game.", ephemeral=True
-            )
-        await save_player_profile(interaction.user.id, select.values[0])
-        await self.lobby_view.register_join(interaction)
-        self.stop()
+async def get_wins_for_guild(guild_id: int):
+    def _sync():
+        with sqlite3.connect(DB_PATH) as con:
+            con.row_factory = sqlite3.Row
+            return [dict(row) for row in con.execute("SELECT user_id, wins FROM wins WHERE guild_id=? ORDER BY wins DESC", (guild_id,)).fetchall()]
+    return await asyncio.to_thread(_sync)
 
-
-@bot.tree.command(name="mugoff_profile", description="Change your Mug-Off pronouns.")
-@app_commands.describe(pronouns="How Mug-Off should refer to you")
-@app_commands.choices(pronouns=[
-    app_commands.Choice(name="He / Him", value="he/him"),
-    app_commands.Choice(name="She / Her", value="she/her"),
-    app_commands.Choice(name="They / Them", value="they/them")
-])
-async def mugoff_profile(interaction: discord.Interaction, pronouns: app_commands.Choice[str]):
-    await save_player_profile(interaction.user.id, pronouns.value)
-    await interaction.response.send_message(
-        f"Profile updated: {pronouns.value}", ephemeral=True
-    )
-
-class MugoffConfigView(discord.ui.View):
-    def __init__(self, cfg):
-        super().__init__(timeout=60); self.cfg = cfg
-        self.select = discord.ui.Select(options=[discord.SelectOption(label=f"{i} Games", value=str(i)) for i in [5, 10, 20, 50]])
-        self.select.callback = self.update_target; self.add_item(self.select)
-    async def update_target(self, interaction: discord.Interaction):
-        self.cfg.total_games = int(self.select.values[0]); await interaction.response.send_message(f"✅ Target: {self.cfg.total_games}.", ephemeral=True)
-
-class MugoffTopicModal(discord.ui.Modal, title="Set Theme"):
-    theme_input = discord.ui.TextInput(label="Theme", style=discord.TextStyle.paragraph, placeholder="Enter theme...", required=True)
-    async def on_submit(self, interaction: discord.Interaction):
-        gid = interaction.guild_id or (interaction.guild.id if interaction.guild else 0)
-        get_guild_config(gid).topic = self.theme_input.value.strip(); await interaction.response.send_message(f"✅ Theme: **{self.theme_input.value.strip()}**", ephemeral=True)
-
-@bot.event
-async def on_ready():
-    await init_db(); await bot.tree.sync(); print(f"Mug-Off Online: {bot.user}")
-
-if __name__ == "__main__":
-    bot.run(DISCORD_TOKEN)
+async def clear_wins_for_guild(guild_id: int):
+    def _sync():
