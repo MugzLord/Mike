@@ -414,14 +414,19 @@ async def ai_banter(
         )
         user_prompt = f"Context: {extra_context}"
 
+    
     elif event_type == "season_end":
         system_prompt = (
             f"{persona} "
-            "Create a hilarious and brutal season finale summary. "
-            "Two punchy sentences. Roast everyone. "
-            "Use supplied pronouns. No dashes."
+            "Write exactly TWO short, savage British sentences. "
+            "Maximum 25 words TOTAL. "
+            "Roast the winners and losers with clever, hilarious punchlines. "
+            "Mention player names naturally. "
+            "No long explanations, storytelling or generic filler. "
+            "Respect supplied pronouns. No em dashes."
         )
         user_prompt = f"LEADERBOARD: {extra_context}"
+
 
     else:
         history = ""
@@ -600,6 +605,38 @@ class MugOffJoinView(discord.ui.View):
 
         await self.register_join(interaction)
 
+async def init_mugwar_lock():
+    async with aiosqlite.connect("mugoff.db") as db:
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS mugwar_settings (
+                guild_id INTEGER PRIMARY KEY,
+                is_open INTEGER NOT NULL DEFAULT 1
+            )
+        """)
+        await db.commit()
+
+
+async def is_mugwar_open(guild_id):
+    async with aiosqlite.connect("mugoff.db") as db:
+        async with db.execute(
+            "SELECT is_open FROM mugwar_settings WHERE guild_id = ?",
+            (guild_id,)
+        ) as cursor:
+            row = await cursor.fetchone()
+
+    return True if row is None else bool(row[0])
+
+
+async def set_mugwar_open(guild_id, is_open):
+    async with aiosqlite.connect("mugoff.db") as db:
+        await db.execute("""
+            INSERT INTO mugwar_settings (guild_id, is_open)
+            VALUES (?, ?)
+            ON CONFLICT(guild_id)
+            DO UPDATE SET is_open = excluded.is_open
+        """, (guild_id, int(is_open)))
+        await db.commit()
+
 
 class MugOffProfileView(discord.ui.View):
 
@@ -692,7 +729,32 @@ async def mugoff_profile(
         ephemeral=True
     )
 
+@bot.tree.command(
+    name="mugwar_on",
+    description="Unlock Mug-Off for a new season."
+)
+@app_commands.checks.has_permissions(administrator=True)
+async def mugwar_on(interaction: discord.Interaction):
+    if interaction.guild_id is None:
+        await interaction.response.send_message(
+            "This command can only be used in a server.",
+            ephemeral=True
+        )
+        return
 
+    if await is_mugwar_open(interaction.guild_id):
+        await interaction.response.send_message(
+            "⚔️ Mug-Off is already open!",
+            ephemeral=True
+        )
+        return
+
+    await set_mugwar_open(interaction.guild_id, True)
+
+    await interaction.response.send_message(
+        "⚔️ MUG-OFF IS BACK!\n"
+        "The season is officially open. Let the roasting begin!"
+    )
 # ============================================================
 # CONFIGURATION VIEWS
 # ============================================================
@@ -912,10 +974,19 @@ async def mugwar_off(interaction: discord.Interaction):
 @app_commands.default_permissions(administrator=True)
 async def mugoff_cmd(interaction: discord.Interaction):
 
+    if not await is_mugwar_open(interaction.guild_id):
+        await interaction.response.send_message(
+            "🔒 Mug-Off is closed!\n"
+            "No more games until an admin uses `/mugwar_on`.",
+            ephemeral=True
+        )
+        return
+
     channel_id = interaction.channel.id
 
     if channel_id in active_games:
         existing = active_games[channel_id]
+
 
         if time.time() - existing.last_activity > 180:
             active_games.pop(channel_id, None)
@@ -1588,6 +1659,7 @@ async def run_game_loop(channel, guild, gs):
 @bot.event
 async def on_ready():
     await init_db()
+    await init_mugwar_lock()
     await bot.tree.sync()
     print(f"Mug-Off Online: {bot.user}", flush=True)
 
