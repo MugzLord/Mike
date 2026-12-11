@@ -491,6 +491,25 @@ def scrub_output(text: str, victor_name=None, other_names=()):
     return text[0].upper() + text[1:] if text else "The chaos continues."
 
 
+FOOTER_FALLBACKS = {
+    "drama ensues.", "absolute carnage.", "the drama continues."
+}
+
+
+def short_footer(text: str) -> str:
+    # The round footer must be one or two words, whatever the AI sends.
+    if not text or text.lower() in FOOTER_FALLBACKS:
+        return "Grim scenes."
+
+    words = text.split()[:2]
+    footer = " ".join(words).rstrip(",;:")
+
+    if footer and footer[-1] not in ".!?":
+        footer += "."
+
+    return footer or "Grim scenes."
+
+
 def build_banter_context(channel_id, topic=""):
     lines = chat_buffers.get(channel_id, [])
 
@@ -575,7 +594,8 @@ async def ai_banter(
 
     if event_type == "status_footer":
         system_prompt = (
-            "Write a two-word, darkly funny British vibe check "
+            "Write a darkly funny British vibe check of ONE or TWO "
+            "words only, nothing more, "
             "about what just happened in this round. "
             "Never comment on the lobby or chat being quiet. "
             "No dashes."
@@ -1763,7 +1783,7 @@ async def run_game_loop(channel, guild, gs):
                 )
 
                 embed.set_footer(
-                    text=f"{len(gs.alive_ids)} alive — {footer}"
+                    text=f"{len(gs.alive_ids)} alive — {short_footer(footer)}"
                 )
 
                 await round_header.edit(embed=embed)
