@@ -1,6 +1,5 @@
 discord.py==2.4.0
 python-dotenv==1.0.1
-aiohttp==3.10.5   # or similar; whatever version we used in the code
-
-
-
+aiohttp==3.10.5
+# discord.py 2.4 imports audioop, which Python 3.13 removed
+audioop-lts==0.2.1; python_version >= "3.13"
