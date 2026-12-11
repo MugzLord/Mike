@@ -575,10 +575,12 @@ async def ai_banter(
 
     if event_type == "status_footer":
         system_prompt = (
-            "Write a two-word, darkly funny British vibe check. "
+            "Write a two-word, darkly funny British vibe check "
+            "about what just happened in this round. "
+            "Never comment on the lobby or chat being quiet. "
             "No dashes."
         )
-        user_prompt = f"Context: {extra_context}"
+        user_prompt = f"This round: {extra_context}"
 
     elif event_type == "season_end":
         system_prompt = (
@@ -1746,9 +1748,11 @@ async def run_game_loop(channel, guild, gs):
             if round_lines:
                 footer = await ai_banter(
                     "status_footer",
-                    extra_context=build_banter_context(
-                        gs.channel_id,
-                        gs.topic
+                    # Give it the round itself. With only the (often
+                    # empty) chat as context, it nearly always wrote a
+                    # "lobby is dead" footer.
+                    extra_context=" ".join(
+                        line.lstrip(" |") for line in round_lines
                     )
                 )
 
