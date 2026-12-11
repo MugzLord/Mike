@@ -400,6 +400,12 @@ async def on_message(message: discord.Message):
 # AI BANTER
 # ============================================================
 
+QUIET_LOBBY_RE = re.compile(
+    r"\blobby('s| is) (so )?(quiet|silent|dead|empty)\b",
+    re.IGNORECASE
+)
+
+
 def scrub_output(text: str, victor_name=None, other_names=()):
     if not text:
         return ""
@@ -447,13 +453,19 @@ def scrub_output(text: str, victor_name=None, other_names=()):
         flags=re.IGNORECASE
     )
 
-    text = re.sub(
-        r"(this )?lobby('s| is) (so )?"
-        r"(quiet|silent|dead|empty)[^,\.!]*[,\.!]\s*",
-        "",
-        text,
-        flags=re.IGNORECASE
-    )
+    # Drop whole sentences that moan about a quiet lobby. This used to
+    # delete from "lobby" to the next comma or full stop, which left
+    # broken lines like "Kai mugged Dan, the". Never drop every sentence.
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+
+    kept = [
+        sentence
+        for sentence in sentences
+        if not QUIET_LOBBY_RE.search(sentence)
+    ]
+
+    if kept and len(kept) < len(sentences):
+        text = " ".join(kept)
 
     involved = any(
         re.search(rf"\b{name}\b", player)
@@ -489,8 +501,11 @@ def build_banter_context(channel_id, topic=""):
             "Chat History: " + " | ".join(lines[-8:])
         )
     else:
+        # Don't prompt "the lobby is silent": the model would repeat it,
+        # and those lines are exactly what scrub_output filters out.
         parts.append(
-            "The lobby is boringly silent. Roast their lack of energy."
+            "Nobody has said anything in chat yet. Roast the game "
+            "action itself, not the chat."
         )
 
     return " ".join(parts)
@@ -551,6 +566,7 @@ async def ai_banter(
         "Never repeat previous jokes or use generic filler. "
         "Never say the drama continues, absolute carnage "
         "or chaos ensues. "
+        "Never comment on the lobby or chat being quiet. "
         "Never use em dashes or en dashes. "
         "Use commas or full stops instead. "
         "No technical terms or AI references. "
