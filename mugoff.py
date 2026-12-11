@@ -569,7 +569,8 @@ async def ai_banter(
     victor_name: Optional[str] = None,
     loser_name: Optional[str] = None,
     extra_context: str = "",
-    used_lines: List[str] = None
+    used_lines: List[str] = None,
+    theme: str = ""
 ) -> str:
 
     if not OPENAI_API_KEY:
@@ -668,6 +669,68 @@ async def ai_banter(
             f"Context: {extra_context}"
         )
 
+    # Put the theme in the system prompt, where the model weighs it most,
+    # rather than only in the user context where it can drift off it.
+    if theme:
+        system_prompt += (
+            f" THEME FOR THIS GAME: {theme}. Every line must clearly "
+            "use this theme's mood, imagery and vocabulary."
+        )
+
+        if is_adult_topic(theme):
+            system_prompt += (
+                " This is an adults-only, flirty theme: use cheeky "
+                "innuendo, teasing and double entendres. Keep it "
+                "suggestive, never sexually explicit or graphic."
+            )
+
+    def clean(raw):
+        if event_type == "season_end":
+            return re.sub(r"\s*[—–]\s*", ", ", raw)
+
+        return scrub_output(
+            raw,
+            victor_name,
+            other_names=(loser_name or "").split(" and ")
+        )
+
+    # Two tries: if the model refuses (or the call fails), retry once
+    # with a nudge to stay playful, then fall back to a stock line
+    # rather than posting a refusal in the game.
+    for attempt in range(2):
+        prompt = system_prompt
+
+        if attempt:
+            prompt += (
+                " Your last reply was refused or failed. Write a "
+                "playful, cheeky line that keeps the theme but stays "
+                "clean enough for any chat app."
+            )
+
+        raw = await _openai_chat(prompt, user_prompt)
+
+        if raw and not looks_like_refusal(raw):
+            return clean(raw)
+
+    if event_type == "status_footer":
+        return "Absolute carnage."
+
+    return "The drama continues."
+
+
+REFUSAL_RE = re.compile(
+    r"\b(i'?m sorry|i am sorry|i can'?t|i cannot|i won'?t|"
+    r"i'?m not able|i am not able|i'?m unable|as an ai|"
+    r"can'?t (help|assist|create|write)|not appropriate)\b",
+    re.IGNORECASE
+)
+
+
+def looks_like_refusal(text: str) -> bool:
+    return bool(REFUSAL_RE.search(text[:120]))
+
+
+async def _openai_chat(system_prompt: str, user_prompt: str):
     try:
         timeout = aiohttp.ClientTimeout(total=20)
 
@@ -700,27 +763,24 @@ async def ai_banter(
                         f"{error_text[:500]}",
                         flush=True
                     )
-                    return "Absolute carnage."
+                    return None
 
                 data = await response.json()
 
-                raw = data["choices"][0]["message"]["content"].strip()
+                message = data["choices"][0]["message"]
 
-                if event_type == "season_end":
-                    return re.sub(r"\s*[—–]\s*", ", ", raw)
+                # The API can return a refusal field instead of text.
+                if message.get("refusal"):
+                    return None
 
-                return scrub_output(
-                    raw,
-                    victor_name,
-                    other_names=(loser_name or "").split(" and ")
-                )
+                return (message.get("content") or "").strip()
 
     except Exception as error:
         print(
             f"OPENAI ERROR: {type(error).__name__}: {error}",
             flush=True
         )
-        return "The drama continues."
+        return None
 
 
 # ============================================================
@@ -1180,7 +1240,8 @@ async def mugwar_off(interaction: discord.Interaction):
         extra_context=(
             " | ".join(leaderboard) + " " + pronouns +
             (f" THEME: {season_theme}." if season_theme else "")
-        )
+        ),
+        theme=season_theme
     )
 
     if is_test:
@@ -1355,7 +1416,8 @@ async def fire_countdown_banter(
             event,
             victor_name=target_name,
             extra_context=context,
-            used_lines=gs.used_banter
+            used_lines=gs.used_banter,
+            theme=gs.topic
         )
 
         description = (
@@ -1606,7 +1668,8 @@ async def run_game_loop(channel, guild, gs):
                         "revival",
                         victor_name=revived_name,
                         extra_context=context,
-                        used_lines=gs.used_banter
+                        used_lines=gs.used_banter,
+                        theme=gs.topic
                     )
 
                     await channel.send(
@@ -1807,7 +1870,8 @@ async def run_game_loop(channel, guild, gs):
                     victor_name=killer_name,
                     loser_name=" and ".join(victim_names),
                     extra_context=context,
-                    used_lines=gs.used_banter
+                    used_lines=gs.used_banter,
+                    theme=gs.topic
                 )
 
                 if line:
@@ -1835,7 +1899,8 @@ async def run_game_loop(channel, guild, gs):
                         " ".join(
                             line.lstrip(" |") for line in round_lines
                         )
-                    )
+                    ),
+                    theme=gs.topic
                 )
 
                 embed = discord.Embed(
@@ -1883,7 +1948,8 @@ async def run_game_loop(channel, guild, gs):
             "winner",
             victor_name=winner_name,
             extra_context=context,
-            used_lines=gs.used_banter
+            used_lines=gs.used_banter,
+            theme=gs.topic
         )
 
         await channel.send(
