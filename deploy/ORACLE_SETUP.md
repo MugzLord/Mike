@@ -3,6 +3,9 @@
 This gets the bot online 24/7 for free on an Oracle Cloud server.
 Set aside about 30–45 minutes. You only do steps 1–6 once.
 
+**Before you start:** merge the GitHub pull request that adds this `deploy/` folder,
+so the setup script is there when the server downloads the bot.
+
 You'll need:
 - Your **Discord bot token** (Discord Developer Portal → your app → Bot → Reset Token)
 - Your **OpenAI API key** (platform.openai.com → API keys)
@@ -75,11 +78,6 @@ sudo apt-get update && sudo apt-get install -y git
 git clone https://github.com/MugzLord/Mike.git mugoff
 cd mugoff
 ```
-
-If the repo is private, GitHub will ask for a username and password. Use your
-GitHub username, and for the password a **personal access token**
-(github.com → Settings → Developer settings → Personal access tokens → Fine-grained →
-give it read access to the `Mike` repo's Contents).
 
 ## 5. Run the setup script
 
