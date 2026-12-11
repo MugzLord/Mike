@@ -1,0 +1,21 @@
+# systemd service for the Mug-Off bot.
+# deploy/setup.sh fills in __USER__ and __DIR__ and installs this as
+# /etc/systemd/system/mugoff.service. It starts the bot on boot and
+# restarts it within 10 seconds if it ever crashes.
+[Unit]
+Description=Mug-Off Discord bot
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__DIR__
+EnvironmentFile=__DIR__/.env
+ExecStart=__DIR__/.venv/bin/python mugoff.py
+Restart=always
+RestartSec=10
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
