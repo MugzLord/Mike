@@ -306,6 +306,22 @@ async def save_guild_config(guild_id: int, cfg: GuildConfig):
 TEST_TOPIC_RE = re.compile(r"\btest(s|ing)?\b", re.IGNORECASE)
 
 
+ADULT_TOPIC_RE = re.compile(
+    r"\b(steamy|spicy|sexy|flirty|flirt|naughty|nsfw|adults?|"
+    r"kinky|seductive|sultry|thirsty|thirst|raunchy|risqu[eé]|dirty)\b"
+    r"|\b18\+",
+    re.IGNORECASE
+)
+
+ADULT_WARNING = (
+    "🔞 **Adults only (18+).** This theme gets cheeky and suggestive."
+)
+
+
+def is_adult_topic(topic: str) -> bool:
+    return bool(ADULT_TOPIC_RE.search(topic or ""))
+
+
 def is_test_topic(topic: str) -> bool:
     # Whole word only, so "Greatest looks" or "Contest" are real games.
     return bool(TEST_TOPIC_RE.search(topic or ""))
@@ -1003,6 +1019,12 @@ class MugoffTopicModal(discord.ui.Modal, title="Set Theme"):
             else ""
         )
 
+        if is_adult_topic(cfg.topic):
+            mode += (
+                "\n🔞 Steamy theme: each lobby will show an 18+ "
+                "warning to players."
+            )
+
         await interaction.response.send_message(
             f"✅ Theme: **{cfg.topic}**{mode}",
             ephemeral=True
@@ -1267,7 +1289,8 @@ async def mugoff_cmd(interaction: discord.Interaction):
         title=f"⚔️ MugWar — Game {gs.game_num}",
         description=(
             "Tap ⚔️ **Join Mug-Off** to enter.\n"
-            "Lobby closes in 60s."
+            "Lobby closes in 60s." +
+            (f"\n\n{ADULT_WARNING}" if is_adult_topic(gs.topic) else "")
         ),
         colour=discord.Colour.red()
     )
