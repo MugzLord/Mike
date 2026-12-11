@@ -496,18 +496,33 @@ FOOTER_FALLBACKS = {
 }
 
 
-def short_footer(text: str) -> str:
-    # The round footer must be one or two words, whatever the AI sends.
-    if not text or text.lower() in FOOTER_FALLBACKS:
-        return "Grim scenes."
+SHORT_FOOTERS = [
+    "Grim scenes.", "Utter shambles.", "Bloodbath.", "Brutal.",
+    "Tragic stuff.", "Grim viewing.", "Dire scenes.", "Shambolic.",
+    "Proper mess.", "Savage.", "Embarrassing.", "No survivors.",
+]
 
-    words = text.split()[:2]
+
+def short_footer(text: str) -> str:
+    # The round footer must be one or two words and read as a complete
+    # phrase. Chopping a longer reply leaves fragments like "Kai is.",
+    # so anything longer than two words is swapped for a ready-made one.
+    text = (text or "").strip()
+    words = text.split()
+
+    if (
+        not words or
+        len(words) > 2 or
+        text.lower() in FOOTER_FALLBACKS
+    ):
+        return random.choice(SHORT_FOOTERS)
+
     footer = " ".join(words).rstrip(",;:")
 
-    if footer and footer[-1] not in ".!?":
+    if footer[-1] not in ".!?":
         footer += "."
 
-    return footer or "Grim scenes."
+    return footer
 
 
 def build_banter_context(channel_id, topic=""):
