@@ -528,7 +528,10 @@ def short_footer(text: str) -> str:
 def build_banter_context(channel_id, topic=""):
     lines = chat_buffers.get(channel_id, [])
 
-    parts = [f"THEME: {topic}"] if topic else []
+    parts = [
+        f"THEME: {topic}. Write in this theme's vibe, imagery and "
+        "vocabulary."
+    ] if topic else []
 
     if lines:
         parts.append(
@@ -601,6 +604,9 @@ async def ai_banter(
         "Never say the drama continues, absolute carnage "
         "or chaos ensues. "
         "Never comment on the lobby or chat being quiet. "
+        "If a THEME is given, the whole line must match its mood and "
+        "imagery, not a generic roast. If the theme is flirty, steamy or "
+        "spicy, keep it cheeky innuendo, never explicit. "
         "Never use em dashes or en dashes. "
         "Use commas or full stops instead. "
         "No technical terms or AI references. "
@@ -611,7 +617,8 @@ async def ai_banter(
         system_prompt = (
             "Write a darkly funny British vibe check of ONE or TWO "
             "words only, nothing more, "
-            "about what just happened in this round. "
+            "about what just happened in this round, in the vibe of "
+            "the THEME if one is given (cheeky, never explicit). "
             "Never comment on the lobby or chat being quiet. "
             "No dashes."
         )
@@ -625,7 +632,8 @@ async def ai_banter(
             "Roast the winners and losers with clever, hilarious punchlines. "
             "Mention player names naturally. "
             "No long explanations, storytelling or generic filler. "
-            "Respect supplied pronouns. No em dashes."
+            "Respect supplied pronouns. No em dashes. "
+            "If a THEME is given, match its vibe (cheeky, never explicit)."
         )
         user_prompt = f"LEADERBOARD: {extra_context}"
 
@@ -1140,9 +1148,17 @@ async def mugwar_off(interaction: discord.Interaction):
         [row["user_id"] for row in rows]
     )
 
+    season_theme = (
+        cfg.topic or
+        (getattr(interaction.channel, "topic", None) or "").strip()
+    )
+
     summary = await ai_banter(
         "season_end",
-        extra_context=" | ".join(leaderboard) + " " + pronouns
+        extra_context=(
+            " | ".join(leaderboard) + " " + pronouns +
+            (f" THEME: {season_theme}." if season_theme else "")
+        )
     )
 
     if is_test:
@@ -1232,7 +1248,12 @@ async def mugoff_cmd(interaction: discord.Interaction):
     gs = GameState(
         guild_id=interaction.guild.id,
         channel_id=channel_id,
-        topic=cfg.topic,
+        # The /mugoff_topic theme wins; otherwise use the Discord
+        # channel's own topic, so the roasts follow the channel's vibe.
+        topic=(
+            cfg.topic or
+            (getattr(interaction.channel, "topic", None) or "").strip()
+        ),
         target=cfg.total_games,
         game_num=played + 1,
         is_test=is_test
@@ -1786,8 +1807,11 @@ async def run_game_loop(channel, guild, gs):
                     # Give it the round itself. With only the (often
                     # empty) chat as context, it nearly always wrote a
                     # "lobby is dead" footer.
-                    extra_context=" ".join(
-                        line.lstrip(" |") for line in round_lines
+                    extra_context=(
+                        (f"THEME: {gs.topic}. " if gs.topic else "") +
+                        " ".join(
+                            line.lstrip(" |") for line in round_lines
+                        )
                     )
                 )
 
