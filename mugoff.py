@@ -306,6 +306,22 @@ async def save_guild_config(guild_id: int, cfg: GuildConfig):
 TEST_TOPIC_RE = re.compile(r"\btest(s|ing)?\b", re.IGNORECASE)
 
 
+ADULT_TOPIC_RE = re.compile(
+    r"\b(steamy|spicy|sexy|flirty|flirt|naughty|nsfw|adults?|"
+    r"kinky|seductive|sultry|thirsty|thirst|raunchy|risqu[eé]|dirty)\b"
+    r"|\b18\+",
+    re.IGNORECASE
+)
+
+ADULT_WARNING = (
+    "🔞 **Adults only (18+).** This theme gets cheeky and suggestive."
+)
+
+
+def is_adult_topic(topic: str) -> bool:
+    return bool(ADULT_TOPIC_RE.search(topic or ""))
+
+
 def is_test_topic(topic: str) -> bool:
     # Whole word only, so "Greatest looks" or "Contest" are real games.
     return bool(TEST_TOPIC_RE.search(topic or ""))
@@ -400,6 +416,12 @@ async def on_message(message: discord.Message):
 # AI BANTER
 # ============================================================
 
+QUIET_LOBBY_RE = re.compile(
+    r"\blobby('s| is) (so )?(quiet|silent|dead|empty)\b",
+    re.IGNORECASE
+)
+
+
 def scrub_output(text: str, victor_name=None, other_names=()):
     if not text:
         return ""
@@ -447,13 +469,19 @@ def scrub_output(text: str, victor_name=None, other_names=()):
         flags=re.IGNORECASE
     )
 
-    text = re.sub(
-        r"(this )?lobby('s| is) (so )?"
-        r"(quiet|silent|dead|empty)[^,\.!]*[,\.!]\s*",
-        "",
-        text,
-        flags=re.IGNORECASE
-    )
+    # Drop whole sentences that moan about a quiet lobby. This used to
+    # delete from "lobby" to the next comma or full stop, which left
+    # broken lines like "Kai mugged Dan, the". Never drop every sentence.
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+
+    kept = [
+        sentence
+        for sentence in sentences
+        if not QUIET_LOBBY_RE.search(sentence)
+    ]
+
+    if kept and len(kept) < len(sentences):
+        text = " ".join(kept)
 
     involved = any(
         re.search(rf"\b{name}\b", player)
@@ -479,18 +507,58 @@ def scrub_output(text: str, victor_name=None, other_names=()):
     return text[0].upper() + text[1:] if text else "The chaos continues."
 
 
+FOOTER_FALLBACKS = {
+    "drama ensues.", "absolute carnage.", "the drama continues."
+}
+
+
+SHORT_FOOTERS = [
+    "Grim scenes.", "Utter shambles.", "Bloodbath.", "Brutal.",
+    "Tragic stuff.", "Grim viewing.", "Dire scenes.", "Shambolic.",
+    "Proper mess.", "Savage.", "Embarrassing.", "No survivors.",
+]
+
+
+def short_footer(text: str) -> str:
+    # The round footer must be one or two words and read as a complete
+    # phrase. Chopping a longer reply leaves fragments like "Kai is.",
+    # so anything longer than two words is swapped for a ready-made one.
+    text = (text or "").strip()
+    words = text.split()
+
+    if (
+        not words or
+        len(words) > 2 or
+        text.lower() in FOOTER_FALLBACKS
+    ):
+        return random.choice(SHORT_FOOTERS)
+
+    footer = " ".join(words).rstrip(",;:")
+
+    if footer[-1] not in ".!?":
+        footer += "."
+
+    return footer
+
+
 def build_banter_context(channel_id, topic=""):
     lines = chat_buffers.get(channel_id, [])
 
-    parts = [f"THEME: {topic}"] if topic else []
+    parts = [
+        f"THEME: {topic}. Write in this theme's vibe, imagery and "
+        "vocabulary."
+    ] if topic else []
 
     if lines:
         parts.append(
             "Chat History: " + " | ".join(lines[-8:])
         )
     else:
+        # Don't prompt "the lobby is silent": the model would repeat it,
+        # and those lines are exactly what scrub_output filters out.
         parts.append(
-            "The lobby is boringly silent. Roast their lack of energy."
+            "Nobody has said anything in chat yet. Roast the game "
+            "action itself, not the chat."
         )
 
     return " ".join(parts)
@@ -501,7 +569,8 @@ async def ai_banter(
     victor_name: Optional[str] = None,
     loser_name: Optional[str] = None,
     extra_context: str = "",
-    used_lines: List[str] = None
+    used_lines: List[str] = None,
+    theme: str = ""
 ) -> str:
 
     if not OPENAI_API_KEY:
@@ -551,6 +620,10 @@ async def ai_banter(
         "Never repeat previous jokes or use generic filler. "
         "Never say the drama continues, absolute carnage "
         "or chaos ensues. "
+        "Never comment on the lobby or chat being quiet. "
+        "If a THEME is given, the whole line must match its mood and "
+        "imagery, not a generic roast. If the theme is flirty, steamy or "
+        "spicy, keep it cheeky innuendo, never explicit. "
         "Never use em dashes or en dashes. "
         "Use commas or full stops instead. "
         "No technical terms or AI references. "
@@ -559,10 +632,14 @@ async def ai_banter(
 
     if event_type == "status_footer":
         system_prompt = (
-            "Write a two-word, darkly funny British vibe check. "
+            "Write a darkly funny British vibe check of ONE or TWO "
+            "words only, nothing more, "
+            "about what just happened in this round, in the vibe of "
+            "the THEME if one is given (cheeky, never explicit). "
+            "Never comment on the lobby or chat being quiet. "
             "No dashes."
         )
-        user_prompt = f"Context: {extra_context}"
+        user_prompt = f"This round: {extra_context}"
 
     elif event_type == "season_end":
         system_prompt = (
@@ -572,7 +649,8 @@ async def ai_banter(
             "Roast the winners and losers with clever, hilarious punchlines. "
             "Mention player names naturally. "
             "No long explanations, storytelling or generic filler. "
-            "Respect supplied pronouns. No em dashes."
+            "Respect supplied pronouns. No em dashes. "
+            "If a THEME is given, match its vibe (cheeky, never explicit)."
         )
         user_prompt = f"LEADERBOARD: {extra_context}"
 
@@ -591,6 +669,68 @@ async def ai_banter(
             f"Context: {extra_context}"
         )
 
+    # Put the theme in the system prompt, where the model weighs it most,
+    # rather than only in the user context where it can drift off it.
+    if theme:
+        system_prompt += (
+            f" THEME FOR THIS GAME: {theme}. Every line must clearly "
+            "use this theme's mood, imagery and vocabulary."
+        )
+
+        if is_adult_topic(theme):
+            system_prompt += (
+                " This is an adults-only, flirty theme: use cheeky "
+                "innuendo, teasing and double entendres. Keep it "
+                "suggestive, never sexually explicit or graphic."
+            )
+
+    def clean(raw):
+        if event_type == "season_end":
+            return re.sub(r"\s*[—–]\s*", ", ", raw)
+
+        return scrub_output(
+            raw,
+            victor_name,
+            other_names=(loser_name or "").split(" and ")
+        )
+
+    # Two tries: if the model refuses (or the call fails), retry once
+    # with a nudge to stay playful, then fall back to a stock line
+    # rather than posting a refusal in the game.
+    for attempt in range(2):
+        prompt = system_prompt
+
+        if attempt:
+            prompt += (
+                " Your last reply was refused or failed. Write a "
+                "playful, cheeky line that keeps the theme but stays "
+                "clean enough for any chat app."
+            )
+
+        raw = await _openai_chat(prompt, user_prompt)
+
+        if raw and not looks_like_refusal(raw):
+            return clean(raw)
+
+    if event_type == "status_footer":
+        return "Absolute carnage."
+
+    return "The drama continues."
+
+
+REFUSAL_RE = re.compile(
+    r"\b(i'?m sorry|i am sorry|i can'?t|i cannot|i won'?t|"
+    r"i'?m not able|i am not able|i'?m unable|as an ai|"
+    r"can'?t (help|assist|create|write)|not appropriate)\b",
+    re.IGNORECASE
+)
+
+
+def looks_like_refusal(text: str) -> bool:
+    return bool(REFUSAL_RE.search(text[:120]))
+
+
+async def _openai_chat(system_prompt: str, user_prompt: str):
     try:
         timeout = aiohttp.ClientTimeout(total=20)
 
@@ -623,27 +763,24 @@ async def ai_banter(
                         f"{error_text[:500]}",
                         flush=True
                     )
-                    return "Absolute carnage."
+                    return None
 
                 data = await response.json()
 
-                raw = data["choices"][0]["message"]["content"].strip()
+                message = data["choices"][0]["message"]
 
-                if event_type == "season_end":
-                    return re.sub(r"\s*[—–]\s*", ", ", raw)
+                # The API can return a refusal field instead of text.
+                if message.get("refusal"):
+                    return None
 
-                return scrub_output(
-                    raw,
-                    victor_name,
-                    other_names=(loser_name or "").split(" and ")
-                )
+                return (message.get("content") or "").strip()
 
     except Exception as error:
         print(
             f"OPENAI ERROR: {type(error).__name__}: {error}",
             flush=True
         )
-        return "The drama continues."
+        return None
 
 
 # ============================================================
@@ -942,6 +1079,12 @@ class MugoffTopicModal(discord.ui.Modal, title="Set Theme"):
             else ""
         )
 
+        if is_adult_topic(cfg.topic):
+            mode += (
+                "\n🔞 Steamy theme: each lobby will show an 18+ "
+                "warning to players."
+            )
+
         await interaction.response.send_message(
             f"✅ Theme: **{cfg.topic}**{mode}",
             ephemeral=True
@@ -1087,9 +1230,18 @@ async def mugwar_off(interaction: discord.Interaction):
         [row["user_id"] for row in rows]
     )
 
+    season_theme = (
+        cfg.topic or
+        (getattr(interaction.channel, "topic", None) or "").strip()
+    )
+
     summary = await ai_banter(
         "season_end",
-        extra_context=" | ".join(leaderboard) + " " + pronouns
+        extra_context=(
+            " | ".join(leaderboard) + " " + pronouns +
+            (f" THEME: {season_theme}." if season_theme else "")
+        ),
+        theme=season_theme
     )
 
     if is_test:
@@ -1179,7 +1331,12 @@ async def mugoff_cmd(interaction: discord.Interaction):
     gs = GameState(
         guild_id=interaction.guild.id,
         channel_id=channel_id,
-        topic=cfg.topic,
+        # The /mugoff_topic theme wins; otherwise use the Discord
+        # channel's own topic, so the roasts follow the channel's vibe.
+        topic=(
+            cfg.topic or
+            (getattr(interaction.channel, "topic", None) or "").strip()
+        ),
         target=cfg.total_games,
         game_num=played + 1,
         is_test=is_test
@@ -1193,7 +1350,8 @@ async def mugoff_cmd(interaction: discord.Interaction):
         title=f"⚔️ MugWar — Game {gs.game_num}",
         description=(
             "Tap ⚔️ **Join Mug-Off** to enter.\n"
-            "Lobby closes in 60s."
+            "Lobby closes in 60s." +
+            (f"\n\n{ADULT_WARNING}" if is_adult_topic(gs.topic) else "")
         ),
         colour=discord.Colour.red()
     )
@@ -1258,7 +1416,8 @@ async def fire_countdown_banter(
             event,
             victor_name=target_name,
             extra_context=context,
-            used_lines=gs.used_banter
+            used_lines=gs.used_banter,
+            theme=gs.topic
         )
 
         description = (
@@ -1509,7 +1668,8 @@ async def run_game_loop(channel, guild, gs):
                         "revival",
                         victor_name=revived_name,
                         extra_context=context,
-                        used_lines=gs.used_banter
+                        used_lines=gs.used_banter,
+                        theme=gs.topic
                     )
 
                     await channel.send(
@@ -1710,7 +1870,8 @@ async def run_game_loop(channel, guild, gs):
                     victor_name=killer_name,
                     loser_name=" and ".join(victim_names),
                     extra_context=context,
-                    used_lines=gs.used_banter
+                    used_lines=gs.used_banter,
+                    theme=gs.topic
                 )
 
                 if line:
@@ -1730,10 +1891,16 @@ async def run_game_loop(channel, guild, gs):
             if round_lines:
                 footer = await ai_banter(
                     "status_footer",
-                    extra_context=build_banter_context(
-                        gs.channel_id,
-                        gs.topic
-                    )
+                    # Give it the round itself. With only the (often
+                    # empty) chat as context, it nearly always wrote a
+                    # "lobby is dead" footer.
+                    extra_context=(
+                        (f"THEME: {gs.topic}. " if gs.topic else "") +
+                        " ".join(
+                            line.lstrip(" |") for line in round_lines
+                        )
+                    ),
+                    theme=gs.topic
                 )
 
                 embed = discord.Embed(
@@ -1743,7 +1910,7 @@ async def run_game_loop(channel, guild, gs):
                 )
 
                 embed.set_footer(
-                    text=f"{len(gs.alive_ids)} alive — {footer}"
+                    text=f"{len(gs.alive_ids)} alive — {short_footer(footer)}"
                 )
 
                 await round_header.edit(embed=embed)
@@ -1781,7 +1948,8 @@ async def run_game_loop(channel, guild, gs):
             "winner",
             victor_name=winner_name,
             extra_context=context,
-            used_lines=gs.used_banter
+            used_lines=gs.used_banter,
+            theme=gs.topic
         )
 
         await channel.send(
